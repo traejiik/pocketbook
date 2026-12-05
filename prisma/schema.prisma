@@ -54,8 +54,34 @@ model Category {
   includeInBalance Boolean         @default(true)
   transactions     Transaction[]
   recurringRules   RecurringRule[]
+  rules            CategoryRule[]
 
   @@unique([name, kind])
+}
+
+enum CategoryRuleMatch {
+  EXACT    // the normalised merchant equals the pattern
+  STARTS   // the merchant starts with the pattern's words
+  CONTAINS // the pattern's words appear anywhere in the merchant
+}
+
+// Auto-file rule: a normalised merchant pattern that files a transaction under a
+// category (plan 03). There is no kind column: a rule follows its category's kind,
+// so editing a category's kind cannot leave its rules pointing the wrong way.
+model CategoryRule {
+  id            String            @id @default(cuid())
+  pattern       String
+  match         CategoryRuleMatch @default(CONTAINS)
+  categoryId    String
+  category      Category          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  // Counted only when a write keeps the rule's category (import commit, and the
+  // transaction sheet in PR B), never on preview.
+  hitCount      Int               @default(0)
+  lastMatchedAt DateTime?
+  createdAt     DateTime          @default(now())
+
+  @@unique([categoryId, match, pattern])
+  @@index([categoryId])
 }
 
 model Transaction {
