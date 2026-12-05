@@ -316,7 +316,7 @@ export default async function DashboardPage() {
           </div>
           {ollamaReachable ? (
             <Link
-              href="/insights?generate=1"
+              href="/insights"
               className="mt-4 md:mt-0 lg:mt-4 w-full md:w-auto md:px-5 lg:w-full lg:px-0 md:shrink-0 inline-flex items-center justify-center gap-2 h-11 md:h-10 lg:h-9 rounded-[12px] lg:rounded-[10px] bg-secondary/90 hover:bg-secondary text-foreground font-medium text-[13px] lg:text-[12px] motion-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
             >
               Generate <ArrowRight className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
