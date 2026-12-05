@@ -32,6 +32,7 @@ import { DashboardChartSection } from './DashboardChartSection'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ownerNamesDismissalCookie } from '@/lib/owner/names'
 import { dismissOwnerNamesPrompt } from '@/server-actions/owner-names'
+import { ownerOrder } from '@/lib/owner/order'
 
 export default async function DashboardPage() {
   // Fetch settings first so pingOllama can start as soon as the URL is known,
@@ -40,7 +41,7 @@ export default async function DashboardPage() {
   const pingPromise = settingsPromise.then(s => pingOllama(s?.ollamaUrl ?? 'http://ollama:11434'))
   const ownerNames = cookies().then(store => store.has(ownerNamesDismissalCookie)
     ? null
-    : prisma.user.findFirst({ select: { displayName: true } }))
+    : prisma.user.findFirst({ orderBy: ownerOrder, select: { displayName: true } }))
 
   const [kpis, lastKpis, opening, balanceNet, balanceTrend, byCategory, lastMonthByCategory, upcoming, recentTx, trend6mo, lastInsight, insightCount, savings, settings, ollamaReachable, owner] = await Promise.all([
     getCurrentMonthKpis(),

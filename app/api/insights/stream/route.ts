@@ -4,6 +4,7 @@ import { monthKeyOf } from '@/lib/format';
 import { logger } from '@/lib/logger';
 import { streamGenerate } from '@/lib/insights/ollama';
 import { prisma } from '@/lib/prisma';
+import { ownerOrder } from '@/lib/owner/order';
 
 const log = logger('insights');
 
@@ -86,7 +87,7 @@ export async function GET(req: Request) {
           return;
         }
 
-        const user = await prisma.user.findFirst();
+        const user = await prisma.user.findFirst({ orderBy: ownerOrder });
         let savedId: string | undefined;
         if (user) {
           const record = await prisma.aiInsight.create({

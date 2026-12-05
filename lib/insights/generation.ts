@@ -5,6 +5,7 @@ import { collectInsightSnapshot } from './data'
 import { findInventedFigures } from './figures'
 import { buildPromptFromSnapshot, type PromptVariants } from './prompt'
 import { streamGenerate, stripThinkTags, type OllamaOptions } from './ollama'
+import { ownerOrder } from '@/lib/owner/order'
 
 const log = logger('insights')
 
@@ -249,7 +250,7 @@ export async function generateAndSaveInsight(options: {
     throw error
   }
 
-  const user = await prisma.user.findFirst()
+  const user = await prisma.user.findFirst({ orderBy: ownerOrder })
   if (!user) {
     const error = new Error('No user found')
     timer.fail(error)
