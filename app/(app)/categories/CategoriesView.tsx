@@ -22,6 +22,7 @@ import { fmtAnchor } from '@/lib/format'
 import { useFabContext } from '@/components/providers/fab-context'
 import { CATEGORY_PALETTE, hexToRgba } from '@/lib/colors'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
+import { AutoFileRules, type AutoFileRule } from '@/components/categories/AutoFileRules'
 
 /**
  * The saturation/hue canvas only renders inside the colour popover, so it is
@@ -42,6 +43,7 @@ interface CategoryRow {
   includeInBalance: boolean
   txCount: number
   txTotalHUF: number
+  rules: AutoFileRule[]
 }
 
 interface Props {
@@ -79,6 +81,7 @@ interface EditState {
   savedIncludeInBalance?: boolean
   txCount?: number
   txTotalHUF?: number
+  rules?: AutoFileRule[]
 }
 
 interface DeleteState {
@@ -120,7 +123,7 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
     setEditDialog({
       id: c.id, name: c.name, color: c.color, kind: c.kind,
       includeInBalance: c.includeInBalance, savedIncludeInBalance: c.includeInBalance,
-      txCount: c.txCount, txTotalHUF: c.txTotalHUF,
+      txCount: c.txCount, txTotalHUF: c.txTotalHUF, rules: c.rules,
     })
   }
 
@@ -288,6 +291,11 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
           </div>
         )}
       </div>
+
+      {/* Rules belong to a saved category, so a new one gets them after Create. */}
+      {editDialog?.id && (
+        <AutoFileRules key={editDialog.id} categoryId={editDialog.id} initialRules={editDialog.rules ?? []} />
+      )}
     </>
   )
 
@@ -439,7 +447,7 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
             <DialogHeader>
               <DialogTitle>{editDialog?.id ? 'Edit category' : 'New category'}</DialogTitle>
             </DialogHeader>
-            <div className="px-4 space-y-4 pb-2">
+            <div className="px-4 space-y-4 pb-2 max-h-[min(70vh,640px)] overflow-y-auto">
               {editFields}
             </div>
             <DialogFooter>
