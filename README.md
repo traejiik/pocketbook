@@ -63,7 +63,7 @@ Group by date, filter by type and category, and add or edit inline with optimist
 
 ### Quick entry — a slide-over sheet, anywhere
 
-Press `N` to log a transaction without leaving the page. Type, amount, currency, category, and an optional link to a recurring rule.
+Press `N` to log a transaction without leaving the page. Type, amount, currency, category, and an optional link to a recurring rule. As you type the description, an **auto-file rule** picks the category for you (and says so), and a merchant you always file the same way marks its usual category as **Suggested** without choosing it. Picking a chip yourself always wins. Move a transaction to another category on the Transactions page and Pocketbook offers to **Always file** that merchant there.
 
 ![New transaction sheet](docs/screenshots/transaction-sheet.png)
 

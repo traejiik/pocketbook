@@ -7,20 +7,25 @@ import { NotificationsProvider } from '@/components/providers/notifications-cont
 import { getPotBalances, getUpcomingRenewals } from '@/lib/aggregations';
 import { DRAW_ONCE_SCRIPT } from '@/lib/draw-once';
 import { prisma } from '@/lib/prisma';
+import { loadResolverContext } from '@/lib/categorise/context';
+import { compactResolverContext } from '@/lib/categorise/resolve';
 import type { SerializedCategory, SerializedRecurringRule } from '@/components/transactions/TransactionForm';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
   if (!session?.user?.id) redirect('/login');
 
-  const [renewals, renewalsSoon, categories, recurringRules, exchangeRates, pots] = await Promise.all([
+  const [renewals, renewalsSoon, categories, recurringRules, exchangeRates, pots, resolverContext] = await Promise.all([
     getUpcomingRenewals(30),
     getUpcomingRenewals(7),
     prisma.category.findMany({ orderBy: { name: 'asc' } }),
     prisma.recurringRule.findMany({ where: { archived: false }, orderBy: { name: 'asc' } }),
     prisma.exchangeRate.findMany(),
     getPotBalances(),
+    loadResolverContext(),
   ]);
+  // The sheet resolves categories in the browser as you type (rule 4: no client fetch).
+  const resolver = compactResolverContext(resolverContext);
   const potBalances = Object.fromEntries(pots.map((p) => [p.id, p.balance]));
 
   const serialisedCategories: SerializedCategory[] = categories.map(c => ({
@@ -46,7 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Before the page paints, so a repeat visit never starts a draw. */}
       <script dangerouslySetInnerHTML={{ __html: DRAW_ONCE_SCRIPT }} />
       <NotificationsProvider renewalsCount={renewalsSoon.length}>
-        <TransactionSheetProvider potBalances={potBalances}>
+        <TransactionSheetProvider potBalances={potBalances} resolver={resolver}>
           <AppShell
             upcomingRenewalsCount={renewals.length}
             categories={serialisedCategories}

@@ -104,3 +104,23 @@ export function resolveCategory(description: string, type: TxType, ctx: Resolver
   if (rule) return { source: 'rule', categoryId: rule.categoryId, ruleId: rule.id, pattern: rule.pattern, confidence: 1 }
   return historySuggestion(type, merchant, ctx.history)
 }
+
+/** How many history merchants the browser gets. The busiest win; the rest only lose a hint. */
+export const CLIENT_HISTORY_LIMIT = 500
+
+/**
+ * The context trimmed for the transaction sheet: every rule, and only the
+ * history entries that would produce a suggestion, busiest first. Entries that
+ * can never suggest anything are dead weight in every page's payload.
+ */
+export function compactResolverContext(ctx: ResolverContext, limit = CLIENT_HISTORY_LIMIT): ResolverContext {
+  const live: [key: string, counts: Record<string, number>, total: number][] = []
+  for (const [key, counts] of Object.entries(ctx.history)) {
+    const sep = key.indexOf('|')
+    const type = key.slice(0, sep) as TxType
+    if (!historySuggestion(type, key.slice(sep + 1), ctx.history)) continue
+    live.push([key, counts, Object.values(counts).reduce((a, b) => a + b, 0)])
+  }
+  live.sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0]))
+  return { rules: ctx.rules, history: Object.fromEntries(live.slice(0, limit).map(([key, counts]) => [key, counts])) }
+}

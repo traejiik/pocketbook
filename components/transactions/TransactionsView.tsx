@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 
 import { notify } from '@/lib/ui-notify';
 import { upsertTransaction, type TxInput } from '@/server-actions/transactions';
+import { createRuleFromDescription } from '@/server-actions/category-rules';
+import type { RuleOffer } from '@/lib/categorise/sheet';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
 import { fmtAnchor, fmtCur, fmtDate, dayOfWeek, monthKeyOf, shiftMonthKey } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -84,6 +86,23 @@ function rowLabelFor(tx: SerializedTx): string {
 
 const DESKTOP_GRID = 'grid-cols-[110px_1fr_220px_150px_130px_36px]';
 const TABLET_GRID = 'grid-cols-[80px_1fr_190px_130px]';
+// After an edit moves a merchant to another category, offer to make it stick.
+// Nothing is saved unless the action is pressed.
+function offerRule(offer: RuleOffer, category: SerializedCategory) {
+  toast(`Always file “${offer.merchant}” under ${category.name}?`, {
+    description: 'New entries with this name will be filed there for you.',
+    duration: 10_000,
+    action: {
+      label: 'Always file',
+      onClick: async () => {
+        const result = await createRuleFromDescription({ categoryId: offer.categoryId, description: offer.merchant });
+        if ('error' in result) toast.error(result.error);
+        else notify.success(`“${result.rule.pattern}” now files under ${category.name}.`);
+      },
+    },
+  });
+}
+
 const PAGE_SIZE = 20;
 
 export function TransactionsView({
@@ -156,7 +175,7 @@ export function TransactionsView({
   );
 
   const handleFormSubmit = useCallback(
-    (input: TxInput, category: SerializedCategory) => {
+    (input: TxInput, category: SerializedCategory, { ruleOffer }: { ruleOffer: RuleOffer | null }) => {
       const signedAmount = signedForType(input.amount, input.type);
       const optimisticRow: SerializedTx = {
         id: input.id ?? `optimistic-${Date.now()}`,
@@ -179,6 +198,7 @@ export function TransactionsView({
             return;
           }
           notify.success(result.notice ?? (input.id ? 'Transaction updated.' : 'Transaction added.'));
+          if (ruleOffer) offerRule(ruleOffer, category);
         } catch {
           toast.error('Failed to save. Changes have been rolled back.');
         }
