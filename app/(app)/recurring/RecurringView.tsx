@@ -41,7 +41,7 @@ import type { RecurringRuleInput } from '@/lib/recurring/create'
 import { useFabContext } from '@/components/providers/fab-context'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import type { CardRule } from '@/components/recurring/RecurringRuleCard'
-import { fmtAnchor, fmtCur, fmtDate, todayIso } from '@/lib/format'
+import { civilTodayUtc, fmtAnchor, fmtCur, fmtDate, todayIso } from '@/lib/format'
 import { hexToRgba } from '@/lib/colors'
 
 type Category = { id: string; name: string; color: string; kind: string }
@@ -114,10 +114,12 @@ function cadencePreset(cycle: Cadence['cycle'], interval: number) {
 const cadenceUnits = { WEEKLY: 'Weeks', MONTHLY: 'Months', ANNUAL: 'Years' } as const
 const weekdayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' })
 
+// Both sides are UTC midnights (the due date as stored, today as the viewer's
+// calendar day), so the difference is a whole number of days. Comparing local
+// midnight with a UTC-midnight date left an hour-or-two remainder for `Math.round`
+// to absorb, and only by luck of the offset size.
 function daysUntil(dateStr: string) {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  return Math.round((new Date(dateStr).getTime() - today.getTime()) / 86_400_000)
+  return (parseDateOnly(dateStr).getTime() - civilTodayUtc().getTime()) / 86_400_000
 }
 
 function dayText(daysAway: number) {
