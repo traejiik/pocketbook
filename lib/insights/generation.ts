@@ -5,6 +5,7 @@ import { collectInsightSnapshot } from './data'
 import { findInventedFigures } from './figures'
 import { buildPromptFromSnapshot, type PromptVariants } from './prompt'
 import { streamGenerate, stripThinkTags, type OllamaOptions } from './ollama'
+import { ownerOrder } from '@/lib/owner/order'
 
 const log = logger('insights')
 
@@ -249,26 +250,31 @@ export async function generateAndSaveInsight(options: {
     throw error
   }
 
-  const user = await prisma.user.findFirst()
+  const user = await prisma.user.findFirst({ orderBy: ownerOrder })
   if (!user) {
     const error = new Error('No user found')
     timer.fail(error)
     throw error
   }
 
-  const record = await prisma.aiInsight.create({
-    data: {
+  // One insight per month (`@@unique([monthCovered])`): a fresh note replaces any
+  // earlier one in a single statement, so two runs finishing together leave the
+  // later note instead of deleting each other's. Feedback was about the old text.
+  const record = await prisma.aiInsight.upsert({
+    where: { monthCovered: options.monthCovered },
+    create: {
       userId: user.id,
       monthCovered: options.monthCovered,
       modelUsed: options.ollamaModel,
       content: note.content,
     },
-  })
-
-  // One insight per month: the freshly generated note replaces any earlier
-  // (e.g. mid-month) notes for the same month.
-  const replaced = await prisma.aiInsight.deleteMany({
-    where: { monthCovered: options.monthCovered, id: { not: record.id } },
+    update: {
+      userId: user.id,
+      modelUsed: options.ollamaModel,
+      content: note.content,
+      generatedAt: new Date(),
+      feedback: null,
+    },
   })
 
   // The prompt forbids every one of these; when they show up anyway the sampling
@@ -292,7 +298,6 @@ export async function generateAndSaveInsight(options: {
   timer.ok({
     id: record.id,
     chars: note.content.length,
-    replaced: replaced.count,
     repaired: note.repaired,
     invented: note.invented.length,
   })

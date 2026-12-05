@@ -4,6 +4,7 @@ import { monthKeyOf } from '@/lib/format';
 import { logger } from '@/lib/logger';
 import { streamGenerate } from '@/lib/insights/ollama';
 import { prisma } from '@/lib/prisma';
+import { ownerOrder } from '@/lib/owner/order';
 
 const log = logger('insights');
 
@@ -86,22 +87,28 @@ export async function GET(req: Request) {
           return;
         }
 
-        const user = await prisma.user.findFirst();
+        const user = await prisma.user.findFirst({ orderBy: ownerOrder });
         let savedId: string | undefined;
         if (user) {
-          const record = await prisma.aiInsight.create({
-            data: {
+          // One insight per month (`@@unique([monthCovered])`): replace any earlier
+          // note in one statement. Feedback was about the old text.
+          const record = await prisma.aiInsight.upsert({
+            where: { monthCovered },
+            create: {
               userId: user.id,
               monthCovered,
               modelUsed: settings.ollamaModel,
               content,
             },
+            update: {
+              userId: user.id,
+              modelUsed: settings.ollamaModel,
+              content,
+              generatedAt: new Date(),
+              feedback: null,
+            },
           });
           savedId = record.id;
-          // One insight per month: replace any earlier note for this month.
-          await prisma.aiInsight.deleteMany({
-            where: { monthCovered, id: { not: record.id } },
-          });
         }
 
         // The prompt forbids every one of these; when they show up anyway the

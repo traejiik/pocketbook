@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  create: vi.fn(),
-  deleteMany: vi.fn(),
+  upsert: vi.fn(),
   findFirst: vi.fn(),
   stream: vi.fn(),
   snapshot: vi.fn(),
@@ -12,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: { findFirst: mocks.findFirst },
-    aiInsight: { create: mocks.create, deleteMany: mocks.deleteMany },
+    aiInsight: { upsert: mocks.upsert },
   },
 }))
 vi.mock('@/lib/insights/data', () => ({ collectInsightSnapshot: mocks.snapshot }))
@@ -41,10 +40,7 @@ describe('generateAndSaveInsight', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.findFirst.mockResolvedValue({ id: 'user-1' })
-    mocks.create.mockResolvedValue({ id: 'insight-1' })
-    // Prisma always answers a deleteMany with a batch payload; the generator
-    // reports how many stale notes it replaced.
-    mocks.deleteMany.mockResolvedValue({ count: 0 })
+    mocks.upsert.mockResolvedValue({ id: 'insight-1' })
     mocks.snapshot.mockResolvedValue({ monthKey: '2026-09' })
     mocks.buildPrompt.mockReturnValue({ system: 'sys', prompt: 'usr' })
   })
@@ -61,8 +57,13 @@ describe('generateAndSaveInsight', () => {
   it('saves a note when the model produces prose', async () => {
     yields({ response: 'August ran short by 85 000 Ft.' })
     await expect(run()).resolves.toEqual({ id: 'insight-1' })
-    expect(mocks.create).toHaveBeenCalledOnce()
-    expect(mocks.create.mock.calls[0][0].data.content).toBe('August ran short by 85 000 Ft.')
+    expect(mocks.upsert).toHaveBeenCalledOnce()
+    const args = mocks.upsert.mock.calls[0][0]
+    // One note per month: keyed on the month, replacing the text and clearing
+    // feedback that was about the old note.
+    expect(args.where).toEqual({ monthCovered: '2026-09' })
+    expect(args.create.content).toBe('August ran short by 85 000 Ft.')
+    expect(args.update).toMatchObject({ content: 'August ran short by 85 000 Ft.', feedback: null })
   })
 
   // The regression. A thinking model exhausted its token budget on reasoning and
@@ -72,14 +73,13 @@ describe('generateAndSaveInsight', () => {
   it('refuses to persist a note when the model returned no prose', async () => {
     yields({ thinking: 'a great deal of reasoning', response: '' })
     await expect(run()).rejects.toThrow(/no text/i)
-    expect(mocks.create).not.toHaveBeenCalled()
-    expect(mocks.deleteMany).not.toHaveBeenCalled()
+    expect(mocks.upsert).not.toHaveBeenCalled()
   })
 
   it('refuses to persist a whitespace-only note', async () => {
     yields({ response: '   \n\n  ' })
     await expect(run()).rejects.toThrow(/no text/i)
-    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.upsert).not.toHaveBeenCalled()
   })
 
   // Belt-and-braces for a template that leaves reasoning inline rather than
@@ -87,13 +87,13 @@ describe('generateAndSaveInsight', () => {
   it('strips inline reasoning tags before saving', async () => {
     yields({ response: '<think>weighing it up</think>\n\nGroceries rose 40%.' })
     await run()
-    expect(mocks.create.mock.calls[0][0].data.content).toBe('Groceries rose 40%.')
+    expect(mocks.upsert.mock.calls[0][0].create.content).toBe('Groceries rose 40%.')
   })
 
   it('refuses to persist a note that was nothing but inline reasoning', async () => {
     yields({ response: '<think>reasoning that never finished' })
     await expect(run()).rejects.toThrow(/no text/i)
-    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.upsert).not.toHaveBeenCalled()
   })
 
   // The lossless half of the figure-fidelity problem: the model drops the space
@@ -102,6 +102,6 @@ describe('generateAndSaveInsight', () => {
     mocks.snapshot.mockResolvedValue({ monthKey: '2026-09', anchor: 'HUF' })
     yields({ response: 'August ran short by 85000 Ft.' })
     await run()
-    expect(mocks.create.mock.calls[0][0].data.content).toBe('August ran short by 85 000 Ft.')
+    expect(mocks.upsert.mock.calls[0][0].create.content).toBe('August ran short by 85 000 Ft.')
   })
 })

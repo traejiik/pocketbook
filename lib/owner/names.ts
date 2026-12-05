@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
+import { ownerOrder } from './order';
 
 export const ownerNameMaxLength = 80;
 export const ownerNamesDismissalCookie = 'pb-owner-names-dismissed';
@@ -11,7 +12,7 @@ export async function importLegacyOwnerNames(db: PrismaClient, env: Record<strin
   const instanceName = env.PB_INSTANCE_NAME?.trim().slice(0, ownerNameMaxLength);
 
   await db.$transaction(async tx => {
-    const owner = await tx.user.findFirst({ select: { id: true } });
+    const owner = await tx.user.findFirst({ orderBy: ownerOrder, select: { id: true } });
     if (!owner) return;
 
     const imported = await tx.appSettings.updateMany({

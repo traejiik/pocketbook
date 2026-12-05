@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { authConfig } from '@/auth.config';
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
+import { ownerOrder } from '@/lib/owner/order';
 
 const log = logger('auth');
 
@@ -21,7 +22,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       // session update may supply data, but never supplies the token version.
       if (!token.sub || !Number.isInteger(token.sessionVersion)) return null;
       try {
-        const owner = await prisma.user.findFirst({ select: { id: true, sessionVersion: true, displayName: true } });
+        const owner = await prisma.user.findFirst({ orderBy: ownerOrder, select: { id: true, sessionVersion: true, displayName: true } });
         if (owner?.id !== token.sub || owner.sessionVersion !== token.sessionVersion) return null;
         token.name = owner.displayName;
         return token;
@@ -39,7 +40,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       credentials: { password: { type: 'password' } },
       async authorize({ password }) {
         if (typeof password !== 'string' || !password) return null;
-        const user = await prisma.user.findFirst();
+        const user = await prisma.user.findFirst({ orderBy: ownerOrder });
         if (!user) {
           log.error('sign-in failed', { reason: 'owner setup incomplete' });
           return null;

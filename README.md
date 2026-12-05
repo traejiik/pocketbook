@@ -182,7 +182,7 @@ environment:
   # PB_ENV_CACHE: "/data/.env-cache"
   # PB_FAIL_LOG: "/data/startup-failures.log"
   # PB_POSTGRES_HOST: "pocketbook-db"                  # Database host used by backups
-  # TZ: "Europe/Budapest"                             # Web timezone. The scheduler uses UTC.
+  # TZ: "Europe/Budapest"                             # Web timezone: when "today" and the current month roll over. The scheduler uses UTC.
 ```
 
 Recreate the web container after changing its environment. Manage both names under **Settings → General → Profile & instance**. On upgrade, the first boot copies any legacy `PB_USER_DISPLAY_NAME` or `PB_INSTANCE_NAME` values into missing saved names. Keep those values available for that boot, then remove them from the stack. See [`.env.example`](.env.example) and the [deployment runbook](DEPLOY.md).

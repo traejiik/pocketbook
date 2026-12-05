@@ -21,6 +21,7 @@ import {
 import { prisma } from '@/lib/prisma'
 import { pingOllama } from '@/lib/insights/ollama'
 import { fmtAnchor, fmtCur, fmtDate } from '@/lib/format'
+import { summariseRenewalHorizon } from '@/lib/recurring/renewals'
 import { KpiBig } from '@/components/finance/KpiBig'
 import { BalanceHero } from '@/components/dashboard/BalanceHero'
 import { GaugeMeter } from '@/components/finance/GaugeMeter'
@@ -32,6 +33,7 @@ import { DashboardChartSection } from './DashboardChartSection'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ownerNamesDismissalCookie } from '@/lib/owner/names'
 import { dismissOwnerNamesPrompt } from '@/server-actions/owner-names'
+import { ownerOrder } from '@/lib/owner/order'
 
 export default async function DashboardPage() {
   // Fetch settings first so pingOllama can start as soon as the URL is known,
@@ -40,7 +42,7 @@ export default async function DashboardPage() {
   const pingPromise = settingsPromise.then(s => pingOllama(s?.ollamaUrl ?? 'http://ollama:11434'))
   const ownerNames = cookies().then(store => store.has(ownerNamesDismissalCookie)
     ? null
-    : prisma.user.findFirst({ select: { displayName: true } }))
+    : prisma.user.findFirst({ orderBy: ownerOrder, select: { displayName: true } }))
 
   const [kpis, lastKpis, opening, balanceNet, balanceTrend, byCategory, lastMonthByCategory, upcoming, recentTx, trend6mo, lastInsight, insightCount, savings, settings, ollamaReachable, owner] = await Promise.all([
     getCurrentMonthKpis(),
@@ -91,7 +93,20 @@ export default async function DashboardPage() {
   const now = new Date()
   const monthLabel = now.toLocaleDateString('en-GB', { month: 'short' })
   const monthLong = now.toLocaleDateString('en-GB', { month: 'long' })
-  const upcomingTotalHUF = upcoming.reduce((s, r) => s + (r.hufEquivalent ?? 0), 0)
+  // Same total as the Renewals page's 30-day headline: every charge inside the
+  // window (repeats and remaining installments included), with rules that have no
+  // FX path counted separately instead of as zero.
+  const upcomingSummary = summariseRenewalHorizon(
+    upcoming.map((r) => ({ ...r, rule: { ...r.rule, nextDue: r.rule.nextDue.toISOString().slice(0, 10) } })),
+    30,
+  )
+  const upcomingConverted = upcomingSummary.items.length === 0
+    || upcomingSummary.items.some((r) => r.hufEquivalent !== null)
+  const upcomingSub = `Next 30 days · ${upcomingConverted ? fmtAnchor(upcomingSummary.total, anchor) : 'FX unavailable'}${
+    upcomingConverted && upcomingSummary.unconvertibleOccurrences > 0
+      ? ` · ${upcomingSummary.unconvertibleOccurrences} without FX`
+      : ''
+  }`
   const lastInsightDate = lastInsight
     ? lastInsight.generatedAt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
     : null
@@ -189,7 +204,7 @@ export default async function DashboardPage() {
         <CalmCard className="col-span-12 md:col-span-6 lg:col-span-5 order-1 md:order-3 lg:order-none p-6">
           <CalmCardHead
             title="Upcoming renewals"
-            sub={`Next 30 days · ${fmtAnchor(upcomingTotalHUF, anchor)}`}
+            sub={upcomingSub}
             right={
               <Link href="/renewals" className="text-[12px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors">
                 <span className="md:hidden">All</span>
@@ -315,7 +330,7 @@ export default async function DashboardPage() {
           </div>
           {ollamaReachable ? (
             <Link
-              href="/insights?generate=1"
+              href="/insights"
               className="mt-4 md:mt-0 lg:mt-4 w-full md:w-auto md:px-5 lg:w-full lg:px-0 md:shrink-0 inline-flex items-center justify-center gap-2 h-11 md:h-10 lg:h-9 rounded-[12px] lg:rounded-[10px] bg-secondary/90 hover:bg-secondary text-foreground font-medium text-[13px] lg:text-[12px] motion-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
             >
               Generate <ArrowRight className="w-4 h-4 lg:w-3.5 lg:h-3.5" />

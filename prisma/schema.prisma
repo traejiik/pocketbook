@@ -157,5 +157,6 @@ model AiInsight {
   generatedAt  DateTime @default(now())
   feedback     String?
 
-  @@index([monthCovered])
+  // One note per month; generation upserts on it.
+  @@unique([monthCovered])
 }

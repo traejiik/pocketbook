@@ -3,12 +3,13 @@ export const dynamic = 'force-dynamic'
 import { prisma } from '@/lib/prisma';
 import { GeneralSettings } from '../GeneralSettings';
 import { OwnerNamesSettings } from '../OwnerNamesSettings';
+import { ownerOrder } from '@/lib/owner/order';
 
 export default async function GeneralSettingsPage() {
   const [settings, rates, owner] = await Promise.all([
     prisma.appSettings.findUnique({ where: { id: 'singleton' } }),
     prisma.exchangeRate.findMany({ orderBy: { fromCurrency: 'asc' } }),
-    prisma.user.findFirst({ select: { displayName: true } }),
+    prisma.user.findFirst({ orderBy: ownerOrder, select: { displayName: true } }),
   ]);
 
   return (
