@@ -124,7 +124,10 @@ export function RenewalsView({ renewals, anchorCurrency = 'HUF' }: Props) {
 
       <div className="space-y-5">
         {[...groups.entries()].map(([key, list]) => {
+          // A rule with no FX path is left out of the subtotal and counted beside it,
+          // never added as zero, matching the page headline.
           const subTotal = list.reduce((s, r) => s + (r.hufEquivalent ?? 0), 0)
+          const missingFx = list.filter(r => r.hufEquivalent === null).length
           return (
             <div key={key}>
               <div className="flex items-center justify-between mb-2.5">
@@ -132,7 +135,12 @@ export function RenewalsView({ renewals, anchorCurrency = 'HUF' }: Props) {
                   <h2 className="text-[13px] font-semibold tracking-tight">{key}</h2>
                   <span className="text-[11px] text-muted-foreground">· {list.length} renewals</span>
                 </div>
-                <div className="text-[12px] tabular text-foreground/85">Next charges · {list.some(item => item.hufEquivalent !== null) ? fmtAnchor(subTotal, anchorCurrency) : 'FX unavailable'}</div>
+                <div className="text-[12px] tabular text-foreground/85">
+                  Next charges · {missingFx < list.length ? fmtAnchor(subTotal, anchorCurrency) : 'FX unavailable'}
+                  {missingFx > 0 && missingFx < list.length && (
+                    <span className="text-warning"> · {missingFx} without FX</span>
+                  )}
+                </div>
               </div>
               <div className="calm-card divide-y divide-border/40 overflow-hidden">
                 {list.map(({ rule, daysAway, hufEquivalent, repeatCount }) => (

@@ -21,6 +21,7 @@ import {
 import { prisma } from '@/lib/prisma'
 import { pingOllama } from '@/lib/insights/ollama'
 import { fmtAnchor, fmtCur, fmtDate } from '@/lib/format'
+import { summariseRenewalHorizon } from '@/lib/recurring/renewals'
 import { KpiBig } from '@/components/finance/KpiBig'
 import { BalanceHero } from '@/components/dashboard/BalanceHero'
 import { GaugeMeter } from '@/components/finance/GaugeMeter'
@@ -92,7 +93,20 @@ export default async function DashboardPage() {
   const now = new Date()
   const monthLabel = now.toLocaleDateString('en-GB', { month: 'short' })
   const monthLong = now.toLocaleDateString('en-GB', { month: 'long' })
-  const upcomingTotalHUF = upcoming.reduce((s, r) => s + (r.hufEquivalent ?? 0), 0)
+  // Same total as the Renewals page's 30-day headline: every charge inside the
+  // window (repeats and remaining installments included), with rules that have no
+  // FX path counted separately instead of as zero.
+  const upcomingSummary = summariseRenewalHorizon(
+    upcoming.map((r) => ({ ...r, rule: { ...r.rule, nextDue: r.rule.nextDue.toISOString().slice(0, 10) } })),
+    30,
+  )
+  const upcomingConverted = upcomingSummary.items.length === 0
+    || upcomingSummary.items.some((r) => r.hufEquivalent !== null)
+  const upcomingSub = `Next 30 days · ${upcomingConverted ? fmtAnchor(upcomingSummary.total, anchor) : 'FX unavailable'}${
+    upcomingConverted && upcomingSummary.unconvertibleOccurrences > 0
+      ? ` · ${upcomingSummary.unconvertibleOccurrences} without FX`
+      : ''
+  }`
   const lastInsightDate = lastInsight
     ? lastInsight.generatedAt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
     : null
@@ -190,7 +204,7 @@ export default async function DashboardPage() {
         <CalmCard className="col-span-12 md:col-span-6 lg:col-span-5 order-1 md:order-3 lg:order-none p-6">
           <CalmCardHead
             title="Upcoming renewals"
-            sub={`Next 30 days · ${fmtAnchor(upcomingTotalHUF, anchor)}`}
+            sub={upcomingSub}
             right={
               <Link href="/renewals" className="text-[12px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors">
                 <span className="md:hidden">All</span>
