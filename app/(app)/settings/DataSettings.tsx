@@ -15,12 +15,14 @@ import { CsvImportRow } from '@/components/import/CsvImportRow';
 import { TransactionImportReview } from '@/components/import/TransactionImportReview';
 import type { BackupStatus } from '@/lib/operations/backup';
 import { BackupSettings } from './BackupSettings';
+import { AutoFileRulesSettings, type AutoFileRuleRow } from './AutoFileRulesSettings';
 
 type Props = {
   backupStatus: BackupStatus | null;
   nextBackupRun: string;
   dbSize: string;
   version: string;
+  rules: AutoFileRuleRow[];
 };
 
 function CsvSection() {
@@ -96,7 +98,7 @@ function CsvSection() {
   );
 }
 
-export function DataSettings({ backupStatus, nextBackupRun, dbSize, version }: Props) {
+export function DataSettings({ backupStatus, nextBackupRun, dbSize, version, rules }: Props) {
   const [clearDbOpen, setClearDbOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -108,6 +110,8 @@ export function DataSettings({ backupStatus, nextBackupRun, dbSize, version }: P
         <BackupSettings status={backupStatus} nextRun={nextBackupRun} />
 
         <CsvSection />
+
+        <AutoFileRulesSettings rules={rules} />
 
         {/* ── About ─────────────────────────────────────────────────── */}
         <section id="about">
@@ -134,7 +138,7 @@ export function DataSettings({ backupStatus, nextBackupRun, dbSize, version }: P
               <div>
                 <div className="text-[13px] font-medium">Clear all data</div>
                 <div className="text-[11.5px] text-muted-foreground mt-0.5">
-                  Deletes every transaction, recurring rule, category, and AI insight. Account and settings are kept.
+                  Deletes every transaction, recurring rule, category (with its auto-file rules), and AI insight. Account and settings are kept.
                 </div>
               </div>
               <Button variant="destructive" size="sm" onClick={() => setClearDbOpen(true)}>
