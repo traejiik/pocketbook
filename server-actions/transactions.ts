@@ -34,6 +34,8 @@ const txSchema = z.object({
    */
   logEarly: z.boolean().optional().default(false),
   expectedDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** The auto-file rule that chose this new entry's category in the sheet, if any. */
+  categoryRuleId: z.string().min(1).optional(),
 });
 
 export type TxInput = z.input<typeof txSchema>;
@@ -43,7 +45,7 @@ export async function upsertTransaction(input: TxInput): Promise<TxResult> {
   await requireAuthenticatedUser();
 
   const parsed = txSchema.parse(input);
-  const { id, logEarly, expectedDueDate, ...fields } = parsed;
+  const { id, logEarly, expectedDueDate, categoryRuleId, ...fields } = parsed;
 
   // The sign comes from the type (rule 16): income and withdrawals positive,
   // expenses and savings deposits negative.
@@ -71,6 +73,7 @@ export async function upsertTransaction(input: TxInput): Promise<TxResult> {
   let notice: string | undefined;
   let ruleId: string | null = requestedRule;
   let coversDueDate: Date | null = null;
+  let ruleHit = false;
 
   const outcome = await prisma.$transaction(async (tx): Promise<TxResult> => {
     const observed = id ? await readLinkedTransaction(tx, id) : null;
@@ -145,6 +148,15 @@ export async function upsertTransaction(input: TxInput): Promise<TxResult> {
       data: { ...base, recurringRuleId: ruleId, coversDueDate, fxRate: lock.fxRate, fxAnchor: lock.fxAnchor },
     });
     if (ruleId) await reconcileInstallmentRule(tx, ruleId);
+    // Count the auto-file rule only when the entry was saved under its category;
+    // a rule that was overridden, or removed meanwhile, matches no row.
+    if (categoryRuleId) {
+      const { count } = await tx.categoryRule.updateMany({
+        where: { id: categoryRuleId, categoryId: fields.categoryId },
+        data: { hitCount: { increment: 1 }, lastMatchedAt: new Date() },
+      });
+      ruleHit = count > 0;
+    }
     return { ok: true };
   });
 
@@ -163,6 +175,7 @@ export async function upsertTransaction(input: TxInput): Promise<TxResult> {
     categoryId: fields.categoryId,
     ruleId: ruleId ?? undefined,
     settles: coversDueDate ? (coversDueDate as Date).toISOString().slice(0, 10) : undefined,
+    autoFiledBy: ruleHit ? categoryRuleId : undefined,
     fxRate: lock.fxRate,
     fxAnchor: lock.fxAnchor,
   });
@@ -192,7 +205,7 @@ async function lockLinkedTransaction(tx: Prisma.TransactionClient, id: string) {
   return readLinkedTransaction(tx, id);
 }
 
-type Fields = Omit<z.output<typeof txSchema>, 'id' | 'logEarly' | 'expectedDueDate'>;
+type Fields = Omit<z.output<typeof txSchema>, 'id' | 'logEarly' | 'expectedDueDate' | 'categoryRuleId'>;
 
 // The category must be of the kind the type books against (a withdrawal comes out
 // of a SAVINGS pot), and a withdrawal can neither link to a recurring rule nor take

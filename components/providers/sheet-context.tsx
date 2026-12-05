@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useCallback } from 'react';
 import type { TxType } from '@/lib/transactions/type';
+import type { ResolverContext } from '@/lib/categorise/resolve';
 
 export interface EditingTx {
   id: string;
@@ -27,18 +28,24 @@ interface SheetContextValue {
   openNewOfType: (type: TxType) => void;
   /** Each savings pot's balance in the anchor currency, keyed by category id. */
   potBalances: Record<string, number>;
+  /** Auto-file rules and filing history for the sheet's category hints (plan 03). */
+  resolver: ResolverContext;
   openEdit: (tx: EditingTx) => void;
   close: () => void;
 }
 
 const SheetContext = createContext<SheetContextValue | null>(null);
 
+const EMPTY_RESOLVER: ResolverContext = { rules: [], history: {} };
+
 export function TransactionSheetProvider({
   children,
   potBalances = {},
+  resolver = EMPTY_RESOLVER,
 }: {
   children: React.ReactNode;
   potBalances?: Record<string, number>;
+  resolver?: ResolverContext;
 }) {
   const [open, setOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<EditingTx | null>(null);
@@ -67,7 +74,7 @@ export function TransactionSheetProvider({
   }, []);
 
   return (
-    <SheetContext.Provider value={{ open, editingTx, newType, openNew, openNewOfType, potBalances, openEdit, close }}>
+    <SheetContext.Provider value={{ open, editingTx, newType, openNew, openNewOfType, potBalances, resolver, openEdit, close }}>
       {children}
     </SheetContext.Provider>
   );
