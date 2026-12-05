@@ -4,7 +4,7 @@ import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, Check, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-export type ImportOutcome = { imported: number; skipped: number; errors: string[] }
+export type ImportOutcome = { imported: number; skipped: number; errors: string[]; rulesCreated?: number; ruleNotes?: string[] }
 
 interface Props<P> {
   title: string
@@ -86,7 +86,15 @@ export function CsvImportRow<P>({ title, hint, noun, preview, renderReview }: Pr
             <Check className="w-3.5 h-3.5 inline mr-1" />
             <span className="tabular">{outcome.imported}</span> {noun}{outcome.imported === 1 ? '' : 's'} imported
             {outcome.skipped > 0 && <> · <span className="tabular">{outcome.skipped}</span> skipped</>}
+            {!!outcome.rulesCreated && (
+              <> · <span className="tabular">{outcome.rulesCreated}</span> auto-file rule{outcome.rulesCreated === 1 ? '' : 's'} saved</>
+            )}
           </div>
+          {!!outcome.ruleNotes?.length && (
+            <ul className="text-[12px] text-muted-foreground space-y-0.5">
+              {outcome.ruleNotes.map((note) => <li key={note}>Not remembered: {note}</li>)}
+            </ul>
+          )}
           {outcome.errors.length > 0 && (
             <details className="text-[12px] text-muted-foreground">
               <summary className="cursor-pointer text-warning">

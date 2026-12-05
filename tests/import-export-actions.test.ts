@@ -11,7 +11,8 @@ const txCreateMany = vi.fn()
 const client = {
   category: { findMany: categoryFindMany },
   recurringRule: { findMany: ruleFindMany, findUnique: vi.fn(async () => ({ installmentTotal: null })), update: vi.fn() },
-  transaction: { findMany: txFindMany, createMany: txCreateMany, count: vi.fn() },
+  transaction: { findMany: txFindMany, createMany: txCreateMany, count: vi.fn(), groupBy: vi.fn(async () => []) },
+  categoryRule: { findMany: vi.fn(async () => []), updateMany: vi.fn() },
 }
 
 vi.mock('@/lib/auth', () => ({ auth: authMock }))

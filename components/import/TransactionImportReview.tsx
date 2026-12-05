@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import { toast } from 'sonner'
+import { Wand2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { commitTransactionImport, type ImportCategory } from '@/server-actions/import'
@@ -26,12 +27,19 @@ interface Props {
 
 type Choice = { include: boolean; categoryId: string | null }
 
+/** A merchant decision with Remember on, saved as a rule when the import commits. */
+type Remembered = { pattern: string; categoryId: string }
+
 const TONE = { INCOME: 'text-income', EXPENSE: 'text-expense', SAVINGS: 'text-savings', WITHDRAWAL: 'text-savings' } as const
 
 export function TransactionImportReview({ open, onOpenChange, filename, rows, categories: initialCategories, onImported }: Props) {
   // Categories created from this sheet join the list every row can pick from.
   const [categories, setCategories] = useState(initialCategories)
   const [creating, setCreating] = useState<string | null>(null)
+  // Remember ticks by merchant gap key (absent = on), and the decisions they
+  // will save. Rules are written with the import, never before it.
+  const [rememberTicks, setRememberTicks] = useState<Record<string, boolean>>({})
+  const [remembered, setRemembered] = useState<Record<string, Remembered>>({})
   const [choices, setChoices] = useState<Record<number, Choice>>(() =>
     Object.fromEntries(rows.filter((r) => r.status === 'new').map((r) => [r.line, { include: r.categoryId !== null, categoryId: r.categoryId }])),
   )
@@ -47,17 +55,25 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
   const ready = groups.new.filter((r) => choices[r.line]?.categoryId)
   const allOn = selected.length === ready.length && selected.length > 0
 
-  // One entry per unresolved category, in the order the file first needs it: a
-  // file repeats the same unknown name on every row that uses it.
+  // One entry per unresolved decision, in the order the file first needs it. A
+  // file repeats an unknown category name on every row that uses it, so those
+  // group by name; rows with no category at all group by merchant (plan 03), so
+  // one choice can file every Lidl row and be remembered for the next file.
   const gaps = useMemo<CategoryGap[]>(() => {
     const byKey = new Map<string, CategoryGap>()
     for (const row of groups.new) {
       if (choices[row.line]?.categoryId || !row.type) continue
       const kind = kindForType(row.type)
-      const key = `${kind}|${row.unmatchedCategory?.trim().toLowerCase() ?? ''}`
+      const byMerchant = !row.unmatchedCategory && row.merchant !== ''
+      const key = byMerchant
+        ? `${kind}|merchant:${row.merchant}`
+        : `${kind}|name:${row.unmatchedCategory?.trim().toLowerCase() ?? ''}`
       const existing = byKey.get(key)
       if (existing) existing.lines.push(row.line)
-      else byKey.set(key, { key, name: row.unmatchedCategory, kind, lines: [row.line] })
+      else byKey.set(key, {
+        key, name: row.unmatchedCategory, kind, lines: [row.line],
+        ...(byMerchant ? { merchant: row.merchant, example: row.description, suggestedCategoryId: row.suggestedCategoryId } : {}),
+      })
     }
     return [...byKey.values()]
   }, [groups.new, choices])
@@ -75,6 +91,17 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
       for (const line of lines) next[line] = { include: true, categoryId }
       return next
     })
+  }
+
+  function pickForGap(gap: CategoryGap, categoryId: string) {
+    assign(gap.lines, categoryId)
+    if (gap.merchant && rememberTicks[gap.key] !== false) {
+      setRemembered((current) => ({ ...current, [gap.key]: { pattern: gap.merchant!, categoryId } }))
+    }
+  }
+
+  function forget(key: string) {
+    setRemembered(({ [key]: _dropped, ...rest }) => rest)
   }
 
   function createForGap(gap: CategoryGap) {
@@ -101,9 +128,12 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
     const payload = selected.map((r) => ({
       date: r.date, description: r.description, amount: r.amount, currency: r.currency,
       type: r.type, categoryId: choices[r.line].categoryId, recurringRuleId: r.recurringRuleId,
+      // The server counts the rule's hit only if the category is still the one it chose.
+      categoryRuleId: r.categorySource === 'rule' ? r.categoryRuleId : null,
     }))
+    const rules = Object.values(remembered)
     startTransition(async () => {
-      const result = await commitTransactionImport(payload)
+      const result = await commitTransactionImport(payload, rules)
       if ('error' in result) {
         toast.error(result.error)
         return
@@ -133,10 +163,34 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
         categories={categories}
         creating={creating}
         disabled={isPending}
-        onPick={(gap, categoryId) => assign(gap.lines, categoryId)}
+        onPick={pickForGap}
         onCreate={createForGap}
         noun="transaction"
+        remember={rememberTicks}
+        onRememberChange={(gap, on) => setRememberTicks((t) => ({ ...t, [gap.key]: on }))}
       />
+      {Object.keys(remembered).length > 0 && (
+        <div className="pt-3">
+          <p className="text-[11.5px] text-muted-foreground pb-1.5">Saved as auto-file rules when you import:</p>
+          <ul className="flex flex-wrap gap-1.5">
+            {Object.entries(remembered).map(([key, rule]) => (
+              <li key={key} className="inline-flex items-center gap-1 h-8 pl-2.5 pr-1 rounded-full bg-secondary/70 text-[12px]">
+                <span className="mono">{rule.pattern}</span>
+                <span className="text-muted-foreground">→ {categories.find((c) => c.id === rule.categoryId)?.name ?? 'category'}</span>
+                <button
+                  type="button"
+                  onClick={() => forget(key)}
+                  disabled={isPending}
+                  aria-label={`Don't remember ${rule.pattern}`}
+                  className="grid place-items-center size-6 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <ImportNotices notices={notices} />
 
       {groups.new.length > 0 && (
@@ -177,7 +231,19 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
                   />
                   <span className="hidden md:block text-[12px] text-muted-foreground tabular">{fmtDate(r.date, { short: true })}</span>
                   <div className="min-w-0">
-                    <div className="text-[13px] font-medium truncate">{r.description}</div>
+                    <div className="text-[13px] font-medium truncate">
+                      {/* An icon, not prose: the row stays the same height (rule 16). */}
+                      {r.categorySource === 'rule' && choice?.categoryId === r.categoryId && (
+                        <Wand2
+                          role="img"
+                          aria-label={`Filed by auto-file rule “${r.rulePattern}”`}
+                          className="inline w-3.5 h-3.5 mr-1.5 -mt-0.5 text-muted-foreground"
+                        >
+                          <title>{`Filed by auto-file rule “${r.rulePattern}”`}</title>
+                        </Wand2>
+                      )}
+                      {r.description}
+                    </div>
                     <div className="md:hidden text-[11px] text-muted-foreground tabular">{fmtDate(r.date)}</div>
                   </div>
                   <span className={cn('md:order-last text-right text-[13px] tabular', r.type ? TONE[r.type] : '')}>
