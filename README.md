@@ -121,7 +121,7 @@ The heavier aggregation reads (KPIs, expenses-by-category, monthly trend, upcomi
 
 ## 🚀 Quick start
 
-Pocketbook ships as a Docker image. The setup instructions below apply to the owner-setup beta and later images. You need **Docker + Docker Compose** and a reachable **Ollama** instance (optional — the app runs without it).
+Pocketbook ships as a Docker image. The setup instructions below apply to 3.5.0 and later images. You need **Docker + Docker Compose** and a reachable **Ollama** instance (optional — the app runs without it).
 
 ```bash
 # 1. Clone and copy the env template
