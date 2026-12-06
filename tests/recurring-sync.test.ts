@@ -173,6 +173,7 @@ describe('syncDueRecurringRules', () => {
           description: 'Rent',
           amount: -210000,
           recurringRuleId: 'rule-rent',
+          source: 'RECURRING',
         }),
       ]),
       select: { date: true },

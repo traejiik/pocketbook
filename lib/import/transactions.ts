@@ -351,6 +351,7 @@ export async function commitImportRows(input: unknown[], rememberInput: unknown[
         recurringRuleId,
         fxRate: lock.fxRate,
         fxAnchor: lock.fxAnchor,
+        source: 'IMPORT' as const,
       })
     }
 

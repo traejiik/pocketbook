@@ -25,7 +25,9 @@ export async function loadResolverContext(client: Client = prisma, now: Date = n
     client.category.findMany({ select: { id: true, kind: true } }),
     client.transaction.groupBy({
       by: ['description', 'type', 'categoryId'],
-      where: { date: { gte: since } },
+      // A row still waiting for review was filed on a guess (plan 07), so it is
+      // not evidence: two unreviewed payments must not teach "Uncategorised".
+      where: { date: { gte: since }, needsReview: false },
       _count: { _all: true },
     }),
   ])
