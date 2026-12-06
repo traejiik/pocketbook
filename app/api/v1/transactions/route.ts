@@ -2,11 +2,12 @@
 // A documented exception to rule 3: Shortcuts cannot hold a session or call a
 // Server Action, so this route authenticates a bearer token and then goes
 // through the same create core as the transaction sheet. Error text stays
-// short, because Shortcuts may read it aloud.
+// short, because Shortcuts may read it aloud. Every answer, refusals included,
+// carries `message`: one line the shortcut shows as is, so it needs no If.
 
 import { prisma } from '@/lib/prisma'
 import { logger } from '@/lib/logger'
-import { civilTodayUtc } from '@/lib/format'
+import { civilTodayUtc, fmtCur } from '@/lib/format'
 import { parseMoney } from '@/lib/money-parse'
 import { requireApiToken } from '@/lib/api/token'
 import {
@@ -27,12 +28,20 @@ export const dynamic = 'force-dynamic'
 const log = logger('api')
 
 function fail(status: number, error: string): Response {
-  return Response.json({ error }, { status })
+  return Response.json({ error, message: `Not logged: ${error.replace(/\.$/, '')}. Add it by hand.` }, { status })
+}
+
+function duplicate(id: string, recurring = false): Response {
+  const message = recurring ? 'Already logged as a recurring charge.' : 'Already logged.'
+  return Response.json({ id, duplicate: true, ...(recurring ? { matched: 'recurring' } : {}), message }, { status: 200 })
 }
 
 export async function POST(req: Request) {
   const auth = await requireApiToken(req, 'transactions:create')
-  if (auth instanceof Response) return auth
+  if (auth instanceof Response) {
+    const { error } = (await auth.json()) as { error: string }
+    return fail(auth.status, error)
+  }
 
   let raw: unknown
   try {
@@ -50,7 +59,7 @@ export async function POST(req: Request) {
   const seen = await prisma.transaction.findUnique({ where: { clientId: body.clientId }, select: { id: true } })
   if (seen) {
     log.info('api transaction duplicate', { ...fields, id: seen.id })
-    return Response.json({ id: seen.id, duplicate: true }, { status: 200 })
+    return duplicate(seen.id)
   }
 
   const money = parseMoney(body.amount, body.currency)
@@ -82,7 +91,7 @@ export async function POST(req: Request) {
   const recurring = matchRecurring({ merchant: plan.merchant, amount: money.amount, currency: money.currency, date: plan.input.date }, candidates)
   if (recurring && 'duplicateOf' in recurring) {
     log.info('api transaction duplicate', { ...fields, id: recurring.duplicateOf, matched: 'recurring' })
-    return Response.json({ id: recurring.duplicateOf, duplicate: true, matched: 'recurring' }, { status: 200 })
+    return duplicate(recurring.duplicateOf, true)
   }
 
   let categoryId = plan.input.categoryId
@@ -105,7 +114,7 @@ export async function POST(req: Request) {
     log.warn('api transaction refused', { ...fields, reason: result.error })
     return fail(422, result.error)
   }
-  if (result.duplicate) return Response.json({ id: result.id, duplicate: true }, { status: 200 })
+  if (result.duplicate) return duplicate(result.id)
 
   log.info('api transaction', { ...fields, id: result.id, merchant: plan.merchant, categorySource, needsReview })
   return Response.json({
@@ -115,5 +124,7 @@ export async function POST(req: Request) {
     currency: money.currency,
     category: { id: category.id, name: category.name },
     needsReview,
+    message: `Logged ${input.description}, ${fmtCur(money.amount, money.currency)}, under ${category.name}.`
+      + (needsReview ? ' Check the category in Pocketbook.' : ''),
   }, { status: 201 })
 }

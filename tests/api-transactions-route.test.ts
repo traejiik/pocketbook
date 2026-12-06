@@ -63,6 +63,7 @@ describe('POST /api/v1/transactions', () => {
     expect(await res.json()).toEqual({
       id: 'tx-new', description: 'LIDL', amount: 3490, currency: 'HUF',
       category: { id: 'groceries', name: 'Groceries' }, needsReview: false,
+      message: 'Logged LIDL, 3490 Ft, under Groceries.',
     })
     expect(createTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ date: '2026-12-07', amount: 3490, currency: 'HUF', type: 'EXPENSE', categoryId: 'groceries', categoryRuleId: 'rule-lidl' }),
@@ -80,6 +81,7 @@ describe('POST /api/v1/transactions', () => {
   it('files an unknown merchant under Uncategorised, for review', async () => {
     const res = await post({ ...wallet, merchant: 'Corner shop' })
     expect(res.status).toBe(201)
+    expect((await res.json()).message).toBe('Logged Corner shop, 3490 Ft, under Uncategorised. Check the category in Pocketbook.')
     expect(categoryUpsert).toHaveBeenCalledTimes(1)
     expect(categoryUpsert.mock.calls[0][0].where).toEqual({ name_kind: { name: 'Uncategorised', kind: 'EXPENSE' } })
     expect(createTransaction).toHaveBeenCalledWith(
@@ -92,7 +94,7 @@ describe('POST /api/v1/transactions', () => {
     txFindUnique.mockResolvedValue({ id: 'tx-old' })
     const res = await post(wallet)
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ id: 'tx-old', duplicate: true })
+    expect(await res.json()).toEqual({ id: 'tx-old', duplicate: true, message: 'Already logged.' })
     expect(createTransaction).not.toHaveBeenCalled()
   })
 
@@ -100,7 +102,7 @@ describe('POST /api/v1/transactions', () => {
     createTransaction.mockResolvedValue({ ok: true, id: 'tx-winner', duplicate: true })
     const res = await post(wallet)
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ id: 'tx-winner', duplicate: true })
+    expect(await res.json()).toEqual({ id: 'tx-winner', duplicate: true, message: 'Already logged.' })
   })
 
   it('settles a subscription early instead of logging it twice', async () => {
@@ -124,14 +126,14 @@ describe('POST /api/v1/transactions', () => {
     }])
     const res = await post({ ...wallet, merchant: 'Spotify', amount: '2 190 Ft' })
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ id: 'tx-gen', duplicate: true, matched: 'recurring' })
+    expect(await res.json()).toEqual({ id: 'tx-gen', duplicate: true, matched: 'recurring', message: 'Already logged as a recurring charge.' })
     expect(createTransaction).not.toHaveBeenCalled()
   })
 
   it('unsupported currency alerts: 422, nothing written, one alert', async () => {
     const res = await post({ ...wallet, amount: 'CHF 12.00' })
     expect(res.status).toBe(422)
-    expect(await res.json()).toEqual({ error: 'Unsupported currency CHF' })
+    expect(await res.json()).toEqual({ error: 'Unsupported currency CHF', message: 'Not logged: Unsupported currency CHF. Add it by hand.' })
     expect(createTransaction).not.toHaveBeenCalled()
     expect(sendInstanceNotification).toHaveBeenCalledTimes(1)
     expect(sendInstanceNotification.mock.calls[0][0]).toMatchObject({ type: 'systemAlerts', title: 'Payment not logged' })
@@ -150,12 +152,14 @@ describe('POST /api/v1/transactions', () => {
     createTransaction.mockResolvedValue({ error: 'Category not found.' })
     const res = await post(wallet)
     expect(res.status).toBe(422)
-    expect(await res.json()).toEqual({ error: 'Category not found.' })
+    expect(await res.json()).toEqual({ error: 'Category not found.', message: 'Not logged: Category not found. Add it by hand.' })
   })
 
-  it('returns the token check response untouched', async () => {
+  it('passes the token check refusal through, with a message', async () => {
     requireApiToken.mockResolvedValue(Response.json({ error: 'Unauthorised' }, { status: 401 }))
-    expect((await post(wallet)).status).toBe(401)
+    const res = await post(wallet)
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'Unauthorised', message: 'Not logged: Unauthorised. Add it by hand.' })
     expect(txFindUnique).not.toHaveBeenCalled()
   })
 })
