@@ -11,6 +11,9 @@ import { deleteCategory } from '@/server-actions/categories'
 import { upsertRecurringRule } from '@/server-actions/recurring'
 import { syncDueRecurringRulesAction } from '@/server-actions/recurring-sync'
 import { upsertTransaction } from '@/server-actions/transactions'
+import { createTransaction } from '@/lib/transactions/create'
+import { POST as ingest } from '@/app/api/v1/transactions/route'
+import { generateApiToken } from '@/lib/api/token'
 
 vi.mock('@/lib/auth', () => ({ auth: async () => ({ user: { id: 'test-owner' } }) }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
@@ -206,5 +209,47 @@ describe.runIf(!!databaseUrl)('recurring writers on PostgreSQL', () => {
         ? [{ date: paidOn, coversDueDate: today }]
         : [{ date: today, coversDueDate: null }],
     })
+  })
+
+  it('concurrent duplicate clientId: one row, the other answers duplicate', async () => {
+    const clientId = 'pg-dup-' + randomUUID()
+    const input = { date: formatDateOnly(today), description: 'LIDL', amount: 3490, currency: 'HUF' as const, type: 'EXPENSE' as const, categoryId }
+    const results = await Promise.all([
+      createTransaction(input, { source: 'WALLET', clientId }),
+      createTransaction(input, { source: 'WALLET', clientId }),
+    ])
+    const rows = await observer.transaction.findMany({ where: { clientId } })
+    expect(rows).toHaveLength(1)
+    expect(results.filter((r) => 'ok' in r && r.duplicate)).toHaveLength(1)
+    expect(results.every((r) => 'ok' in r && r.id === rows[0].id)).toBe(true)
+  })
+
+  it('logs a Wallet payment through the API and settles a due subscription early', async () => {
+    const { token, prefix, tokenHash } = generateApiToken()
+    const row = await observer.apiToken.create({ data: { name: 'PG test', prefix, tokenHash, scopes: ['transactions:create'] } })
+    const rule = await observer.recurringRule.create({
+      data: { ...cadence, name: 'Spotify ' + randomUUID().slice(0, 8), categoryId, kind: 'EXPENSE', amount: 2190, currency: 'HUF', nextDue: next },
+    })
+    try {
+      const post = (clientId: string) => ingest(new Request('http://localhost/api/v1/transactions', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ clientId, amount: '2 190 Ft', merchant: rule.name.toUpperCase(), source: 'wallet', date: formatDateOnly(addCycles(cadence, today, 1)) }),
+      }))
+      const clientId = 'pg-wallet-' + randomUUID()
+      const first = await post(clientId)
+      expect(first.status).toBe(201)
+      const again = await post(clientId)
+      expect(again.status).toBe(200)
+
+      const after = await readRule(rule.id)
+      expect(after.transactions).toEqual([{ date: next, coversDueDate: next }])
+      expect(formatDateOnly(after.nextDue)).toBe(formatDateOnly(addCycles(cadence, next, 1)))
+      const created = await observer.transaction.findUniqueOrThrow({ where: { clientId } })
+      expect(created).toMatchObject({ source: 'WALLET', needsReview: false, recurringRuleId: rule.id })
+      expect(Number(created.amount)).toBe(-2190)
+    } finally {
+      await observer.apiToken.delete({ where: { id: row.id } })
+    }
   })
 })
