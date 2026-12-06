@@ -242,12 +242,13 @@ curl -X POST https://pocketbook.example/api/v1/transactions \
 
 - `amount` may be a locale string ("3 490 Ft", "€12,50", "$4.99") or a number with `currency`. HUF, EUR, USD and GBP only; any other currency is refused with a Discord alert so the payment is not lost silently.
 - `clientId` is required and makes retries safe: the same key returns the first row (`200 { duplicate: true }`).
+- Every answer, errors included, carries `message`, one line a shortcut can show as its notification ("Logged LIDL, 3490 Ft, under Groceries.", "Not logged: … Add it by hand.").
 - The category comes from `categoryId` / `categoryName`, else your auto-file rules, else past filing (marked for review), else **Uncategorised** (marked for review).
 - A payment for a recurring rule (same currency, matching name, within 3%) is logged as that rule's charge instead of a second row.
 - Rows filed on a guess show an amber dot. On Transactions, the **N to review** bar filters to them; edit one to fix its category, or **Mark all reviewed** when the guesses were right.
 - `GET /api/v1/categories?type=EXPENSE` lists categories for a picker. Tokens can be revoked at any time; requests are limited to 60 a minute per token.
 
-Step-by-step builds for both shortcuts are under **Settings → Security → Set up iOS Shortcuts**. Pocketbook must be reachable from the phone when the shortcut runs; see DEPLOY.md.
+Step-by-step builds (the Wallet automation, an outbox replay for payments made while Pocketbook was unreachable, and an optional Siri shortcut) are under **Settings → Security → Set up iOS Shortcuts**. Pocketbook must be reachable from the phone when the shortcut runs; see DEPLOY.md.
 
 ---
 

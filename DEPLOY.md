@@ -172,12 +172,12 @@ The shortcut runs at payment time, wherever the phone is, so it must be able to 
 
 | Option | How |
 | --- | --- |
-| **A′ (recommended)** | The shortcut connects Tailscale itself, polls `GET /api/v1/categories` until it answers (give up after ~15 s), posts, then disconnects. Nothing is exposed publicly. |
-| **D (fallback for any option)** | When the post fails, the shortcut appends the payload to a queue file and a later automation (home Wi-Fi, a time of day) replays it with the same `clientId`; the server ignores repeats. |
+| **A′ (recommended)** | The shortcut connects Tailscale itself, waits two seconds for the tunnel, posts, then disconnects. Nothing is exposed publicly. |
+| **D (fallback for any option)** | Shortcuts stops a shortcut outright when a request cannot connect, so the automation saves each payload to `Shortcuts/Pocketbook/outbox/` *before* posting and deletes the file once the server has answered. A second automation (home Wi-Fi, a time of day) posts whatever is left with the same `clientId`; the server ignores repeats. |
 | **A** | Tailscale VPN On Demand, always on. Simplest, if the tunnel staying up is acceptable. |
 | **B** | Expose only `/api/v1/*` through a path-allowlisting reverse proxy or Cloudflare Tunnel. Use only if neither VPN option works; Tailscale Funnel exposes the whole port. |
 
-A payment in an unsupported currency is refused with a `systemAlerts` Discord message so it can be added by hand.
+A payment in an unsupported currency is refused with a `systemAlerts` Discord message so it can be added by hand. Every `/api/v1/transactions` answer, refusals included, carries a one-line `message` ("Logged LIDL, 3490 Ft, under Groceries.", "… Check the category in Pocketbook.", "Already logged.", "Not logged: … Add it by hand.") that the shortcut shows as its notification, so it needs no If blocks.
 
 ## Database backups
 
