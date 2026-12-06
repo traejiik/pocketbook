@@ -106,7 +106,7 @@ export function ShortcutsGuide({ baseUrl }: { baseUrl: string }) {
                     ['Request Body', <><b>File</b>, then <Var>Saved File</Var></>],
                   ]}
                 />
-                <Hint>If Pocketbook can&apos;t be reached the automation stops here and the file waits for automation 2.</Hint>
+                <Hint>If Pocketbook can&apos;t be reached the automation stops here and the file waits for the Auto Retry Automation.</Hint>
               </Step>
               <Step action="Delete Files">
                 <Var>Saved File</Var>. Expand it and turn <b>Confirm Before Deleting</b> off.
@@ -146,7 +146,7 @@ export function ShortcutsGuide({ baseUrl }: { baseUrl: string }) {
               <Var>Folder Contents</Var>. Put the next four steps between Repeat and <b>End Repeat</b>.
             </Step>
             <Step action="Get Contents of URL">
-              As in automation 1, but Request Body <b>File</b> is <Var>Repeat Item</Var>.
+              As in the Apple Pay Automation, but Request Body <b>File</b> is <Var>Repeat Item</Var>.
             </Step>
             <Step action="Delete Files">
               <Var>Repeat Item</Var>, <b>Confirm Before Deleting</b> off.
@@ -209,7 +209,7 @@ export function ShortcutsGuide({ baseUrl }: { baseUrl: string }) {
 
           <p className="border-t border-border/60 pt-4 text-muted-foreground">
             <b className="text-foreground">Test it:</b> run each once from the editor with ▶ so iOS can ask for
-            permission. With no payment, automation 1 shows “Not logged: Unreadable amount”, which is expected.
+            permission. With no payment, the Apple Pay Automation shows “Not logged: Unreadable amount”, which is expected.
           </p>
         </div>
       </CollapsibleContent>
