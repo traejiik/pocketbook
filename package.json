@@ -1,6 +1,6 @@
 {
   "name": "pocketbook",
-  "version": "3.4.2",
+  "version": "3.5.0",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@12.6.0",
