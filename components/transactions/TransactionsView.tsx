@@ -18,6 +18,7 @@ import { CalmCard } from '@/components/finance/CalmCard';
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar';
 import { MonthNetStrip } from '@/components/transactions/MonthNetStrip';
 import { ReviewBar, ReviewDot, WalletMark } from '@/components/transactions/ReviewBar';
+import { RuleOfferToast, RuleSavedMessage } from '@/components/transactions/RuleOfferToast';
 import { matchesReviewFilter, rowLabelFor } from '@/components/transactions/rows';
 import { MobileTransactions, TransactionSearchFrame } from '@/components/transactions/MobileTransactions';
 import { PaginationControls } from '@/components/ui/pagination';
@@ -91,18 +92,23 @@ const TABLET_GRID = 'grid-cols-[80px_1fr_190px_130px]';
 // After an edit moves a merchant to another category, offer to make it stick.
 // Nothing is saved unless the action is pressed.
 function offerRule(offer: RuleOffer, category: SerializedCategory) {
-  toast(`Always file “${offer.merchant}” under ${category.name}?`, {
-    description: 'New entries with this name will be filed there for you.',
-    duration: 10_000,
-    action: {
-      label: 'Always file',
-      onClick: async () => {
+  toast.custom((id) => (
+    <RuleOfferToast
+      merchant={offer.merchant}
+      category={category}
+      onDismiss={() => toast.dismiss(id)}
+      onRemember={async () => {
+        toast.dismiss(id);
         const result = await createRuleFromDescription({ categoryId: offer.categoryId, description: offer.merchant });
         if ('error' in result) toast.error(result.error);
-        else notify.success(`“${result.rule.pattern}” now files under ${category.name}.`);
-      },
-    },
-  });
+        else notify.success(
+          `“${result.rule.pattern}” now files under ${category.name}.`,
+          undefined,
+          <RuleSavedMessage pattern={result.rule.pattern} category={category} />,
+        );
+      }}
+    />
+  ), { duration: 10_000 });
 }
 
 const PAGE_SIZE = 20;
