@@ -73,6 +73,8 @@ export default async function TransactionsPage({
       recurringRuleId: tx.recurringRuleId,
       recurringRuleName: tx.recurringRule?.name ?? null,
       coversDueDate: tx.coversDueDate ? tx.coversDueDate.toISOString().slice(0, 10) : null,
+      source: tx.source,
+      needsReview: tx.needsReview,
     };
   });
 
