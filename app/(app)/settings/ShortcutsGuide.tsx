@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronDown, Copy, Smartphone } from 'lucide-react';
+import { Check, ChevronDown, Copy, Info, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
@@ -30,122 +30,105 @@ export function ShortcutsGuide({ baseUrl }: { baseUrl: string }) {
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="px-6 pb-6 space-y-6 text-[12.5px] leading-relaxed">
-          <div className="space-y-2">
-            <p>
-              Two automations log your Apple Pay payments: the first runs after every payment, the second sends any
-              payment the first could not. A third shortcut, optional, logs cash by asking you.
-            </p>
-            <p className="text-muted-foreground">
-              Why two: when Pocketbook can&apos;t be reached, Shortcuts stops the whole shortcut at that request, so
-              nothing after it runs. The first automation therefore saves each payment to a file <i>before</i> sending
-              it, and deletes the file once Pocketbook has answered. Anything left in the folder is a payment still to
-              send.
-            </p>
-          </div>
+          <p className="text-muted-foreground">
+            Recommended automations for convenient payment tracking, including automatic logging of Apple Pay transactions and retrying failed logs,
+            along with an optional shortcut for manually logging cash payments.
+          </p>
 
           <div className="space-y-3">
-            <Label>You&apos;ll need</Label>
             <CopyField label="Address" value={tx} />
             <div className="space-y-1">
-              <div className="text-muted-foreground">Header (add it to every Get Contents of URL)</div>
-              <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-[10px] border border-border/60 px-3 py-2">
+              <div className="text-muted-foreground">Get Contents of URL Header </div>
+              <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 rounded-[10px] border border-border/60 px-3 py-2">
                 <span className="text-muted-foreground">Key</span>
                 <code className="mono">Authorization</code>
                 <span className="text-muted-foreground">Text</span>
-                <code className="mono break-all">Bearer pb_…</code>
+                <span><code className="mono">Bearer </code><TokenChip /></span>
               </div>
-              <p className="text-muted-foreground">
-                The text is <code className="mono">Bearer</code>, one space, then your whole token from above.
-              </p>
             </div>
-            <p className="text-muted-foreground">
-              In the steps, <Var>blue</Var> means a variable: tap the field and pick it from the menu that opens.{' '}
-              <Code>Grey</Code> means type it exactly. To change a variable&apos;s date format, tap the variable after
-              inserting it.
-            </p>
-            <p className="text-muted-foreground">
-              <b className="text-foreground">First, one iPhone setting.</b> iOS asks before a shortcut deletes a file
-              unless you allow it: Settings → Apps → Shortcuts → Advanced → turn on <b>Allow Deleting Without
-              Confirmation</b>. Only then does Delete Files show its <b>Confirm Before Deleting</b> switch.
-            </p>
+          </div>
+
+          <div className='space-y-2'>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-muted-foreground">
+              <span><Var>Variable</Var> Select variable from list of available variables</span>
+              <span><Code>text</Code> Enter text as shown</span>
+            </div>
+            <Recipe
+              title="Apple Pay Automation"
+              intro="Shortcuts → Automation."
+            >
+              <Step action="New automation">
+                Tap <b>+</b>, then <b>Transaction</b> (called <b>Wallet</b> on some iOS versions). Keep <b>Any Card</b>{' '}
+                or pick your cards. Choose <b>Run Immediately</b>, turn <b>Notify When Run</b> off, tap <b>Next</b>,
+                then <b>New Blank Automation</b>.
+              </Step>
+              <Step action="Text">
+                Type <Code>wallet-</Code>, then insert <Var>Current Date</Var>. Tap it: Date Format{' '}
+                <b>Custom</b>, Custom Format <Code>yyyyMMdd-HHmmss</Code>. This names the payment; below it&apos;s the
+                variable <Var>Text</Var>.
+              </Step>
+              <Step action="Dictionary">
+                Tap <b>Add new item</b> → <b>Text</b> six times and fill in:
+                <Fields
+                  rows={[
+                    ['clientId', <Var key="v">Text</Var>],
+                    ['amount', <><Var>Transaction</Var>, then tap it and choose <b>Amount</b></>],
+                    ['merchant', <><Var>Transaction</Var> → <b>Merchant</b></>],
+                    ['card', <><Var>Transaction</Var> → <b>Card or Pass</b></>],
+                    ['date', <><Var>Current Date</Var>, Date Format <b>Custom</b>, <Code>yyyy-MM-dd</Code></>],
+                    ['source', <Code key="c">wallet</Code>],
+                  ]}
+                />
+              </Step>
+              <Step action="Save File">
+                Save <Var>Dictionary</Var> to <b>Shortcuts</b>. Tap the arrow to expand:
+                <Fields
+                  keys="setting"
+                  rows={[
+                    ['Ask Where to Save', 'off'],
+                    ['Subpath', <><Code>Pocketbook/outbox/</Code> <Var>Text</Var> <Code>.json</Code></>],
+                    ['Overwrite If File Exists', 'on'],
+                  ]}
+                />
+                <Hint>On some iOS versions the path field is called Destination Path.</Hint>
+              </Step>
+              <Step action="Connect to your Tailscale network">From the Tailscale app.</Step>
+              <Step action="Wait">
+                <Code>2</Code> seconds, so the tunnel is up before the request.
+              </Step>
+              <Step action="Get Contents of URL">
+                Paste the address. Tap the arrow to expand:
+                <Fields
+                  keys="setting"
+                  rows={[
+                    ['Method', <b key="b">POST</b>],
+                    ['Headers', 'the Authorization header above'],
+                    ['Request Body', <><b>File</b>, then <Var>Saved File</Var></>],
+                  ]}
+                />
+                <Hint>If Pocketbook can&apos;t be reached the automation stops here and the file waits for automation 2.</Hint>
+              </Step>
+              <Step action="Delete Files">
+                <Var>Saved File</Var>. Expand it and turn <b>Confirm Before Deleting</b> off.
+                <Note>
+                  No such switch? Turn on Settings → Apps → Shortcuts → Advanced → <b>Allow Deleting Without
+                  Confirmation</b> first. Otherwise iOS asks every time and the automation stops.
+                </Note>
+              </Step>
+              <Step action="Get Dictionary Value">
+                Get <b>Value</b> for <Code>message</Code> in <Var>Contents of URL</Var>.
+              </Step>
+              <Step action="Show Notification">
+                <Var>Dictionary Value</Var>. Pocketbook writes the line, for example “Logged LIDL, 3490 Ft, under
+                Groceries.” When it had to guess the category it adds “Check the category in Pocketbook.”, and if it
+                refused the payment it starts “Not logged:”.
+              </Step>
+              <Step action="Disconnect from your Tailscale network" />
+            </Recipe>
           </div>
 
           <Recipe
-            title="1 · After every Apple Pay payment"
-            intro="Shortcuts → Automation."
-          >
-            <Step action="New automation">
-              Tap <b>+</b>, then <b>Transaction</b> (called <b>Wallet</b> on some iOS versions). Keep <b>Any Card</b>{' '}
-              or pick your cards. Choose <b>Run Immediately</b>, turn <b>Notify When Run</b> off, tap <b>Next</b>,
-              then <b>New Blank Automation</b>.
-            </Step>
-            <Step action="Text">
-              Type <Code>wallet-</Code>, then insert <Var>Current Date</Var>. Tap it: Date Format{' '}
-              <b>Custom</b>, Custom Format <Code>yyyyMMdd-HHmmss</Code>. This names the payment; below it&apos;s the
-              variable <Var>Text</Var>.
-            </Step>
-            <Step action="Dictionary">
-              Tap <b>Add new item</b> → <b>Text</b> six times and fill in:
-              <Fields
-                rows={[
-                  ['clientId', <Var key="v">Text</Var>],
-                  ['amount', <><Var>Transaction</Var>, then tap it and choose <b>Amount</b></>],
-                  ['merchant', <><Var>Transaction</Var> → <b>Merchant</b></>],
-                  ['card', <><Var>Transaction</Var> → <b>Card or Pass</b></>],
-                  ['date', <><Var>Current Date</Var>, Date Format <b>Custom</b>, <Code>yyyy-MM-dd</Code></>],
-                  ['source', <Code key="c">wallet</Code>],
-                ]}
-              />
-            </Step>
-            <Step action="Save File">
-              Save <Var>Dictionary</Var> to <b>Shortcuts</b>. Tap the arrow to expand:
-              <Fields
-                keys="setting"
-                rows={[
-                  ['Ask Where to Save', 'off'],
-                  ['Subpath', <><Code>Pocketbook/outbox/</Code> <Var>Text</Var> <Code>.json</Code></>],
-                  ['Overwrite If File Exists', 'on'],
-                ]}
-              />
-              <Hint>On some iOS versions the path field is called Destination Path.</Hint>
-            </Step>
-            <Step action="Connect to your Tailscale network">From the Tailscale app.</Step>
-            <Step action="Wait">
-              <Code>2</Code> seconds, so the tunnel is up before the request.
-            </Step>
-            <Step action="Get Contents of URL">
-              Paste the address. Tap the arrow to expand:
-              <Fields
-                keys="setting"
-                rows={[
-                  ['Method', <b key="b">POST</b>],
-                  ['Headers', 'the Authorization header above'],
-                  ['Request Body', <><b>File</b>, then <Var>Saved File</Var></>],
-                ]}
-              />
-              <Hint>If Pocketbook can&apos;t be reached the automation stops here and the file waits for automation 2.</Hint>
-            </Step>
-            <Step action="Delete Files">
-              <Var>Saved File</Var>. Expand it and turn <b>Confirm Before Deleting</b> off (the switch appears after the iPhone setting above). Only reached once
-              Pocketbook has answered.
-            </Step>
-            <Step action="Get Dictionary Value">
-              Get <b>Value</b> for <Code>message</Code> in <Var>Contents of URL</Var>.
-            </Step>
-            <Step action="Show Notification">
-              <Var>Dictionary Value</Var>. Pocketbook writes the line, for example “Logged LIDL, 3490 Ft, under
-              Groceries.” When it had to guess the category it adds “Check the category in Pocketbook.”, and if it
-              refused the payment it starts “Not logged:”.
-            </Step>
-            <Step action="Disconnect from your Tailscale network" />
-          </Recipe>
-          <Hint>
-            Built the earlier version? Delete its Repeat, End Repeat and Append steps, and the fields in Get Contents of
-            URL&apos;s request body: the Dictionary replaces them.
-          </Hint>
-
-          <Recipe
-            title="2 · Send what was missed"
+            title="Auto Retry Automation"
             intro="Shortcuts → Automation. Make one payment first, so the outbox folder exists (or create iCloud Drive › Shortcuts › Pocketbook › outbox in Files)."
           >
             <Step action="New automation">
@@ -176,14 +159,9 @@ export function ShortcutsGuide({ baseUrl }: { baseUrl: string }) {
             </Step>
             <Step action="Disconnect from your Tailscale network">After End Repeat.</Step>
           </Recipe>
-          <Hint>
-            If Pocketbook still can&apos;t be reached, this stops at the first file and tries again next time. Each file
-            keeps its payment&apos;s name as <Code>clientId</Code>, so a payment that did arrive is never logged twice:
-            Pocketbook answers “Already logged.”
-          </Hint>
 
           <Recipe
-            title="3 · Log cash by asking (optional)"
+            title="Log Transaction through Siri (optional)"
             intro="Shortcuts → Shortcuts tab → +. Name it “Log expense”, which is also what you say to Siri."
           >
             <Step action="Ask for Input">
@@ -229,25 +207,14 @@ export function ShortcutsGuide({ baseUrl }: { baseUrl: string }) {
             </Step>
           </Recipe>
 
-          <div className="space-y-1.5 border-t border-border/60 pt-4 text-muted-foreground">
-            <p>
-              <b className="text-foreground">Test it.</b>{' '}Run each one once from the editor with ▶ so iOS can ask to
-              allow the connection and the files; automations can&apos;t ask. With no payment, automation 1 shows “Not
-              logged: Unreadable amount”, which means the connection works.
-            </p>
-            <p>
-              A payment in a currency Pocketbook doesn&apos;t track is refused (“Not logged: Unsupported currency …”)
-              and reported in Discord, so you can add it by hand.
-            </p>
-          </div>
+          <p className="border-t border-border/60 pt-4 text-muted-foreground">
+            <b className="text-foreground">Test it:</b> run each once from the editor with ▶ so iOS can ask for
+            permission. With no payment, automation 1 shows “Not logged: Unreadable amount”, which is expected.
+          </p>
         </div>
       </CollapsibleContent>
     </Collapsible>
   );
-}
-
-function Label({ children }: { children: ReactNode }) {
-  return <div className="text-[11px] mono uppercase tracking-[0.12em] text-muted-foreground">{children}</div>;
 }
 
 /** A variable, drawn like the Shortcuts editor's blue tokens. */
@@ -261,7 +228,32 @@ function Var({ children }: { children: ReactNode }) {
 
 /** Text to type exactly. */
 function Code({ children }: { children: ReactNode }) {
-  return <code className="mono rounded-[6px] bg-accent/60 px-1.5 break-words">{children}</code>;
+  return (
+    <code className="mono rounded-[6px] border border-border bg-foreground/10 px-1.5 text-foreground break-words">
+      {children}
+    </code>
+  );
+}
+
+/** Your API token: a variable-like chip, muted, that jumps to the token section above. */
+function TokenChip() {
+  return (
+    <a
+      href="#api-tokens"
+      className="inline-block rounded-[6px] bg-muted px-1.5 font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+    >
+      your token
+    </a>
+  );
+}
+
+function Note({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-2 flex gap-2 rounded-[10px] border border-warning/30 bg-warning/10 px-3 py-2 text-[12px]">
+      <Info aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
+      <p>{children}</p>
+    </div>
+  );
 }
 
 function Hint({ children }: { children: ReactNode }) {
@@ -270,13 +262,20 @@ function Hint({ children }: { children: ReactNode }) {
 
 function Recipe({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
   return (
-    <section className="space-y-2.5">
-      <div>
-        <h3 className="font-semibold text-[13px]">{title}</h3>
-        <p className="text-muted-foreground">{intro}</p>
-      </div>
-      <ol className="list-decimal pl-5 space-y-2.5 marker:text-muted-foreground">{children}</ol>
-    </section>
+    <Collapsible className="rounded-[12px] border border-border/60">
+      <h3>
+        <CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 min-h-11 text-left text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 rounded-[inherit]">
+          {title}
+          <ChevronDown className="ml-auto h-4 w-4 text-muted-foreground transition-transform group-data-[panel-open]:rotate-180" />
+        </CollapsibleTrigger>
+      </h3>
+      <CollapsibleContent>
+        <div className="space-y-2.5 px-4 pb-4">
+          <p className="text-muted-foreground">{intro}</p>
+          <ol className="list-decimal pl-5 space-y-2.5 marker:text-muted-foreground">{children}</ol>
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
