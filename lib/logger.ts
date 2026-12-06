@@ -143,9 +143,11 @@ export function isSecretKey(key: string): boolean {
 
 /** Discord webhook URLs are secrets wherever they appear, including inside prose. */
 const DISCORD_WEBHOOK_PATTERN = /(https:\/\/[^\s"']*discord(?:app)?\.com\/api\/webhooks\/)\S+/gi
+/** So are `/api/v1` bearer tokens (`lib/api/token.ts`): `pb_` + 43 base62 characters. */
+const API_TOKEN_PATTERN = /\bpb_[0-9A-Za-z]{43}\b/g
 
 export function redactValue(value: string): string {
-  return value.replace(DISCORD_WEBHOOK_PATTERN, '$1[redacted]')
+  return value.replace(DISCORD_WEBHOOK_PATTERN, '$1[redacted]').replace(API_TOKEN_PATTERN, 'pb_[redacted]')
 }
 
 function truncate(value: string, limit = MAX_VALUE_CHARS): string {

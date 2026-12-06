@@ -164,6 +164,7 @@ export async function syncDueRecurringRules(today: Date = new Date()): Promise<R
               date: parseDateOnly(transaction.date),
               fxRate: lock?.fxRate ?? null,
               fxAnchor: lock?.fxAnchor ?? null,
+              source: 'RECURRING' as const,
             }
           }),
           select: { date: true },

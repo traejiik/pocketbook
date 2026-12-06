@@ -142,6 +142,7 @@ export async function createRecurringRule(
         recurringRuleId: created.id,
         fxRate: lock.fxRate,
         fxAnchor: lock.fxAnchor,
+        source: 'RECURRING' as const,
       })),
     })
   }

@@ -9,6 +9,10 @@ const SECRET_AUTHENTICATED_CRON_PATHS = new Set([
   '/api/recurring/sync',
 ])
 
+// Plan 07: iOS Shortcuts cannot hold a session, so every `/api/v1` handler
+// authenticates its own bearer token (`requireApiToken` in lib/api/token.ts).
+const TOKEN_AUTHENTICATED_PREFIX = '/api/v1/';
+
 const log = logger('http');
 
 /**
@@ -66,6 +70,10 @@ export default function proxy(req: NextRequest, event: NextFetchEvent) {
   }
   if (SECRET_AUTHENTICATED_CRON_PATHS.has(pathname)) {
     logRequest(req, pathname, 'allow:internal', false);
+    return NextResponse.next();
+  }
+  if (pathname.startsWith(TOKEN_AUTHENTICATED_PREFIX)) {
+    logRequest(req, pathname, 'allow:token', false);
     return NextResponse.next();
   }
   return withSession(req, event);

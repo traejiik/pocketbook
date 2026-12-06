@@ -210,7 +210,7 @@ describe('commitImportRows', () => {
     const result = await commitImportRows([row])
     expect(result).toMatchObject({ imported: 1, skipped: 0, errors: [] })
     expect(txCreateMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ amount: -10, currency: 'EUR', fxRate: 390, fxAnchor: 'HUF' })],
+      data: [expect.objectContaining({ amount: -10, currency: 'EUR', fxRate: 390, fxAnchor: 'HUF', source: 'IMPORT' })],
       skipDuplicates: true,
     })
   })
