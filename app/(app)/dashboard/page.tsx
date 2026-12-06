@@ -27,6 +27,7 @@ import { BalanceHero } from '@/components/dashboard/BalanceHero'
 import { GaugeMeter } from '@/components/finance/GaugeMeter'
 import { CalmCard, CalmCardHead } from '@/components/finance/CalmCard'
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
+import { ReviewDot } from '@/components/transactions/ReviewBar'
 import { SavingsCard } from '@/components/dashboard/SavingsCard'
 import { isSavingsType, typeGlyph } from '@/lib/transactions/type'
 import { DashboardChartSection } from './DashboardChartSection'
@@ -286,7 +287,11 @@ export default async function DashboardPage() {
                 >
                   <CategoryAvatar name={t.category.name} color={t.category.color} />
                   <div className="flex-1 min-w-0">
-                    <div className="text-[13px] font-medium truncate">{t.description}</div>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {t.needsReview && <ReviewDot />}
+                      <span className="text-[13px] font-medium truncate">{t.description}</span>
+                      {t.needsReview && <span className="sr-only">, needs review</span>}
+                    </div>
                     <div className="text-[11px] text-muted-foreground mt-0.5">
                       <span>{t.category.name}</span>
                       <span className="mx-1.5 opacity-50">·</span>
