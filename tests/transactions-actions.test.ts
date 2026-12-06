@@ -11,10 +11,13 @@ const txCount = vi.fn()
 const ruleFindUnique = vi.fn()
 const ruleUpdate = vi.fn()
 const transactionMock = vi.fn()
+const categoryRuleUpdateMany = vi.fn()
 
 const transactionClient = {
-  transaction: { create: txCreate, update: txUpdate, delete: txDelete, count: txCount, findUnique: txFindUnique },
+  $queryRaw: vi.fn().mockResolvedValue([{ id: 'rule-phone' }, { id: 'rule-rent' }, { id: 'rule-old' }, { id: 'rule-new' }]),
+  transaction: { create: txCreate, update: txUpdate, delete: txDelete, count: txCount, findUnique: txFindUnique, findFirst: vi.fn().mockResolvedValue(null) },
   recurringRule: { findUnique: ruleFindUnique, update: ruleUpdate },
+  categoryRule: { updateMany: categoryRuleUpdateMany },
 }
 
 vi.mock('@/lib/auth', () => ({ auth: authMock }))
@@ -104,6 +107,19 @@ describe('transaction installment reconciliation', () => {
     })
   })
 
+  it('rejects a linked edit when the transaction moved to a rule outside the held locks', async () => {
+    txFindUnique.mockResolvedValueOnce({ recurringRuleId: 'rule-old' })
+      .mockResolvedValueOnce({ recurringRuleId: 'rule-other' })
+    const { upsertTransaction } = await import('@/server-actions/transactions')
+
+    expect(await upsertTransaction({
+      id: 'tx-9', date: '2026-05-20', description: 'Moved payment', amount: 6500,
+      currency: 'HUF', type: 'EXPENSE', categoryId: 'cat_phone', recurringRuleId: 'rule-new',
+    })).toEqual({ error: expect.stringMatching(/reload/i) })
+    expect(txUpdate).not.toHaveBeenCalled()
+    expect(ruleUpdate).not.toHaveBeenCalled()
+  })
+
   it('reconciles both the old and new rule when an edit moves the link', async () => {
     txFindUnique.mockResolvedValue({ recurringRuleId: 'rule-old' })
     ruleFindUnique.mockResolvedValue({ installmentTotal: 12 })
@@ -124,5 +140,30 @@ describe('transaction installment reconciliation', () => {
     expect(txUpdate).toHaveBeenCalledOnce()
     const reconciledRuleIds = ruleUpdate.mock.calls.map((c) => c[0].where.id)
     expect(new Set(reconciledRuleIds)).toEqual(new Set(['rule-old', 'rule-new']))
+  })
+
+  it('counts the auto-file rule that chose a new entry\'s category', async () => {
+    categoryRuleUpdateMany.mockResolvedValue({ count: 1 })
+    const { upsertTransaction } = await import('@/server-actions/transactions')
+    expect(await upsertTransaction({
+      date: '2026-05-20', description: 'LIDL BP', amount: 4200, currency: 'HUF',
+      type: 'EXPENSE', categoryId: 'cat_groceries', categoryRuleId: 'rule-lidl',
+    })).toEqual({ ok: true })
+    expect(categoryRuleUpdateMany).toHaveBeenCalledWith({
+      where: { id: 'rule-lidl', categoryId: 'cat_groceries' },
+      data: { hitCount: { increment: 1 }, lastMatchedAt: expect.any(Date) },
+    })
+  })
+
+  it('never counts a rule on an edit', async () => {
+    categoryRuleUpdateMany.mockClear()
+    txFindUnique.mockResolvedValue({ date: new Date('2026-05-20'), recurringRuleId: null, coversDueDate: null, currency: 'HUF', fxRate: 1, fxAnchor: 'HUF' })
+    const { upsertTransaction } = await import('@/server-actions/transactions')
+    await upsertTransaction({
+      id: 'tx-5', date: '2026-05-20', description: 'LIDL BP', amount: 4200, currency: 'HUF',
+      type: 'EXPENSE', categoryId: 'cat_groceries', categoryRuleId: 'rule-lidl',
+    })
+    expect(txUpdate).toHaveBeenCalled()
+    expect(categoryRuleUpdateMany).not.toHaveBeenCalled()
   })
 })

@@ -25,6 +25,7 @@ enum TransactionType {
 enum RecurringCycle {
   MONTHLY
   ANNUAL
+  WEEKLY
 }
 
 enum FxMode {
@@ -33,11 +34,13 @@ enum FxMode {
 }
 
 model User {
-  id           String      @id @default(cuid())
-  email        String      @unique
-  passwordHash String
-  createdAt    DateTime    @default(now())
-  insights     AiInsight[]
+  id             String      @id @default(cuid())
+  email          String      @unique
+  passwordHash   String
+  displayName    String?
+  sessionVersion Int         @default(0)
+  createdAt      DateTime    @default(now())
+  insights       AiInsight[]
 }
 
 model Category {
@@ -51,38 +54,95 @@ model Category {
   includeInBalance Boolean         @default(true)
   transactions     Transaction[]
   recurringRules   RecurringRule[]
+  rules            CategoryRule[]
 
   @@unique([name, kind])
 }
 
+enum CategoryRuleMatch {
+  EXACT // the normalised merchant equals the pattern
+  STARTS // the merchant starts with the pattern's words
+  CONTAINS // the pattern's words appear anywhere in the merchant
+}
+
+// Auto-file rule: a normalised merchant pattern that files a transaction under a
+// category (plan 03). There is no kind column: a rule follows its category's kind,
+// so editing a category's kind cannot leave its rules pointing the wrong way.
+model CategoryRule {
+  id            String            @id @default(cuid())
+  pattern       String
+  match         CategoryRuleMatch @default(CONTAINS)
+  categoryId    String
+  category      Category          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  // Counted only when a write keeps the rule's category (import commit, and the
+  // transaction sheet in PR B), never on preview.
+  hitCount      Int               @default(0)
+  lastMatchedAt DateTime?
+  createdAt     DateTime          @default(now())
+
+  @@unique([categoryId, match, pattern])
+  @@index([categoryId])
+}
+
 model Transaction {
-  id              String          @id @default(cuid())
-  date            DateTime        @db.Date
+  id              String            @id @default(cuid())
+  date            DateTime          @db.Date
   description     String
-  amount          Decimal         @db.Decimal(14, 2)
-  currency        String          @db.Char(3)
+  amount          Decimal           @db.Decimal(14, 2)
+  currency        String            @db.Char(3)
   // FX rate locked at write time: `currency` → `fxAnchor` multiplier on the day
   // the transaction was logged. Reads use this frozen value so historical totals
   // don't drift as live rates move. Null on legacy rows / when no FX path existed
   // at lock time → reads fall back to a live conversion. Recurring rules stay live.
-  fxRate          Decimal?        @db.Decimal(14, 6)
-  fxAnchor        String?         @db.Char(3)
+  fxRate          Decimal?          @db.Decimal(14, 6)
+  fxAnchor        String?           @db.Char(3)
   type            TransactionType
   categoryId      String
-  category        Category        @relation(fields: [categoryId], references: [id])
+  category        Category          @relation(fields: [categoryId], references: [id])
   recurringRuleId String?
-  recurringRule   RecurringRule?  @relation(fields: [recurringRuleId], references: [id])
+  recurringRule   RecurringRule?    @relation(fields: [recurringRuleId], references: [id])
   // Set when this transaction was logged early for its rule: the due date it
   // settled. The sync never regenerates that occurrence, and deleting the
   // transaction can hand the occurrence back to the rule.
-  coversDueDate   DateTime?       @db.Date
-  createdAt       DateTime        @default(now())
+  coversDueDate   DateTime?         @db.Date
+  // Idempotency key sent by an external client (iOS Shortcuts, plan 07). A
+  // retried request with the same key returns the existing row, never a second.
+  clientId        String?           @unique
+  // Where the row came from. Rows written before plan 07 are all APP.
+  source          TransactionSource @default(APP)
+  // Filed on a guess (a history match or the Uncategorised fallback) by a writer
+  // with nobody present to confirm it. Editing the row clears it.
+  needsReview     Boolean           @default(false)
+  createdAt       DateTime          @default(now())
 
   @@unique([recurringRuleId, date])
   @@unique([recurringRuleId, coversDueDate])
   @@index([date])
   @@index([categoryId])
   @@index([type])
+  @@index([needsReview])
+}
+
+enum TransactionSource {
+  APP
+  IMPORT
+  RECURRING
+  SHORTCUT
+  WALLET
+}
+
+// A bearer token for the `/api/v1` surface (plan 07). Only the SHA-256 of the
+// token is stored; the token itself is shown once, when it is created.
+model ApiToken {
+  id         String    @id @default(cuid())
+  name       String
+  // First characters of the token (`pb_` + 8), so the owner can tell tokens apart.
+  prefix     String
+  tokenHash  String    @unique
+  scopes     String[]
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
 }
 
 model RecurringRule {
@@ -91,8 +151,9 @@ model RecurringRule {
   amount            Decimal        @db.Decimal(14, 2)
   currency          String         @db.Char(3)
   cycle             RecurringCycle
+  cycleInterval     Int            @default(1)
   nextDue           DateTime       @db.Date
-  // Intended day of month, even when nextDue is clamped to the end of a shorter month.
+  // Intended day of month even when nextDue is clamped. Weekly rules have no billing day.
   anchorDay         Int?
   kind              CategoryKind
   categoryId        String
@@ -122,19 +183,25 @@ model ExchangeRate {
 }
 
 model AppSettings {
-  id                     String  @id @default("singleton")
-  anchorCurrency         String  @default("HUF") @db.Char(3)
-  ollamaUrl              String  @default("http://ollama:11434")
-  ollamaModel            String  @default("llama3.1:8b")
-  fxAutoSync             Boolean @default(true)
-  autoInsightsMonthly    Boolean @default(true)
+  id                        String    @id @default("singleton")
+  anchorCurrency            String    @default("HUF") @db.Char(3)
+  ollamaUrl                 String    @default("http://ollama:11434")
+  ollamaModel               String    @default("llama3.1:8b")
+  fxAutoSync                Boolean   @default(true)
+  autoInsightsMonthly       Boolean   @default(true)
+  instanceName              String?
+  legacyNamesImported       Boolean   @default(false)
+  bootPasswordResetArmed    Boolean   @default(true)
+  lastBootPasswordResetHash String?
+  setupCodeHash             String?
+  setupCodeExpiresAt        DateTime?
   // One-time starting point for the derived running balance: the balance held on
   // the first day of `openingBalanceMonth` (`YYYY-MM`). Transactions before that
   // month are excluded from carry-over because this figure already includes them.
   // `openingBalanceMonth` null = not configured; carry-over then starts from zero.
-  openingBalance         Decimal @default(0) @db.Decimal(14, 2)
-  openingBalanceCurrency String  @default("HUF") @db.Char(3)
-  openingBalanceMonth    String?
+  openingBalance            Decimal   @default(0) @db.Decimal(14, 2)
+  openingBalanceCurrency    String    @default("HUF") @db.Char(3)
+  openingBalanceMonth       String?
 }
 
 model AiInsight {
@@ -147,5 +214,6 @@ model AiInsight {
   generatedAt  DateTime @default(now())
   feedback     String?
 
-  @@index([monthCovered])
+  // One note per month; generation upserts on it.
+  @@unique([monthCovered])
 }

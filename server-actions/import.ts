@@ -58,14 +58,16 @@ export async function previewTransactionImport(formData: FormData): Promise<Tran
 }
 
 /** Write the rows the user kept in the review sheet. */
-export async function commitTransactionImport(rows: unknown[]): Promise<ImportResult | { error: string }> {
+export async function commitTransactionImport(rows: unknown[], remember: unknown[] = []): Promise<ImportResult | { error: string }> {
   await requireAuthenticatedUser()
   if (!Array.isArray(rows) || rows.length === 0) return { error: 'Nothing selected to import.' }
   if (rows.length > MAX_IMPORT_ROWS) return { error: `At most ${MAX_IMPORT_ROWS} rows can be imported at once.` }
 
-  const timer = log.start('csv import', { rows: rows.length })
-  const result = await commitImportRows(rows)
-  timer.ok({ imported: result.imported, skipped: result.skipped, errors: result.errors.length })
+  if (!Array.isArray(remember) || remember.length > MAX_IMPORT_ROWS) return { error: 'Too many rules to remember at once.' }
+
+  const timer = log.start('csv import', { rows: rows.length, remember: remember.length })
+  const result = await commitImportRows(rows, remember)
+  timer.ok({ imported: result.imported, skipped: result.skipped, rulesCreated: result.rulesCreated, errors: result.errors.length })
   for (const error of result.errors) log.warn('csv row rejected', { detail: error })
 
   revalidateFinanceTags(CACHE_TAGS.transactions, ...(result.touchedRules ? [CACHE_TAGS.recurring] : []))
@@ -75,6 +77,7 @@ export async function commitTransactionImport(rows: unknown[]): Promise<ImportRe
   revalidatePath('/renewals')
   revalidatePath('/recurring')
   revalidatePath('/categories')
+  if (result.rulesCreated > 0) revalidatePath('/settings', 'layout')
   return result
 }
 

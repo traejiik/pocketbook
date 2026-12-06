@@ -1,12 +1,15 @@
 'use client';
 
-import { useState, useOptimistic, startTransition, useMemo, useCallback, useEffect } from 'react';
+import { useState, useOptimistic, startTransition, useTransition, useMemo, useCallback, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { SearchIcon, ChevronRightIcon, ChevronDownIcon, RepeatIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { notify } from '@/lib/ui-notify';
-import { upsertTransaction, type TxInput } from '@/server-actions/transactions';
+import type { TransactionSource } from '@prisma/client';
+import { markReviewed, upsertTransaction, type TxInput } from '@/server-actions/transactions';
+import { createRuleFromDescription } from '@/server-actions/category-rules';
+import type { RuleOffer } from '@/lib/categorise/sheet';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
 import { fmtAnchor, fmtCur, fmtDate, dayOfWeek, monthKeyOf, shiftMonthKey } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -14,11 +17,14 @@ import { Segmented } from '@/components/ui/segmented';
 import { CalmCard } from '@/components/finance/CalmCard';
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar';
 import { MonthNetStrip } from '@/components/transactions/MonthNetStrip';
+import { ReviewBar, ReviewDot, WalletMark } from '@/components/transactions/ReviewBar';
+import { RuleOfferToast, RuleSavedMessage } from '@/components/transactions/RuleOfferToast';
+import { matchesReviewFilter, rowLabelFor } from '@/components/transactions/rows';
 import { MobileTransactions, TransactionSearchFrame } from '@/components/transactions/MobileTransactions';
 import { PaginationControls } from '@/components/ui/pagination';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
 import { balanceContribution, toHUF } from '@/lib/transactions/anchor';
-import { isSavingsType, matchesTypeFilter, parseTypeFilter, signedForType, typeGlyph, typeLabel, type TxType, type TxTypeFilter } from '@/lib/transactions/type';
+import { isSavingsType, matchesTypeFilter, parseTypeFilter, signedForType, typeGlyph, type TxType, type TxTypeFilter } from '@/lib/transactions/type';
 
 export interface SerializedTx {
   id: string;
@@ -36,6 +42,10 @@ export interface SerializedTx {
   recurringRuleName?: string | null;
   /** Occurrence settled by "Log recurring early" (`YYYY-MM-DD`). */
   coversDueDate?: string | null;
+  /** Which writer logged the row (plan 07). Absent on optimistic rows. */
+  source?: TransactionSource;
+  /** Filed on a guess by a writer nobody was watching; editing clears it. */
+  needsReview?: boolean;
 }
 
 type TypeFilter = TxTypeFilter;
@@ -77,13 +87,30 @@ function amountSign(type: SerializedTx['type']): string {
   return typeGlyph(type);
 }
 
-function rowLabelFor(tx: SerializedTx): string {
-  const isOptimistic = tx.id.startsWith('optimistic-');
-  return `${isOptimistic ? 'Saving ' : 'Edit '}transaction: ${fmtDate(tx.date)}, ${tx.description}, ${tx.category.name}, ${typeLabel(tx.type)} ${fmtAnchor(Math.abs(tx.amount), tx.currency)}`;
-}
-
 const DESKTOP_GRID = 'grid-cols-[110px_1fr_220px_150px_130px_36px]';
 const TABLET_GRID = 'grid-cols-[80px_1fr_190px_130px]';
+// After an edit moves a merchant to another category, offer to make it stick.
+// Nothing is saved unless the action is pressed.
+function offerRule(offer: RuleOffer, category: SerializedCategory) {
+  toast.custom((id) => (
+    <RuleOfferToast
+      merchant={offer.merchant}
+      category={category}
+      onDismiss={() => toast.dismiss(id)}
+      onRemember={async () => {
+        toast.dismiss(id);
+        const result = await createRuleFromDescription({ categoryId: offer.categoryId, description: offer.merchant });
+        if ('error' in result) toast.error(result.error);
+        else notify.success(
+          `“${result.rule.pattern}” now files under ${category.name}.`,
+          undefined,
+          <RuleSavedMessage pattern={result.rule.pattern} category={category} />,
+        );
+      }}
+    />
+  ), { duration: 10_000 });
+}
+
 const PAGE_SIZE = 20;
 
 export function TransactionsView({
@@ -135,6 +162,7 @@ export function TransactionsView({
   }, [searchParams]);
 
   const [catFilter, setCatFilter] = useState('all');
+  const [reviewFilter, setReviewFilter] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   // Client-side pagination (20/page). Reset to the first page whenever the
@@ -142,7 +170,7 @@ export function TransactionsView({
   const [page, setPage] = useState(1);
   useEffect(() => {
     setPage(1);
-  }, [search, typeFilter, catFilter, currentMonthISO]);
+  }, [search, typeFilter, catFilter, reviewFilter, currentMonthISO]);
 
   // Optimistic layer — new/edited rows appear instantly before the server round-trip
   const [optimisticTxs, addOptimistic] = useOptimistic(
@@ -156,7 +184,7 @@ export function TransactionsView({
   );
 
   const handleFormSubmit = useCallback(
-    (input: TxInput, category: SerializedCategory) => {
+    (input: TxInput, category: SerializedCategory, { ruleOffer }: { ruleOffer: RuleOffer | null }) => {
       const signedAmount = signedForType(input.amount, input.type);
       const optimisticRow: SerializedTx = {
         id: input.id ?? `optimistic-${Date.now()}`,
@@ -179,6 +207,7 @@ export function TransactionsView({
             return;
           }
           notify.success(result.notice ?? (input.id ? 'Transaction updated.' : 'Transaction added.'));
+          if (ruleOffer) offerRule(ruleOffer, category);
         } catch {
           toast.error('Failed to save. Changes have been rolled back.');
         }
@@ -187,16 +216,50 @@ export function TransactionsView({
     [addOptimistic],
   );
 
+  // Rows still under review in the loaded month (plan 07). The filter switches
+  // itself off once the last one is reviewed, so the ledger never sits empty.
+  const reviewIds = useMemo(
+    () => optimisticTxs.filter(t => t.needsReview && !t.id.startsWith('optimistic-')).map(t => t.id),
+    [optimisticTxs],
+  );
+  const reviewOnly = reviewFilter && reviewIds.length > 0;
+  const [reviewPending, startReview] = useTransition();
+
+  const markAllReviewed = useCallback(() => {
+    const ids = reviewIds;
+    startReview(async () => {
+      for (const t of optimisticTxs) if (t.needsReview) addOptimistic({ ...t, needsReview: false });
+      const result = await markReviewed(ids);
+      if ('error' in result) {
+        toast.error(result.error);
+        return;
+      }
+      notify.success(`${result.count} transaction${result.count === 1 ? '' : 's'} marked reviewed.`);
+      setReviewFilter(false);
+    });
+  }, [reviewIds, optimisticTxs, addOptimistic]);
+
+  const reviewBar = (
+    <ReviewBar
+      count={reviewIds.length}
+      active={reviewOnly}
+      onToggle={() => setReviewFilter(v => !v)}
+      onMarkAll={markAllReviewed}
+      pending={reviewPending}
+    />
+  );
+
   // Desktop keeps the inline search field, so its ledger filters by query.
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return optimisticTxs.filter(t => {
+      if (!matchesReviewFilter(t, reviewOnly)) return false;
       if (!matchesTypeFilter(t.type, typeFilter)) return false;
       if (catFilter !== 'all' && t.categoryId !== catFilter) return false;
       if (q && !t.description.toLowerCase().includes(q) && !t.category.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [optimisticTxs, search, typeFilter, catFilter]);
+  }, [optimisticTxs, search, typeFilter, catFilter, reviewOnly]);
 
   const desktopTotalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const desktopPage = Math.min(page, desktopTotalPages);
@@ -226,11 +289,12 @@ export function TransactionsView({
   // it still respects the type + category filters.
   const mobileBaseList = useMemo(
     () => optimisticTxs.filter(t => {
+      if (!matchesReviewFilter(t, reviewOnly)) return false;
       if (!matchesTypeFilter(t.type, typeFilter)) return false;
       if (catFilter !== 'all' && t.categoryId !== catFilter) return false;
       return true;
     }),
-    [optimisticTxs, typeFilter, catFilter],
+    [optimisticTxs, typeFilter, catFilter, reviewOnly],
   );
   const baseTotalPages = Math.max(1, Math.ceil(mobileBaseList.length / PAGE_SIZE));
   const basePage = Math.min(page, baseTotalPages);
@@ -284,6 +348,7 @@ export function TransactionsView({
     setSearch('');
     setTypeFilter('all');
     setCatFilter('all');
+    setReviewFilter(false);
   }
 
   const typeOptions = [
@@ -332,6 +397,7 @@ export function TransactionsView({
           page={basePage}
           totalPages={baseTotalPages}
           onPageChange={setPage}
+          reviewBar={reviewBar}
         />
       </div>
 
@@ -349,6 +415,7 @@ export function TransactionsView({
           urlQuery={urlQuery}
           onSearchClosed={clearUrlQuery}
           onRowClick={handleRowClick}
+          afterControls={reviewBar}
           closedControls={(searchButton) => (
             <div className="flex h-full items-center gap-2">
               {searchButton}
@@ -409,8 +476,10 @@ export function TransactionsView({
                           <span className="flex items-center gap-2.5 min-w-0">
                             <CategoryAvatar name={tx.category.name} color={tx.category.color} size={32} />
                             <span className="min-w-0 flex items-center gap-1.5">
+                              {tx.needsReview && <ReviewDot />}
                               <span className="text-[13.5px] font-medium truncate">{tx.description}</span>
                               {tx.recurringRuleId && <RepeatIcon className="w-3 h-3 text-muted-foreground/50 shrink-0" />}
+                              {tx.source === 'WALLET' && <WalletMark />}
                             </span>
                           </span>
 
@@ -456,6 +525,7 @@ export function TransactionsView({
           anchorCurrency={anchorCurrency}
           monthLabel={monthLabel}
           onRowClick={handleRowClick}
+          afterControls={reviewBar}
           closedControls={(searchButton) => (
             <div className="flex h-full items-center gap-3 flex-nowrap">
               {/* Full search field once the row is wide enough (xl+) */}
@@ -544,8 +614,10 @@ export function TransactionsView({
                           <span className="mono text-[12px] text-muted-foreground tabular">{fmtDate(tx.date, { short: true })}</span>
 
                           <span className="flex items-center gap-1.5 min-w-0">
+                            {tx.needsReview && <ReviewDot />}
                             <span className="text-[13.5px] font-medium truncate">{tx.description}</span>
                             {tx.recurringRuleId && <RepeatIcon className="w-3 h-3 text-muted-foreground/70 shrink-0" />}
+                            {tx.source === 'WALLET' && <WalletMark />}
                           </span>
 
                           <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground min-w-0">

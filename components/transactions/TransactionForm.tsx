@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckIcon } from 'lucide-react';
+import { CheckIcon, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { notify } from '@/lib/ui-notify';
 
@@ -13,7 +13,7 @@ import { useTransactionSheet } from '@/components/providers/sheet-context';
 import { useIsMobile } from '@/lib/hooks/use-is-mobile';
 import { cn } from '@/lib/utils';
 import { fmtAnchor, fmtDate, todayIso } from '@/lib/format';
-import { nextOccurrence, parseDateOnly, formatDateOnly } from '@/lib/recurring/dates';
+import { addCycles, parseDateOnly, formatDateOnly, type Cadence } from '@/lib/recurring/dates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -44,6 +44,7 @@ import {
 import { DatePicker } from '@/components/ui/date-picker';
 import { Segmented } from '@/components/ui/segmented';
 import { TX_TYPES, kindForType, type TxType } from '@/lib/transactions/type';
+import { SHEET_RESOLVE_DELAY_MS, ruleOfferFor, sheetFiling, type RuleOffer } from '@/lib/categorise/sheet';
 
 const formSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -70,7 +71,8 @@ export interface SerializedCategory {
 export interface SerializedRecurringRule {
   id: string;
   name: string;
-  cycle: 'MONTHLY' | 'ANNUAL';
+  cycle: Cadence['cycle'];
+  cycleInterval: number;
   kind: 'INCOME' | 'EXPENSE' | 'SAVINGS';
   /** `YYYY-MM-DD` — the occurrence an early log would settle. */
   nextDue: string;
@@ -84,8 +86,12 @@ interface TransactionFormProps {
   categories: SerializedCategory[];
   recurringRules: SerializedRecurringRule[];
   fxRates: { USD: number; EUR: number; GBP: number };
-  /** Called by parent so it can dispatch optimistic update + server action together */
-  onFormSubmit: (input: TxInput, category: SerializedCategory) => void;
+  /**
+   * Called by parent so it can dispatch optimistic update + server action together.
+   * `ruleOffer` is set when an edit moved the transaction to another category and
+   * no rule files its merchant there yet ("Always file … under …?").
+   */
+  onFormSubmit: (input: TxInput, category: SerializedCategory, extra: { ruleOffer: RuleOffer | null }) => void;
   deleteConfirmOpen: boolean;
   setDeleteConfirmOpen: (open: boolean) => void;
   anchorCurrency?: string;
@@ -114,7 +120,7 @@ export function TransactionForm({
   setDeleteConfirmOpen,
   anchorCurrency = 'HUF',
 }: TransactionFormProps) {
-  const { open, editingTx, newType, potBalances, close } = useTransactionSheet();
+  const { open, editingTx, newType, potBalances, resolver, close } = useTransactionSheet();
   const useBottomSheet = useIsMobile('(max-width: 1024px)', true);
 
   const {
@@ -138,8 +144,18 @@ export function TransactionForm({
     },
   });
 
+  // Auto-file (plan 03): a rule that matches the description selects its category
+  // and says so; a history match only marks a chip. Both stop once you pick a chip
+  // yourself, and neither touches an edit — its category is already a decision.
+  const [categoryPicked, setCategoryPicked] = useState(false);
+  const [autoFiled, setAutoFiled] = useState<{ categoryId: string; ruleId: string; pattern: string } | null>(null);
+  const [suggestedId, setSuggestedId] = useState<string | null>(null);
+
   // Sync form values when the sheet opens or switches between add/edit
   useEffect(() => {
+    setCategoryPicked(false);
+    setAutoFiled(null);
+    setSuggestedId(null);
     if (open && editingTx) {
       reset({
         date: editingTx.date,
@@ -183,6 +199,8 @@ export function TransactionForm({
   const typeKind = kindForType(type);
   const isWithdrawal = type === 'WITHDRAWAL';
   const eligibleCategories = categories.filter(c => c.kind === typeKind);
+  const eligibleKey = eligibleCategories.map(c => c.id).join(',');
+  const eligibleIds = useMemo(() => new Set(eligibleKey ? eligibleKey.split(',') : []), [eligibleKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -195,9 +213,33 @@ export function TransactionForm({
   useEffect(() => {
     if (!eligibleCategories.find(c => c.id === categoryId)) {
       setValue('categoryId', eligibleCategories[0]?.id ?? '');
+      // The pick belonged to the other kind, so auto-file may choose again.
+      setCategoryPicked(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type]);
+
+  // Debounced, so the selected chip does not jump while a word is half typed.
+  useEffect(() => {
+    if (!open || editingTx || categoryPicked) return;
+    const timer = setTimeout(() => {
+      const filing = sheetFiling(descVal ?? '', type, resolver, eligibleIds, false);
+      setSuggestedId(filing.suggestedId);
+      setAutoFiled(filing.apply);
+      // Nothing was picked, so the category is either the default or a rule's
+      // choice. When the rule stops matching, its choice goes too, rather than
+      // staying behind for an entry it no longer describes.
+      const fallback = eligibleIds.values().next().value ?? '';
+      setValue('categoryId', filing.apply?.categoryId ?? fallback);
+    }, SHEET_RESOLVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [open, editingTx, categoryPicked, descVal, type, resolver, eligibleIds, setValue]);
+
+  function pickCategory(id: string) {
+    setValue('categoryId', id);
+    setCategoryPicked(true);
+    setSuggestedId(null);
+  }
 
   const eligibleRules = recurringRules.filter(r => r.kind === type);
 
@@ -209,12 +251,15 @@ export function TransactionForm({
   const pickedRule = recurringRuleId ? eligibleRules.find(r => r.id === recurringRuleId) ?? null : null;
   const earlyNote = (() => {
     if (!logEarly) return null;
+    if (settledOn && dateVal > settledOn && dateVal !== editingTx?.date) {
+      return { tone: 'warning' as const, text: `Choose a payment date on or before ${fmtDate(settledOn)}.` };
+    }
     if (settledOn) return { tone: 'muted' as const, text: `Settles the ${fmtDate(settledOn)} ${editingTx?.recurringRuleName ?? ''} payment. Turn off to hand it back to the rule.` };
     if (!pickedRule) return null;
     const due = parseDateOnly(pickedRule.nextDue);
-    const after = formatDateOnly(nextOccurrence(pickedRule.cycle, due, pickedRule.anchorDay));
+    const after = formatDateOnly(addCycles(pickedRule, due, 1));
     if (dateVal > pickedRule.nextDue) {
-      return { tone: 'warning' as const, text: `This payment was due ${fmtDate(pickedRule.nextDue)} — the scheduled entry may already exist.` };
+      return { tone: 'warning' as const, text: `Choose a payment date on or before ${fmtDate(pickedRule.nextDue)}.` };
     }
     return { tone: 'muted' as const, text: `Settles the ${fmtDate(pickedRule.nextDue)} payment · next due becomes ${fmtDate(after)}.` };
   })();
@@ -229,7 +274,7 @@ export function TransactionForm({
       setValue('currency', rule.currency);
     }
     if (!descVal) setValue('description', rule.name);
-    if (categories.some(c => c.id === rule.categoryId && c.kind === typeKind)) setValue('categoryId', rule.categoryId);
+    if (categories.some(c => c.id === rule.categoryId && c.kind === typeKind)) pickCategory(rule.categoryId);
   }
 
   const amtNum = parseFloat(amtStr?.replace(',', '.') ?? '0') || 0;
@@ -276,6 +321,19 @@ export function TransactionForm({
       return;
     }
     const withdrawing = values.type === 'WITHDRAWAL';
+    const previewedRule = eligibleRules.find(rule => rule.id === values.recurringRuleId);
+    const coveredDate = settledOn ?? previewedRule?.nextDue;
+    if (!withdrawing && values.logEarly && coveredDate && values.date > coveredDate
+      && (!settledOn || values.date !== editingTx?.date)) {
+      toast.error(`Choose a payment date on or before ${fmtDate(coveredDate)}.`);
+      return;
+    }
+
+    // A rule hit counts only when the saved category is still the rule's.
+    const ruleHit = !editingTx && autoFiled && autoFiled.categoryId === values.categoryId ? autoFiled.ruleId : undefined;
+    const ruleOffer = editingTx
+      ? ruleOfferFor(editingTx, { description: values.description, type: values.type, categoryId: values.categoryId }, resolver)
+      : null;
 
     onFormSubmit(
       {
@@ -288,8 +346,12 @@ export function TransactionForm({
         categoryId: values.categoryId,
         recurringRuleId: !withdrawing && (values.logEarly || plainLink) ? values.recurringRuleId || null : null,
         logEarly: !withdrawing && values.logEarly,
+        expectedDueDate: !withdrawing && values.logEarly && !settledOn
+          ? previewedRule?.nextDue : undefined,
+        categoryRuleId: ruleHit,
       },
       category,
+      { ruleOffer },
     );
     close();
   }
@@ -463,12 +525,14 @@ export function TransactionForm({
                       type="button"
                       data-category-chip={c.id}
                       aria-pressed={categoryId === c.id}
-                      onClick={() => setValue('categoryId', c.id)}
+                      onClick={() => pickCategory(c.id)}
                       className={cn(
                         'inline-flex shrink-0 items-center gap-1.5 px-3 py-2 xl:py-1 rounded-full border text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
                         categoryId === c.id
                           ? 'border-ring/60 bg-accent text-foreground'
-                          : 'border-border bg-transparent text-muted-foreground hover:text-foreground',
+                          : suggestedId === c.id
+                            ? 'border-dashed border-ring/60 bg-transparent text-foreground'
+                            : 'border-border bg-transparent text-muted-foreground hover:text-foreground',
                       )}
                     >
                       <span
@@ -479,9 +543,18 @@ export function TransactionForm({
                       {isWithdrawal && (
                         <span className="tabular text-muted-foreground">· {fmtAnchor(potBalances[c.id] ?? 0, anchorCurrency)}</span>
                       )}
+                      {suggestedId === c.id && categoryId !== c.id && (
+                        <span className="text-[10.5px] text-muted-foreground">· Suggested</span>
+                      )}
                     </button>
                   ))}
                 </div>
+                {autoFiled && autoFiled.categoryId === categoryId && (
+                  <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                    <Wand2 className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                    Auto-filed by your rule for <span className="mono text-foreground">{autoFiled.pattern}</span>
+                  </p>
+                )}
                 {errors.categoryId && (
                   <p id="tx-category-error" className="text-[11px] text-destructive">{errors.categoryId.message}</p>
                 )}

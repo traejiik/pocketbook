@@ -39,7 +39,7 @@ Numbers lead. Surfaces recede. A single calm blue is reserved for what matters.
 
 ## ✨ Highlights
 
-- **🔒 Yours alone** — one user, seeded from your env file. No multi-tenant logic, no sign-up flow, no telemetry. Self-hosted with Docker Compose.
+- **🔒 Yours alone** — one owner, claimed once with a setup code from the web container logs. No multi-tenant logic or telemetry. Self-hosted with Docker Compose.
 - **🧠 Private AI insights** — monthly commentary streamed token-by-token from your own Ollama instance. It never calls out to a third party, and the app works fine if the model is offline.
 - **💱 Multi-currency, done right** — HUF-first with USD/EUR/GBP support, ECB rates auto-synced daily, triangulated conversion, and honest handling of amounts it can't convert.
 - **🔁 Recurring & installments** — subscriptions, rent, and installment plans tracked with idempotent auto-logging and reconciled counters. Paid a bill early? Log it early and the rule skips that due date instead of logging it twice.
@@ -63,13 +63,13 @@ Group by date, filter by type and category, and add or edit inline with optimist
 
 ### Quick entry — a slide-over sheet, anywhere
 
-Press `N` to log a transaction without leaving the page. Type, amount, currency, category, and an optional link to a recurring rule.
+Press `N` to log a transaction without leaving the page. Type, amount, currency, category, and an optional link to a recurring rule. As you type the description, an **auto-file rule** picks the category for you (and says so), and a merchant you always file the same way marks its usual category as **Suggested** without choosing it. Picking a chip yourself always wins. Move a transaction to another category on the Transactions page and Pocketbook offers to **Remember** that merchant's category for next time.
 
 ![New transaction sheet](docs/screenshots/transaction-sheet.png)
 
 ### Recurring rules — subscriptions & installments
 
-Every subscription, rent payment, and installment plan in one place — with monthly/annual outflow totals and progress on multi-payment plans.
+Every subscription, rent payment, and installment plan in one place — with monthly estimates and progress on multi-payment plans. Choose weekly, fortnightly, monthly, quarterly, yearly, or a custom interval in weeks, months, or years. Renewals counts the charges due within the selected horizon while keeping one row per rule.
 
 ![Recurring rules](docs/screenshots/recurring.png)
 
@@ -93,7 +93,7 @@ Real streaming tokens from your Ollama model, saved to the database with a feedb
 
 ### Settings — operations, notifications, FX, security & the local LLM
 
-Pick your anchor currency, manage tracked FX rates, configure Discord identity and event switches, inspect or run verified backups, change your password, and choose which Ollama model writes your insights.
+Pick your anchor currency, manage tracked FX rates, configure Discord identity and event switches, inspect or run verified backups, change your password, create API tokens for iOS Shortcuts, and choose which Ollama model writes your insights.
 
 ![Settings](docs/screenshots/settings.png)
 
@@ -113,7 +113,7 @@ Pick your anchor currency, manage tracked FX rates, configure Discord identity a
 | **FX rates** | [frankfurter.dev](https://frankfurter.dev) (ECB feed), auto-synced daily |
 | **Runtime / deploy** | Node 24 Alpine · supervised Next.js + UTC scheduler · PostgreSQL 16 client tools · pnpm 12.6.0 · Docker Compose · GHCR image releases |
 
-**Architecture in one line:** server components read from Prisma directly → pass props → Server Actions mutate → `revalidatePath` + `revalidateTag` refresh. The only REST routes are for Auth.js, SSE insights streaming, and scheduler-only sync endpoints authenticated by an ephemeral per-boot token shared inside `pocketbook-web`. No client-side data fetching for initial renders.
+**Architecture in one line:** server components read from Prisma directly → pass props → Server Actions mutate → `revalidatePath` + `revalidateTag` refresh. The only REST routes are for Auth.js, SSE insights streaming, scheduler-only sync endpoints authenticated by an ephemeral per-boot token shared inside `pocketbook-web`, and the bearer-token `/api/v1` surface that iOS Shortcuts use to log transactions. No client-side data fetching for initial renders.
 
 The heavier aggregation reads (KPIs, expenses-by-category, monthly trend, upcoming renewals, category stats, recurring budget, month carry-over) are cached between requests with `unstable_cache` and invalidated by tag on write — see `lib/cache.ts`.
 
@@ -121,7 +121,7 @@ The heavier aggregation reads (KPIs, expenses-by-category, monthly trend, upcomi
 
 ## 🚀 Quick start
 
-Pocketbook ships as a Docker image. You need **Docker + Docker Compose** and a reachable **Ollama** instance (optional — the app runs without it).
+Pocketbook ships as a Docker image. The setup instructions below apply to the owner-setup beta and later images. You need **Docker + Docker Compose** and a reachable **Ollama** instance (optional — the app runs without it).
 
 ```bash
 # 1. Clone and copy the env template
@@ -132,14 +132,19 @@ cp .env.example .env
 # 2. Fill in .env (see the table below). Generate secrets with:
 #    openssl rand -base64 32   # PB_AUTH_SECRET
 
-# 3. Start
+# 3. Start the beta channel
+export PB_IMAGE_TAG=beta
 docker compose up -d
 
-# 4. Open http://localhost:3000 and sign in with
-#    PB_SEED_USER_EMAIL / PB_SEED_USER_PASSWORD
+# 4. On a fresh instance, find the [setup] block in the startup logs
+docker compose logs pocketbook-web
+
+# 5. Open /setup at PB_AUTH_URL, create the owner, then sign in
 ```
 
 On boot, the `pocketbook-web` container prepares `/data` and `/backups` as root, immediately re-execs as UID 1001, builds `PB_DATABASE_URL`, runs `prisma migrate deploy`, the idempotent seed, and the FX-lock backfill (each only when a quick startup check finds work for it; `PB_FORCE_BOOTSTRAP=1` runs all three), then starts a PID-1 supervisor. The supervisor generates a per-boot internal job token and runs Next.js plus a separate UTC scheduler process. If either child exits or the worker stops heartbeating, the container exits so Docker can restart it.
+
+The setup code expires after 30 minutes and can be used once. Keep the code private while setup is pending because anyone with the code can create the owner account. If the code is missing or expired, select **Generate new code** at `/setup` and check the web container logs for the newest `[setup]` block. The [first-run setup instructions](DEPLOY.md#first-run-owner-setup) also cover the operator CLI. Existing owners keep their account, password, and data when upgrading and sign in again once. See the [deployment runbook](DEPLOY.md#owner-password-recovery) for recovery.
 
 After every successful boot the validated environment configuration is persisted to `.env-cache` on the `/data` volume (`chmod 600`); if a later redeploy arrives without variables, the entrypoint restores only the missing values. Discord configuration is separate: enter the webhook in authenticated Settings. Production stores it in `/data/notifications.json`; a direct development run stores it in `.data/notifications.json`; and `PB_NOTIFICATION_CONFIG_PATH` can explicitly override either location. The file is written with mode `0600`, and the webhook is never imported from environment variables.
 
@@ -151,22 +156,38 @@ An avatar is an optional direct public HTTPS image URL sent with each Pocketbook
 
 ### Configuration
 
-| Variable | Required | Description |
-| --- | :---: | --- |
-| `PB_POSTGRES_PASSWORD` | ✅ | Postgres password (used to build the datasource URL). |
-| `PB_AUTH_SECRET` | ✅ | Auth.js session secret — `openssl rand -base64 32`. |
-| `PB_AUTH_URL` | ✅ | Full public URL of the instance (mapped to `AUTH_URL`). |
-| `PB_SEED_USER_EMAIL` | ✅ | Login email for the single seeded user. |
-| `PB_SEED_USER_PASSWORD` | ✅ | Login password for the seeded user. |
-| `PB_OLLAMA_BASE_URL` | – | Your Ollama base URL, e.g. `http://homelab.local:11434`. |
-| `PB_USER_DISPLAY_NAME` | – | Name shown in the sidebar header and login page. |
-| `PB_INSTANCE_NAME` | – | Optional label in the login footer (e.g. `home`, `work`). |
-| `AUTH_TRUST_HOST` | – | Set `true` for custom hostnames like `pocketbook.home`. |
-| `PB_LOG_LEVEL` | – | `debug` \| `info` \| `warn` \| `error` \| `silent` (default `info`). |
-| `PB_LOG_FORMAT` | – | `pretty` (default) or `json` for line-delimited JSON. |
-| `PB_LOG_REQUESTS` | – | `0` to stop logging one line per request. |
+Set the public URL, Auth.js secret, and database password in `.env` or Portainer’s stack variables. Generate the secret with `openssl rand -base64 32`. The database user, name, and password must match the database service. Use the following `environment:` block under the web service when writing a custom Compose file. Each alternate name is accepted as a container variable and can replace its corresponding primary entry.
 
-See [`.env.example`](.env.example) for the full annotated template and [`DEPLOY.md`](DEPLOY.md) for homelab deployment notes.
+```yaml
+environment:
+  # Required
+  PB_AUTH_URL: "${PB_AUTH_URL:-}"                     # Alternate: AUTH_URL
+  PB_AUTH_SECRET: "${PB_AUTH_SECRET:-}"               # Alternate: AUTH_SECRET
+  PB_POSTGRES_PASSWORD: "${PB_POSTGRES_PASSWORD:-}"   # Alternate: POSTGRES_PASSWORD
+  PB_POSTGRES_USER: pocketbook
+  PB_POSTGRES_DB: pocketbook
+  AUTH_TRUST_HOST: "true"
+
+  # Optional
+  PB_OLLAMA_BASE_URL: "${PB_OLLAMA_BASE_URL:-http://ollama:11434}" # Alternate: OLLAMA_BASE_URL. Initial URL.
+  PB_LOG_LEVEL: "${PB_LOG_LEVEL:-info}"                # debug, info, warn, error, silent
+  PB_LOG_FORMAT: "${PB_LOG_FORMAT:-pretty}"           # pretty or json
+  PB_LOG_REQUESTS: "${PB_LOG_REQUESTS:-1}"            # 0 hides incoming HTTP request lines
+  PB_LOG_COLOR: "${PB_LOG_COLOR:-0}"                  # 1 adds color to pretty logs
+
+  # Advanced. Uncomment the settings you use.
+  # PB_FORCE_BOOTSTRAP: "1"                           # Force migrations, seed, and FX backfill on boot
+  # PB_RESET_PASSWORD: "${PB_RESET_PASSWORD:-}"      # One-time owner password reset on startup
+  # PB_NOTIFICATION_CONFIG_PATH: "/data/notifications.json"
+  # PB_ENV_CACHE: "/data/.env-cache"
+  # PB_FAIL_LOG: "/data/startup-failures.log"
+  # PB_POSTGRES_HOST: "pocketbook-db"                  # Database host used by backups
+  # TZ: "Europe/Budapest"                             # Web timezone: when "today" and the current month roll over. The scheduler uses UTC.
+```
+
+Recreate the web container after changing its environment. Manage both names under **Settings → General → Profile & instance**. On upgrade, the first boot copies any legacy `PB_USER_DISPLAY_NAME` or `PB_INSTANCE_NAME` values into missing saved names. Keep those values available for that boot, then remove them from the stack. See [`.env.example`](.env.example) and the [deployment runbook](DEPLOY.md).
+
+If you’re locked out, set `PB_RESET_PASSWORD` and recreate the web container. After the reset, remove the variable and recreate the container again. A future startup reset requires a different value from the last startup reset. See [owner password recovery](DEPLOY.md#owner-password-recovery).
 
 ### Integrated operations
 
@@ -191,7 +212,7 @@ docker logs -f pocketbook-web | grep '\[ollama\]'     # model behaviour: timings
 docker logs pocketbook-web | grep -E 'WARN|ERROR'      # just the problems
 ```
 
-Credentials never reach the log (passwords, secrets, tokens and Discord webhooks are redacted by field name and by pattern), but ordinary financial detail does — amounts, descriptions, and category ids — so treat the output as private and redact before sharing. `PB_LOG_LEVEL=warn` keeps only problems; `PB_LOG_LEVEL=debug` adds prompt sizes, a 200-character preview of each generated note, per-rate FX updates, and router prefetches.
+Treat container logs as private. The `[setup]` block contains the one-time owner code, and application events can include amounts, descriptions, and category IDs. The application logger redacts passwords, secrets, tokens, and Discord webhooks by field name and by pattern. `PB_LOG_LEVEL=warn` keeps only problems; `PB_LOG_LEVEL=debug` adds prompt sizes, a 200-character preview of each generated note, per-rate FX updates, and router prefetches.
 
 ---
 
@@ -206,6 +227,28 @@ PB_OLLAMA_BASE_URL=http://homelab.local:11434
 Recommended models to pull on your Ollama host: `llama3.1:8b`, `mistral:7b`, `qwen2.5:14b`.
 
 If Ollama is unreachable the app still works — the Insights screen shows **"Unreachable"** and the Generate button is disabled. Nothing about your finances ever leaves your network.
+
+---
+
+## 📱 iOS Shortcuts (`/api/v1`)
+
+A shortcut can log a transaction from your iPhone, including a Wallet automation that runs after every Apple Pay payment. Create a token in **Settings → Security → API tokens** (it is shown once), then send:
+
+```bash
+curl -X POST https://pocketbook.example/api/v1/transactions \
+  -H "Authorization: Bearer pb_…" -H "Content-Type: application/json" \
+  -d '{"clientId":"wallet-2026-12-06T14:03-visa-lidl-3490","amount":"3 490 Ft","merchant":"LIDL","source":"wallet","date":"2026-12-06"}'
+```
+
+- `amount` may be a locale string ("3 490 Ft", "€12,50", "$4.99") or a number with `currency`. HUF, EUR, USD and GBP only; any other currency is refused with a Discord alert so the payment is not lost silently.
+- `clientId` is required and makes retries safe: the same key returns the first row (`200 { duplicate: true }`).
+- Every answer, errors included, carries `message`, one line a shortcut can show as its notification ("Logged LIDL, 3490 Ft, under Groceries.", "Not logged: … Add it by hand.").
+- The category comes from `categoryId` / `categoryName`, else your auto-file rules, else past filing (marked for review), else **Uncategorised** (marked for review).
+- A payment for a recurring rule (same currency, matching name, within 3%) is logged as that rule's charge instead of a second row.
+- Rows filed on a guess show an amber dot. On Transactions, the **N to review** bar filters to them; edit one to fix its category, or **Mark all reviewed** when the guesses were right.
+- `GET /api/v1/categories?type=EXPENSE` lists categories for a picker. Tokens can be revoked at any time; requests are limited to 60 a minute per token.
+
+Step-by-step builds (the Wallet automation, an outbox replay for payments made while Pocketbook was unreachable, and an optional Siri shortcut) are under **Settings → Security → Set up iOS Shortcuts**. Pocketbook must be reachable from the phone when the shortcut runs; see DEPLOY.md.
 
 ---
 
@@ -224,25 +267,26 @@ date,description,amount,currency,type,category,recurring_rule_name
 - `amount` — either sign works; the stored sign always comes from `type` (income and withdrawals positive, expense and savings negative)
 - `currency` — `HUF`, `USD`, `EUR` or `GBP` (case-insensitive)
 - `type` — `INCOME`, `EXPENSE`, `SAVINGS`, or `WITHDRAWAL` (money taken back out of a savings category)
-- `category` — a category **name** within that type (case-insensitive; a `WITHDRAWAL` row matches savings categories), or `category_id` with the exact id. Optional: a blank value, or no category column at all, simply leaves the picker empty in the review. Anything the file leaves unresolved is gathered into a **Needs a category** block at the top of the review: one entry per name, with how many rows use it, a picker and a **Create** button (a palette colour you can change later on the Categories page). Resolving an entry applies to every row in the file that used that name, so a file that mentions "Fitness" ten times is one decision, not ten.
+- `category` — a category **name** within that type (case-insensitive; a `WITHDRAWAL` row matches savings categories), or `category_id` with the exact id. Optional: a blank value, or no category column at all, simply leaves the picker empty in the review. Anything the file leaves unresolved is gathered into a **Needs a category** block at the top of the review: one entry per name, with how many rows use it, a picker and a **Create** button (a palette colour you can change later on the Categories page). Resolving an entry applies to every row in the file that used that name, so a file that mentions "Fitness" ten times is one decision, not ten. Rows with **no** category are first filed by your **auto-file rules** (merchant patterns such as `lidl` → Groceries, managed under a category's **Auto-file** section and listed on Settings → Data). Bank noise is ignored when matching: `VISA 1234 LIDL MAGYARORSZAG BP` matches `lidl`. Whatever is still uncategorised is grouped by merchant, with a **Use** button when your past filing suggests a category and a **Remember for future imports** box that saves the choice as a rule when you import.
 - `recurring_rule_name` — optional; links the row to a rule by name (an unknown name is flagged, not silently dropped). A plain link never moves the rule's next due date.
 - Quoted fields, commas inside quotes, CRLF endings and Excel's UTF-8 BOM are all handled. Extra columns are ignored. Files are capped at 2 MB / 5 000 rows.
 
 Duplicates are matched on day, description (case-insensitive), amount magnitude, currency and type.
 
-**Recurring rules (Settings → Import data).** The same review flow imports rules:
+**Recurring rules (Settings → Data → Import and export).** Import reviewed rules or download active rule configuration as CSV.
 
 ```csv
-name,amount,currency,cycle,next_due,kind,category,installment_paid,installment_total
-Rent,210000,HUF,MONTHLY,2026-10-05,EXPENSE,Housing,,
-Phone,15000,HUF,MONTHLY,2026-10-10,EXPENSE,Phone,2,12
+name,amount,currency,cycle,interval,next_due,anchor_day,kind,category,category_id,installment_paid,installment_total,installment_ends_on
+Internet,5990,HUF,MONTHLY,3,2027-04-30,31,EXPENSE,Utilities,,,,
+Cleaning,8000,HUF,WEEKLY,2,2026-11-16,,EXPENSE,Household,,,,
 ```
 
-`cycle` is `MONTHLY` or `ANNUAL` (`monthly`, `yearly` and similar are accepted), `amount` is one charge (sign ignored), `kind` may also be headed `type`, and a row with any `installment_*` column is an installment plan (`installment_ends_on` optional). A rule whose name matches an active rule is skipped. Creating a rule can log its recent past charges. The review sheet has a **Log past charges** switch and a months input covering the whole file (default: on, 4 months), lists what each rule would add, and totals it before you confirm. Installment plans ignore the controls — they log exactly the payments they record as paid. Catch-up charges lock today's FX rate.
+- `cycle` is `WEEKLY`, `MONTHLY`, or `ANNUAL`. Omitted `interval` defaults to 1. Aliases such as `fortnightly` and `quarterly` imply their interval. Weekly intervals range from 1 to 52, monthly from 1 to 12, and annual from 1 to 5.
+- Weekly rules use the weekday in `next_due`. Month and year rules take their billing day from that date unless `anchor_day` is present. An explicit 31 preserves billing intent when `next_due` is in a shorter month. A billing-day edit applies after the saved next due date.
+- Amount is per charge. The importer skips names matching active rules and resolves categories by ID or by name and kind. The CSV describes active rule configuration. Use a database backup for a complete restore.
+- The review previews catch-up before importing. The default is four months. Monthly interval-1 rules log up to the selected number of monthly charges, yearly interval-1 rules can log their latest due charge, and other cadences log occurrences within the selected calendar window. Installments log the explicit paid count. Catch-up charges lock the current FX rate.
 
-A CSV `recurring_rule_name` is a plain link: it never settles an occurrence or moves a rule's next due date. To pay a bill before it is due, use **Log recurring early** in the transaction form instead.
-
-The day in a new rule’s first due date (`next_due` in CSV) becomes its billing day. A rule billed on the 31st can fall on February 28 and return to March 31. An annual February 29 rule returns to February 29 in leap years. For an older rule that already drifted, open **Recurring → Edit** and correct **Billing day**. That field applies after the saved **Next due** date, which you can also edit if needed.
+A CSV `recurring_rule_name` is a plain link. Use **Log recurring early** in the transaction form to settle a specific upcoming occurrence.
 
 **Export (Transactions → Export CSV).** On tablet and desktop the button is in the header; on phones it is a full-width muted button under the transaction list. Download this month (the month you are viewing), a date range, or all time. The export uses the import columns plus `category_id`, `fx_rate` and `fx_anchor`, so it opens in a spreadsheet and re-imports entirely as duplicates.
 
@@ -254,11 +298,14 @@ The day in a new rule’s first due date (`next_due` in CSV) becomes its billing
 
 ```bash
 pnpm install
-cp .env.example .env          # set PB_DATABASE_URL for local dev
+cp .env.example .env          # set PB_DATABASE_URL and local AUTH_URL / AUTH_SECRET
 pnpm prisma migrate dev
 pnpm prisma db seed
+pnpm owner setup-code         # enter this code at /setup
 pnpm dev                      # http://localhost:3000
 ```
+
+To recover a local owner, pipe the password into `pnpm owner reset-password` or pass `PB_RESET_PASSWORD` for that invocation. The command reads `PB_DATABASE_URL` from the environment or local dotenv files. Run the integration tests with `PB_OWNER_TEST_DATABASE_URL` pointing at a migrated disposable PostgreSQL 16 database.
 
 Useful scripts: `pnpm test` (Vitest), `pnpm lint`, `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:backfill-fx` (local FX-lock diagnostics), `pnpm analyze:bundle` (per-route client JS, run after `pnpm build`), and `pnpm insights:probe` (generate one month's insight note against a live Ollama, persisting nothing, and write a report with timing, form defects and invented-figure counts per run — reasoning arms and prompt variants are flags; the header of `scripts/insight-thinking-probe.ts` has the recipe for running it inside the production container).
 

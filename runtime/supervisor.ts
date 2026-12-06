@@ -2,9 +2,10 @@ import { fork, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import type { EventEmitter } from 'node:events'
 
-import { sendNotification } from '@/lib/notifications/send'
+import { sendInstanceNotification } from '@/lib/notifications/instance'
 import { logger } from '@/lib/logger'
 import type { NotificationEvent } from '@/lib/notifications/types'
+import { frameNextStartup } from './next-startup'
 
 const log = logger('supervisor')
 
@@ -103,7 +104,8 @@ export function superviseChildren(options: {
 export function runSupervisor() {
   const token = createInternalJobToken()
   const env = { ...process.env, PB_INTERNAL_JOB_TOKEN: token }
-  const web = spawn(process.execPath, ['/app/server.js'], { env, stdio: 'inherit' })
+  const web = spawn(process.execPath, ['/app/server.js'], { env, stdio: ['inherit', 'pipe', 'inherit'] })
+  web.stdout.pipe(frameNextStartup()).pipe(process.stdout, { end: false })
   const worker = fork('/app/runtime/scheduler.js', [], {
     env,
     stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
@@ -117,7 +119,7 @@ export function runSupervisor() {
   const control = superviseChildren({
     web,
     worker,
-    notify: (event) => sendNotification(event, { instanceName: process.env.PB_INSTANCE_NAME }),
+    notify: sendInstanceNotification,
     exit: (code) => process.exit(code),
   })
 

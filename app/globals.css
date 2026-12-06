@@ -606,3 +606,13 @@ html[data-drawn] .motion-pop {
 [data-sonner-toast] [data-content] {
   justify-content: center;
 }
+
+/* Phones carry the floating dock (MobileNav, below md): lift bottom toasts to
+   where the dock's More panel opens, just above the dock, instead of Sonner's
+   16px/24px offsets, which put them over it. Sonner sets `bottom` inline from
+   its own offset variables, hence !important, as above. */
+@media (max-width: 767px) {
+  [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(env(safe-area-inset-bottom) + 5.5rem) !important;
+  }
+}

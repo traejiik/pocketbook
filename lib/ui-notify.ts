@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 
 type Pusher = (msg: string, icon?: LucideIcon) => void;
@@ -12,8 +13,9 @@ export function registerNotificationPusher(fn: Pusher | null) {
 }
 
 export const notify = {
-  success(msg: string, icon?: LucideIcon) {
-    toast.success(msg);
+  /** `display` replaces the toast's text (e.g. with a category chip); the bell keeps `msg`. */
+  success(msg: string, icon?: LucideIcon, display?: ReactNode) {
+    toast.success(display ?? msg);
     pusher?.(msg, icon);
   },
   error(msg: string) {

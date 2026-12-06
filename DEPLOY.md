@@ -23,16 +23,12 @@ Required:
 | --- | --- |
 | `PB_AUTH_URL` | `https://pocketbook.yourdomain.com` |
 | `PB_AUTH_SECRET` | output of `openssl rand -base64 32` |
-| `PB_SEED_USER_EMAIL` | `you@yourdomain.com` |
-| `PB_SEED_USER_PASSWORD` | a strong password |
 | `PB_POSTGRES_PASSWORD` | output of `openssl rand -hex 32` |
 
 Optional:
 
 | Key | Default |
 | --- | --- |
-| `PB_USER_DISPLAY_NAME` | `Pocketbook` |
-| `PB_INSTANCE_NAME` | empty |
 | `PB_OLLAMA_BASE_URL` | `http://ollama:11434` |
 | `PB_DOCKER_DIR` | `/opt/docker` |
 | `PB_LOG_LEVEL` | `info` (`debug` \| `info` \| `warn` \| `error` \| `silent`) |
@@ -76,9 +72,43 @@ docker compose logs -f pocketbook-web
 
 `PB_IMAGE_TAG` selects the image (default `latest`, the newest stable release). Set `PB_IMAGE_TAG=beta` to follow the rolling pre-release image, rebuilt on every push to the `beta` branch, or pin one build with `beta-<short-sha>` (or a stable version such as `3.1.0`). Betas can carry new migrations: take a backup (`Settings → Backups`, or the restore drill below) before switching, because returning to a stable image after a beta migration means restoring that backup, not just changing the tag.
 
-On each boot, `pocketbook-web` waits for PostgreSQL, then runs `prisma migrate deploy`, the idempotent seed, and the FX-lock backfill **only when needed**. `prisma/bootstrap-check.js` decides each step: migrations run when a migration folder has no finished row in `_prisma_migrations` (or one is stuck unfinished, so Prisma reports it); the seed runs when the env user is missing or its password no longer matches `PB_SEED_USER_PASSWORD`, when settings, a default FX pair or the Savings category is missing, or when `seed/transactions.csv` is present; the backfill runs when any transaction lacks a locked FX rate. Each skipped step logs `… up to date — skipping.`, and a failing check aborts startup under its usual stage name. Set `PB_FORCE_BOOTSTRAP=1` to run all three regardless. It then starts the supervisor. If Next.js exits, the worker exits, or worker heartbeats stop, the supervisor terminates its sibling and exits so Docker restarts the service.
+On each boot, `pocketbook-web` waits for PostgreSQL, then runs `prisma migrate deploy`, the idempotent seed, and the FX-lock backfill **only when needed**. `prisma/bootstrap-check.js` decides each step: migrations run when a migration folder has no finished row in `_prisma_migrations` (or one is stuck unfinished, so Prisma reports it); the seed runs when settings, a default FX pair or the Savings category is missing, or when `seed/transactions.csv` is present; the backfill runs when any transaction lacks a locked FX rate. Each skipped step logs `… up to date — skipping.`, and a failing check aborts startup under its usual stage name. Set `PB_FORCE_BOOTSTRAP=1` to run all three regardless. It then starts the supervisor, which places a blank line above and below the Next.js startup banner. If Next.js exits, the worker exits, or worker heartbeats stop, the supervisor terminates its sibling and exits so Docker restarts the service.
 
-After one successful boot, missing environment values can be filled from `/data/.env-cache`; live environment values always win. Discord is never read from or copied into this cache.
+After one successful boot, missing allowlisted configuration can be filled from `/data/.env-cache`; live environment values always win. Discord is never read from or copied into this cache.
+
+On the first boot after upgrading, Pocketbook copies legacy `PB_USER_DISPLAY_NAME` and `PB_INSTANCE_NAME` values into any missing names for the existing owner. Keep any configured values available for that boot. You can then remove them from the stack. **Settings → General → Profile & instance** controls both names. If either is missing, the dashboard shows a dismissible prompt after sign-in.
+
+### First-run owner setup
+
+On an instance without an account, Pocketbook prints a one-time code in the `[setup]` block of the container startup logs. Open `/setup` at your instance URL, select **Get started**, and enter the code and your account details. Anyone with the code can create the owner account while setup is pending, so keep the startup logs private.
+
+The code expires after 30 minutes. Restarting during that window keeps the same code valid. If it is missing or expired, select **Generate new code** at `/setup` and check the newest `[setup]` block in `docker compose logs pocketbook-web`. Your other form entries stay in place. The operator can also issue a code from the CLI:
+
+```sh
+docker compose exec --user 1001:1001 pocketbook-web /app/entrypoint.sh owner setup-code
+```
+
+Running the command replaces any outstanding code. After setup, the code is consumed and future startups skip code issuance. Sign in with the password you chose. For a local dev database, run `pnpm prisma db seed` followed by `pnpm owner setup-code`.
+
+### Upgrading to the owner-setup beta
+
+Back up the stable database and keep a copy of the matching stable deployment configuration. The owner migration preserves the current account ID, email, password hash, and finance data. Sign in again once because the new session validation expires legacy cookies. Remove `PB_SEED_USER_EMAIL`, `PB_SEED_USER_PASSWORD` and the bare aliases `SEED_USER_EMAIL`, `SEED_USER_PASSWORD` from the deployment environment and any mounted fallback file. The entrypoint ignores these keys and removes them when rewriting the app-managed cache. Retain the stable configuration with the stable backup for rollback.
+
+### Owner password recovery
+
+Use **Settings → Security** when you know the current password. If you are locked out, set `PB_RESET_PASSWORD` for the web service in Compose or Portainer and recreate the container. The bundled Compose file passes it through from your stack variables. Startup resets the existing owner once and logs the outcome. Fresh databases still use `/setup` to create the owner.
+
+After the reset, remove the variable and recreate the web container again. This clears the password from Docker’s container configuration and enables a future reset. A future reset requires a different value from the last successful startup reset. Changing the value in place or restarting with it still configured leaves the saved password alone.
+
+To recover from a shell without storing a password in the container configuration, run the following from zsh with access to the deployment:
+
+```zsh
+IFS= read -rs new_password
+printf '%s\n' "$new_password" | docker compose exec -T --user 1001:1001 -e PB_RESET_PASSWORD= pocketbook-web /app/entrypoint.sh owner reset-password
+unset new_password
+```
+
+All methods require at least 12 characters and accept up to 72 UTF-8 bytes. A successful reset revokes every existing session and keeps the same owner and finance data. The recovery command requires exactly one owner. For automation, you can also pass `PB_RESET_PASSWORD` explicitly for the `docker compose exec` invocation. Use `pnpm owner reset-password` with the same input options for a local database.
 
 ### Upgrading to 3.4.2
 
@@ -92,6 +122,12 @@ ORDER BY "archived", "name";
 ```
 
 Check active rules against the original billing schedule. Use **Billing day** in the recurring rule editor for future occurrences and edit **Next due** if the upcoming occurrence also needs correcting. Paused rules can be checked and corrected when you restore them.
+
+### Upgrading to the recurring-cadence beta
+
+Take a verified database backup before deploying. The migration adds weekly schedules and sets the interval to 1 on existing monthly and annual rules, preserving the next due date, billing day, and ledger history. After a candidate upgrade, compare owner IDs, due dates, ledger counts, frozen FX values, and balances before testing scheduler jobs.
+
+To roll back, restore the pre-upgrade database backup and use its matching stable image and deployment configuration. A 3.4.2 image uses environment-seeded credentials and expects the original cadence values. See [the restore drill](#restore-drill).
 
 ## Scheduled operations
 
@@ -127,6 +163,21 @@ Existing v1 notification files continue delivering after upgrade and migrate to 
 The optional avatar remains a direct public HTTPS URL attached per outgoing message. Pocketbook never uploads it, uses ImgBB, or modifies the shared Discord webhook's default avatar.
 
 The six event switches are system alerts, scheduled-job failures, recurring activity, monthly insight ready, backup completed, and backup failed. Messages are fixed typed presets with live values; templates and arbitrary payloads are intentionally unsupported.
+
+## iOS Shortcuts and API tokens
+
+`/api/v1/transactions` and `/api/v1/categories` accept a bearer token instead of a session, so iOS Shortcuts can log transactions. Create tokens in **Settings → Security → API tokens**. Pocketbook stores only a SHA-256 of each token and shows the token once; revoke a token there and the next request with it gets a 401. Each token may make 60 requests a minute (kept in memory, which fits the single-replica topology).
+
+The shortcut runs at payment time, wherever the phone is, so it must be able to reach `PB_AUTH_URL`:
+
+| Option | How |
+| --- | --- |
+| **A′ (recommended)** | The shortcut connects Tailscale itself, waits two seconds for the tunnel, posts, then disconnects. Nothing is exposed publicly. |
+| **D (fallback for any option)** | Shortcuts stops a shortcut outright when a request cannot connect, so the automation saves each payload to `Shortcuts/Pocketbook/outbox/` *before* posting and deletes the file once the server has answered. A second automation (home Wi-Fi, a time of day) posts whatever is left with the same `clientId`; the server ignores repeats. |
+| **A** | Tailscale VPN On Demand, always on. Simplest, if the tunnel staying up is acceptable. |
+| **B** | Expose only `/api/v1/*` through a path-allowlisting reverse proxy or Cloudflare Tunnel. Use only if neither VPN option works; Tailscale Funnel exposes the whole port. |
+
+A payment in an unsupported currency is refused with a `systemAlerts` Discord message so it can be added by hand. Every `/api/v1/transactions` answer, refusals included, carries a one-line `message` ("Logged LIDL, 3490 Ft, under Groceries.", "… Check the category in Pocketbook.", "Already logged.", "Not logged: … Add it by hand.") that the shortcut shows as its notification, so it needs no If blocks.
 
 ## Database backups
 
@@ -215,6 +266,8 @@ Avoid `docker compose down -v` unless you have confirmed the exact storage layou
 | Insight is blank or slow | `docker logs pocketbook-web \| grep '[ollama]'` — check `doneReason`, `outputTokens`, `ttftMs`, and connection retries |
 | Nothing in the log but the banner | `PB_LOG_LEVEL` set to `warn`/`error`/`silent`, or nothing has happened yet |
 | Discord test fails | exact `https://discord.com/api/webhooks/...` URL, public avatar reachability, Discord permissions |
+| Shortcut gets 401 | token revoked, mistyped, or sent anywhere but `Authorization: Bearer`; create a new one in Settings → Security |
+| Shortcut gets 429 | more than 60 requests a minute on one token, e.g. a queue replay loop |
 | Notifications disappeared after redeploy | confirm the `/data` bind mount persists and contains `notifications.json` owned by UID 1001 |
 
 Startup failures before the supervisor are appended to `${PB_DOCKER_DIR}/pocketbook/data/startup-failures.log`. Runtime child failures are visible in `pocketbook-web` logs and use the configured system-alert preset when enabled.

@@ -1,6 +1,6 @@
 {
   "name": "pocketbook",
-  "version": "3.4.2",
+  "version": "3.5.0",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@12.6.0",
@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "analyze:bundle": "node scripts/analyze-bundle.mjs",
+    "owner": "tsx scripts/owner.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",

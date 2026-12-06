@@ -13,7 +13,9 @@ import { MonthNetStrip } from './MonthNetStrip';
 import { fmtCur, fmtDate, fmtAnchor, dayOfWeek } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { SerializedTx } from './TransactionsView';
-import { isSavingsType, typeGlyph, typeLabel, type TxTypeFilter } from '@/lib/transactions/type';
+import { rowLabelFor } from './rows';
+import { ReviewDot } from './ReviewBar';
+import { isSavingsType, typeGlyph, type TxTypeFilter } from '@/lib/transactions/type';
 
 type TypeFilter = TxTypeFilter;
 export interface TxGroup {
@@ -61,7 +63,7 @@ function MobileTxDetailRow({
     : 'hsl(var(--expense))';
   const sign = typeGlyph(tx.type);
   const isFx = tx.currency !== anchorCurrency;
-  const rowLabel = `${isOptimistic ? 'Saving ' : 'Edit '}transaction: ${fmtDate(tx.date)}, ${tx.description}, ${tx.category.name}, ${typeLabel(tx.type)} ${fmtAnchor(Math.abs(tx.amount), tx.currency)}`;
+  const rowLabel = rowLabelFor(tx);
 
   return (
     <button
@@ -78,6 +80,7 @@ function MobileTxDetailRow({
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0">
+          {tx.needsReview && <ReviewDot />}
           <span className="text-[13.5px] font-medium truncate">{tx.description}</span>
           {tx.recurringRuleId && <RepeatIcon className="w-3 h-3 text-muted-foreground/55 shrink-0" />}
         </div>
@@ -437,6 +440,8 @@ interface MobileTransactionsProps {
   page: number;
   totalPages: number;
   onPageChange: (page: number) => void;
+  /** The "N to review" bar (plan 07); renders nothing when there is nothing to review. */
+  reviewBar?: ReactNode;
 }
 
 export function MobileTransactions({
@@ -461,6 +466,7 @@ export function MobileTransactions({
   page,
   totalPages,
   onPageChange,
+  reviewBar,
 }: MobileTransactionsProps) {
   return (
     <TransactionSearchFrame
@@ -494,16 +500,19 @@ export function MobileTransactions({
         </div>
       )}
       afterControls={(
-        <MonthNetStrip
-          size="md"
-          fullWidth
-          monthLabel={monthLabel}
-          onPrev={onPrev}
-          onNext={onNext}
-          isCurrentMonth={isCurrentMonth}
-          net={mobileNet}
-          anchorCurrency={anchorCurrency}
-        />
+        <>
+          <MonthNetStrip
+            size="md"
+            fullWidth
+            monthLabel={monthLabel}
+            onPrev={onPrev}
+            onNext={onNext}
+            isCurrentMonth={isCurrentMonth}
+            net={mobileNet}
+            anchorCurrency={anchorCurrency}
+          />
+          {reviewBar}
+        </>
       )}
       ledger={(
         <>

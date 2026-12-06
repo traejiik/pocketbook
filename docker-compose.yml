@@ -39,12 +39,13 @@ services:
       - PB_AUTH_SECRET=${PB_AUTH_SECRET:-}
       - PB_POSTGRES_PASSWORD=${PB_POSTGRES_PASSWORD:-}
       - PB_OLLAMA_BASE_URL=${PB_OLLAMA_BASE_URL:-}
+      # Upgrade only. The first boot copies these into any missing saved names.
       - PB_USER_DISPLAY_NAME=${PB_USER_DISPLAY_NAME:-}
       - PB_INSTANCE_NAME=${PB_INSTANCE_NAME:-}
-      - PB_SEED_USER_EMAIL=${PB_SEED_USER_EMAIL:-}
-      - PB_SEED_USER_PASSWORD=${PB_SEED_USER_PASSWORD:-}
       # Set to 1 to run migrate/seed/FX backfill even when the startup checks say they are current.
       - PB_FORCE_BOOTSTRAP=${PB_FORCE_BOOTSTRAP:-}
+      # Optional owner recovery. Remove the value and recreate after use.
+      - PB_RESET_PASSWORD=${PB_RESET_PASSWORD:-}
       # Logging (all optional). Level defaults to info; requests default to on.
       - PB_LOG_LEVEL=${PB_LOG_LEVEL:-}
       - PB_LOG_FORMAT=${PB_LOG_FORMAT:-}

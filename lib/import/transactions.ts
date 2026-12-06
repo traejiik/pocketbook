@@ -4,13 +4,20 @@ import { lockRate, type FxLock } from '../fx'
 import { TX_TYPES, kindForType, signedForType, type TxType } from '../transactions/type'
 import { parseCsvRecords } from '../csv'
 import { reconcileInstallmentRule } from '../recurring/installments'
+import { lockRecurringRules } from '../recurring/locking'
+import { normaliseMerchant } from '../merchant'
+import { loadResolverContext } from '../categorise/context'
+import { resolveCategory } from '../categorise/resolve'
+import { createRule } from '../categorise/rules'
 
 // CSV import runs in three steps so the Settings flow can show a review before
 // anything is written:
 //
 //   parseTransactionRows  — text → per-row values or errors (never throws)
 //   classifyImportRows    — read-only DB pass: resolve categories and rules,
-//                           flag duplicates (against the ledger and within the file)
+//                           flag duplicates (against the ledger and within the file);
+//                           rows the file left uncategorised are filed by
+//                           auto-file rules, or get a history suggestion (plan 03)
 //   commitImportRows      — one transaction; re-validates and re-dedupes because
 //                           the reviewed rows come back from the browser
 //
@@ -106,6 +113,16 @@ export type PreviewRow = {
   categoryId: string | null
   /** The category name the file carried but that matched nothing, so the review can offer to create it. */
   unmatchedCategory: string | null
+  /** Normalised merchant (`lib/merchant.ts`): the review groups uncategorised rows by it. */
+  merchant: string
+  /** Where `categoryId` came from: the file, an auto-file rule, or nowhere yet. */
+  categorySource: 'file' | 'rule' | null
+  /** The rule that filed this row, so the commit can count its hit. */
+  categoryRuleId: string | null
+  /** The rule's pattern, for the row marker's label. */
+  rulePattern: string | null
+  /** What past filing suggests for an uncategorised row. Never applied without you. */
+  suggestedCategoryId: string | null
   recurringRuleId: string | null
   recurringRuleName: string | null
 }
@@ -127,18 +144,21 @@ function dupKeyOf(t: DupSource): string {
   })
 }
 
-type Client = Pick<typeof prisma, 'transaction' | 'category' | 'recurringRule'>
+type Client = Pick<typeof prisma, 'transaction' | 'category' | 'recurringRule' | 'categoryRule'>
 
 async function existingKeys(client: Client, dates: string[]): Promise<{ keys: Set<string>; ruleDays: Set<string> }> {
   if (dates.length === 0) return { keys: new Set(), ruleDays: new Set() }
   const sorted = [...dates].sort()
+  const window = { gte: new Date(sorted[0] + 'T00:00:00Z'), lte: new Date(sorted.at(-1)! + 'T00:00:00Z') }
   const rows = await client.transaction.findMany({
-    where: { date: { gte: new Date(sorted[0] + 'T00:00:00Z'), lte: new Date(sorted.at(-1)! + 'T00:00:00Z') } },
-    select: { date: true, description: true, amount: true, currency: true, type: true, recurringRuleId: true },
+    where: { OR: [{ date: window }, { coversDueDate: window }] },
+    select: { date: true, coversDueDate: true, description: true, amount: true, currency: true, type: true, recurringRuleId: true },
   })
   return {
     keys: new Set(rows.map(dupKeyOf)),
-    ruleDays: new Set(rows.filter((r) => r.recurringRuleId).map((r) => `${r.recurringRuleId}|${r.date.toISOString().slice(0, 10)}`)),
+    ruleDays: new Set(rows.flatMap((r) => r.recurringRuleId
+      ? [r.date, ...(r.coversDueDate ? [r.coversDueDate] : [])].map((day) => `${r.recurringRuleId}|${day.toISOString().slice(0, 10)}`)
+      : [])),
   }
 }
 
@@ -149,10 +169,11 @@ async function existingKeys(client: Client, dates: string[]): Promise<{ keys: Se
  */
 export async function classifyImportRows(parsed: ParsedImportRow[], client: Client = prisma): Promise<PreviewRow[]> {
   const valid = parsed.flatMap((p) => (p.value ? [p.value] : []))
-  const [categories, rules, existing] = await Promise.all([
+  const [categories, rules, existing, resolver] = await Promise.all([
     client.category.findMany({ select: { id: true, name: true, kind: true } }),
     client.recurringRule.findMany({ select: { id: true, name: true, archived: true } }),
     existingKeys(client, valid.map((v) => v.date)),
+    loadResolverContext(client),
   ])
   const catById = new Map(categories.map((c) => [c.id, c]))
   const catByName = new Map(categories.map((c) => [`${c.kind}|${c.name.trim().toLowerCase()}`, c]))
@@ -168,11 +189,16 @@ export async function classifyImportRows(parsed: ParsedImportRow[], client: Clie
       return {
         line, status: 'error', messages: errors, date: '', description: '', amount: 0, currency: '',
         type: null, categoryId: null, unmatchedCategory: null, recurringRuleId: null, recurringRuleName: null,
+        merchant: '', categorySource: null, categoryRuleId: null, rulePattern: null, suggestedCategoryId: null,
       }
     }
     const messages: string[] = []
     let categoryId: string | null = null
     let unmatchedCategory: string | null = null
+    let categorySource: PreviewRow['categorySource'] = null
+    let categoryRuleId: string | null = null
+    let rulePattern: string | null = null
+    let suggestedCategoryId: string | null = null
     if (value.categoryId) {
       const cat = catById.get(value.categoryId)
       if (!cat) messages.push(`Category id "${value.categoryId}" not found — pick one`)
@@ -186,8 +212,20 @@ export async function classifyImportRows(parsed: ParsedImportRow[], client: Clie
         messages.push(`No ${kindForType(value.type).toLowerCase()} category named "${value.categoryName}" — pick one or create it`)
       }
     } else {
-      messages.push('No category in the file — pick one')
+      // Only rows the file left uncategorised: an explicit category, even an
+      // unknown one, is a decision the file made and a rule must not override.
+      const suggestion = resolveCategory(value.description, value.type, resolver)
+      if (suggestion?.source === 'rule') {
+        categoryId = suggestion.categoryId
+        categorySource = 'rule'
+        categoryRuleId = suggestion.ruleId
+        rulePattern = suggestion.pattern
+      } else {
+        suggestedCategoryId = suggestion?.categoryId ?? null
+        messages.push('No category in the file — pick one')
+      }
     }
+    if (categoryId && !categorySource) categorySource = 'file'
 
     let recurringRuleId: string | null = null
     if (value.recurringRuleName) {
@@ -214,6 +252,7 @@ export async function classifyImportRows(parsed: ParsedImportRow[], client: Clie
       line, status, messages,
       date: value.date, description: value.description, amount: value.amount, currency: value.currency,
       type: value.type, categoryId, unmatchedCategory, recurringRuleId, recurringRuleName: value.recurringRuleName ?? null,
+      merchant: normaliseMerchant(value.description), categorySource, categoryRuleId, rulePattern, suggestedCategoryId,
     }
   })
 }
@@ -226,10 +265,28 @@ export const commitRowSchema = z.object({
   type: z.enum(TYPES),
   categoryId: z.string().min(1),
   recurringRuleId: z.string().min(1).nullable(),
+  /** The auto-file rule that chose `categoryId`; its hit counts only if the category is unchanged. */
+  categoryRuleId: z.string().min(1).nullable().optional(),
 })
 export type CommitRow = z.infer<typeof commitRowSchema>
 
-export type ImportResult = { imported: number; skipped: number; errors: string[]; touchedRules: boolean }
+/** A "Remember" tick from the review: file this merchant under this category next time. */
+export const rememberRuleSchema = z.object({
+  pattern: z.string().trim().min(1).max(100),
+  categoryId: z.string().min(1),
+})
+export type RememberRule = z.infer<typeof rememberRuleSchema>
+
+export type ImportResult = {
+  imported: number
+  skipped: number
+  errors: string[]
+  touchedRules: boolean
+  /** Auto-file rules created from Remember ticks. */
+  rulesCreated: number
+  /** Remember ticks that could not become a rule (e.g. the merchant already files elsewhere). Not row errors. */
+  ruleNotes: string[]
+}
 
 /**
  * Write reviewed rows in one transaction. Rows arrive from the browser, so each
@@ -237,7 +294,7 @@ export type ImportResult = { imported: number; skipped: number; errors: string[]
  * against the ledger as it is *now*. Every row is stamped with the FX rate of
  * the moment (AGENTS.md §9) and installment counters are reconciled (§15).
  */
-export async function commitImportRows(input: unknown[]): Promise<ImportResult> {
+export async function commitImportRows(input: unknown[], rememberInput: unknown[] = []): Promise<ImportResult> {
   const errors: string[] = []
   const rows: CommitRow[] = []
   input.forEach((raw, i) => {
@@ -245,21 +302,26 @@ export async function commitImportRows(input: unknown[]): Promise<ImportResult> 
     if (parsed.success) rows.push(parsed.data)
     else errors.push(`Row ${i + 1}: ${parsed.error.issues.map((e) => e.message).join('; ')}`)
   })
+  const remember = rememberInput.flatMap((raw) => {
+    const parsed = rememberRuleSchema.safeParse(raw)
+    return parsed.success ? [parsed.data] : []
+  })
 
   const locks = new Map<string, FxLock>()
   for (const currency of new Set(rows.map((r) => r.currency))) locks.set(currency, await lockRate(currency))
 
   const result = await prisma.$transaction(async (tx) => {
-    const [categories, rules, existing] = await Promise.all([
+    const ruleIds = await lockRecurringRules(tx, rows.map((row) => row.recurringRuleId))
+    const [categories, existing] = await Promise.all([
       tx.category.findMany({ select: { id: true, kind: true } }),
-      tx.recurringRule.findMany({ select: { id: true } }),
       existingKeys(tx, rows.map((r) => r.date)),
     ])
     const kindOf = new Map(categories.map((c) => [c.id, c.kind]))
-    const ruleIds = new Set(rules.map((r) => r.id))
 
     let skipped = 0
     const data = []
+    // `${ruleId}|${categoryId}` → rows written with the category that rule chose.
+    const ruleHits = new Map<string, number>()
     for (const row of rows) {
       if (kindOf.get(row.categoryId) !== kindForType(row.type)) {
         errors.push(`Skipped "${row.description}": category does not exist or does not match ${kindForType(row.type).toLowerCase()}`)
@@ -275,6 +337,10 @@ export async function commitImportRows(input: unknown[]): Promise<ImportResult> 
       existing.keys.add(key)
       if (recurringRuleId) existing.ruleDays.add(`${recurringRuleId}|${row.date}`)
       const lock = locks.get(row.currency)!
+      if (row.categoryRuleId) {
+        const hit = `${row.categoryRuleId}|${row.categoryId}`
+        ruleHits.set(hit, (ruleHits.get(hit) ?? 0) + 1)
+      }
       data.push({
         date: new Date(row.date + 'T00:00:00Z'),
         description: row.description,
@@ -285,6 +351,7 @@ export async function commitImportRows(input: unknown[]): Promise<ImportResult> 
         recurringRuleId,
         fxRate: lock.fxRate,
         fxAnchor: lock.fxAnchor,
+        source: 'IMPORT' as const,
       })
     }
 
@@ -292,7 +359,29 @@ export async function commitImportRows(input: unknown[]): Promise<ImportResult> 
     skipped += data.length - created.count
     const touched = new Set(data.flatMap((d) => (d.recurringRuleId ? [d.recurringRuleId] : [])))
     for (const ruleId of touched) await reconcileInstallmentRule(tx, ruleId)
-    return { imported: created.count, skipped, touchedRules: touched.size > 0 }
+
+    // A rule's hit counts only when the row kept the category the rule chose; a
+    // row you re-filed in the review says the rule was wrong for it.
+    const now = new Date()
+    for (const [hit, count] of ruleHits) {
+      const [id, categoryId] = hit.split('|')
+      await tx.categoryRule.updateMany({
+        where: { id, categoryId },
+        data: { hitCount: { increment: count }, lastMatchedAt: now },
+      })
+    }
+
+    // Rules from Remember ticks are written with the rows, so cancelling the
+    // import leaves no rule behind. A conflict is reported, not fatal.
+    let rulesCreated = 0
+    const ruleNotes: string[] = []
+    for (const rule of remember) {
+      const made = await createRule(tx, { ...rule, match: 'CONTAINS' })
+      if ('error' in made) ruleNotes.push(made.error)
+      else rulesCreated++
+    }
+
+    return { imported: created.count, skipped, touchedRules: touched.size > 0, rulesCreated, ruleNotes }
   })
 
   return { ...result, skipped: result.skipped + (input.length - rows.length), errors }
@@ -309,7 +398,7 @@ export async function importTransactions(csv: string): Promise<ImportResult> {
       toCommit.push({
         date: row.date, description: row.description, amount: row.amount,
         currency: row.currency as ImportCurrency, type: row.type,
-        categoryId: row.categoryId, recurringRuleId: row.recurringRuleId,
+        categoryId: row.categoryId, recurringRuleId: row.recurringRuleId, categoryRuleId: row.categoryRuleId,
       })
       continue
     }

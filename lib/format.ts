@@ -46,6 +46,17 @@ export function todayIso(): string {
   return dayKeyOf(new Date());
 }
 
+/**
+ * Today's calendar day encoded the way `@db.Date` stores it: UTC midnight. The day is
+ * read from local parts, so on the server it follows the process timezone (`TZ`,
+ * documented in the README). With `TZ` unset that is UTC and nothing changes. With
+ * `TZ=Europe/Budapest`, the dashboard, renewals and month boundaries roll over at
+ * Budapest midnight, matching the client's `todayIso()`, not an hour or two later.
+ */
+export function civilTodayUtc(now: Date = new Date()): Date {
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+}
+
 /** Step a `YYYY-MM` key by whole months. Rolls the year over in both directions. */
 export function shiftMonthKey(key: string, delta: number): string {
   const [y, m] = key.split('-').map(Number);

@@ -2,6 +2,8 @@ import { cache } from 'react';
 import { prisma } from './prisma';
 import { toAnchor, frozenToAnchor } from './fx';
 import { CACHE_TAGS, cachedAggregation } from './cache';
+import { monthlyEquivalent } from './recurring/dates';
+import { civilTodayUtc } from './format';
 import { isTxType, signForType } from './transactions/type';
 import { buildSavingsSummary, type SavingsGroup, type SavingsSummary } from './savings/summary';
 
@@ -80,6 +82,8 @@ function monthKeyRange(monthKey: string): { start: Date; end: Date } {
 // First-of-month at UTC midnight, `offset` months from `now`. All date maths
 // runs in UTC so boundaries line up with how `@db.Date` columns store calendar
 // days — local-timezone constructors would slip a day in positive offsets.
+// Callers asking about "now" pass `civilTodayUtc()`, the server's local calendar day
+// already encoded as UTC midnight, so the current month flips at local midnight.
 function utcMonthStart(now: Date, offset: number): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1));
 }
@@ -94,12 +98,12 @@ const cachedKpisForRange = cachedAggregation(
 );
 
 export const getCurrentMonthKpis = cache(async () => {
-  const now = new Date();
+  const now = civilTodayUtc();
   return cachedKpisForRange(utcMonthStart(now, 0).toISOString(), utcMonthStart(now, 1).toISOString());
 });
 
 export const getLastMonthKpis = cache(async () => {
-  const now = new Date();
+  const now = civilTodayUtc();
   return cachedKpisForRange(utcMonthStart(now, -1).toISOString(), utcMonthStart(now, 0).toISOString());
 });
 
@@ -144,7 +148,7 @@ const cachedExpensesByCategoryForRange = cachedAggregation(
 );
 
 export const getExpensesByCategory = cache(async () => {
-  const now = new Date();
+  const now = civilTodayUtc();
   return cachedExpensesByCategoryForRange(
     utcMonthStart(now, 0).toISOString(),
     utcMonthStart(now, 1).toISOString(),
@@ -154,7 +158,7 @@ export const getExpensesByCategory = cache(async () => {
 // The previous month's breakdown labels the dashboard's resting chart while the
 // current month has no expenses yet.
 export const getLastMonthExpensesByCategory = cache(async () => {
-  const now = new Date();
+  const now = civilTodayUtc();
   return cachedExpensesByCategoryForRange(
     utcMonthStart(now, -1).toISOString(),
     utcMonthStart(now, 0).toISOString(),
@@ -230,16 +234,15 @@ async function upcomingRenewalsFrom(
 
 // Recurring converts live (rules carry no frozen rate), so this depends on FX too.
 const cachedUpcomingRenewals = cachedAggregation(
-  ['upcoming-renewals'],
+  ['upcoming-renewals-v2'],
   [CACHE_TAGS.recurring, CACHE_TAGS.categories, CACHE_TAGS.fx],
   upcomingRenewalsFrom,
 );
 
 export const getUpcomingRenewals = cache(async (daysAhead: number): Promise<UpcomingRenewal[]> => {
-  const now = new Date();
   // `daysAway` is measured from today, so today's date is part of the cache key:
-  // entries roll over naturally at UTC midnight instead of going stale by a day.
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  // entries roll over at the server's local midnight instead of going stale by a day.
+  const today = civilTodayUtc();
 
   const rows = await cachedUpcomingRenewals(today.toISOString(), daysAhead);
 
@@ -322,7 +325,7 @@ const cachedMonthlyTrend = cachedAggregation(
 );
 
 export const getMonthlyTrend = cache(async (months: number) => {
-  const now = new Date();
+  const now = civilTodayUtc();
   return cachedMonthlyTrend(utcMonthStart(now, 0).toISOString(), months);
 });
 
@@ -645,7 +648,7 @@ function utcMonthKeyAt(now: Date, offset: number): string {
 }
 
 export const getCurrentMonthOpeningBalance = cache(async (): Promise<OpeningBalance> =>
-  getOpeningBalance(utcMonthKeyAt(new Date(), 0)),
+  getOpeningBalance(utcMonthKeyAt(civilTodayUtc(), 0)),
 );
 
 /**
@@ -660,7 +663,7 @@ export const getBalanceMonthNet = cache(async (monthKey: string): Promise<number
 });
 
 export const getCurrentMonthBalanceNet = cache(async (): Promise<number> =>
-  getBalanceMonthNet(utcMonthKeyAt(new Date(), 0)),
+  getBalanceMonthNet(utcMonthKeyAt(civilTodayUtc(), 0)),
 );
 
 /**
@@ -678,7 +681,7 @@ export const getCurrentMonthBalanceNet = cache(async (): Promise<number> =>
 export type BalancePoint = { month: string; balance: number | null };
 
 export const getBalanceTrend = cache(async (months: number): Promise<BalancePoint[]> => {
-  const now = new Date();
+  const now = civilTodayUtc();
   const keys = Array.from({ length: months }, (_, i) => utcMonthKeyAt(now, i - (months - 1)));
   const [trend, openings, nets] = await Promise.all([
     getMonthlyTrend(months),
@@ -722,7 +725,7 @@ export type RecurringBudgetSummary = {
   monthlySavings: number
   netUsable: number
   expenseRatio: number           // monthlyExpenses / monthlyIncome, clamped 0–1
-  hasNormalisedAnnuals: boolean
+  hasNormalisedCadences: boolean
   expensesByCategory: { categoryId: string; name: string; color: string; amount: number }[]
 }
 
@@ -733,15 +736,14 @@ async function recurringBudgetSummary(): Promise<RecurringBudgetSummary> {
   })
 
   let monthlyIncome = 0, monthlyExpenses = 0, monthlySavings = 0
-  let hasNormalisedAnnuals = false
+  let hasNormalisedCadences = false
   const expenseCatMap = new Map<string, { name: string; color: string; amount: number }>()
 
   for (const rule of rules) {
-    const rawAmt = Number(rule.amount)
-    const normalised = rule.cycle === 'ANNUAL' ? rawAmt / 12 : rawAmt
+    const normalised = monthlyEquivalent(Number(rule.amount), rule)
     const amt = await toAnchor(normalised, rule.currency as 'HUF' | 'USD' | 'EUR' | 'GBP')
     if (amt === null) continue
-    if (rule.cycle === 'ANNUAL') hasNormalisedAnnuals = true
+    if (rule.cycle !== 'MONTHLY' || rule.cycleInterval !== 1) hasNormalisedCadences = true
     if (rule.category.kind === 'INCOME') {
       monthlyIncome += amt
     } else if (rule.category.kind === 'EXPENSE') {
@@ -758,23 +760,23 @@ async function recurringBudgetSummary(): Promise<RecurringBudgetSummary> {
   const expenseRatio = monthlyIncome > 0 ? Math.min(monthlyExpenses / monthlyIncome, 1) : 0
 
   const expensesByCategory = [...expenseCatMap.entries()]
-    .map(([categoryId, d]) => ({ categoryId, ...d, amount: Math.round(d.amount) }))
+    .map(([categoryId, details]) => ({ categoryId, ...details }))
     .sort((a, b) => b.amount - a.amount)
 
   return {
-    monthlyIncome:   Math.round(monthlyIncome),
-    monthlyExpenses: Math.round(monthlyExpenses),
-    monthlySavings:  Math.round(monthlySavings),
-    netUsable:       Math.round(netUsable),
+    monthlyIncome,
+    monthlyExpenses,
+    monthlySavings,
+    netUsable,
     expenseRatio,
-    hasNormalisedAnnuals,
+    hasNormalisedCadences,
     expensesByCategory,
   }
 }
 
 // Recurring rules convert at the live rate (no frozen lock), so FX moves this.
 const cachedRecurringBudgetSummary = cachedAggregation(
-  ['recurring-budget-summary'],
+  ['recurring-budget-summary-v2'],
   [CACHE_TAGS.recurring, CACHE_TAGS.categories, CACHE_TAGS.fx],
   recurringBudgetSummary,
 )
@@ -842,7 +844,7 @@ function isoMonthKeyUtc(d: Date): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-export const getSavingsSummary = cache(() => cachedSavingsSummary(isoMonthKeyUtc(new Date())));
+export const getSavingsSummary = cache(() => cachedSavingsSummary(isoMonthKeyUtc(civilTodayUtc())));
 
 /** Each savings pot's balance, for the transaction sheet's withdraw picker. */
 export const getPotBalances = cache(async () => (await getSavingsSummary()).pots);
