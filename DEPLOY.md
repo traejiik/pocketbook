@@ -164,6 +164,21 @@ The optional avatar remains a direct public HTTPS URL attached per outgoing mess
 
 The six event switches are system alerts, scheduled-job failures, recurring activity, monthly insight ready, backup completed, and backup failed. Messages are fixed typed presets with live values; templates and arbitrary payloads are intentionally unsupported.
 
+## iOS Shortcuts and API tokens
+
+`/api/v1/transactions` and `/api/v1/categories` accept a bearer token instead of a session, so iOS Shortcuts can log transactions. Create tokens in **Settings → Security → API tokens**. Pocketbook stores only a SHA-256 of each token and shows the token once; revoke a token there and the next request with it gets a 401. Each token may make 60 requests a minute (kept in memory, which fits the single-replica topology).
+
+The shortcut runs at payment time, wherever the phone is, so it must be able to reach `PB_AUTH_URL`:
+
+| Option | How |
+| --- | --- |
+| **A′ (recommended)** | The shortcut connects Tailscale itself, polls `GET /api/v1/categories` until it answers (give up after ~15 s), posts, then disconnects. Nothing is exposed publicly. |
+| **D (fallback for any option)** | When the post fails, the shortcut appends the payload to a queue file and a later automation (home Wi-Fi, a time of day) replays it with the same `clientId`; the server ignores repeats. |
+| **A** | Tailscale VPN On Demand, always on. Simplest, if the tunnel staying up is acceptable. |
+| **B** | Expose only `/api/v1/*` through a path-allowlisting reverse proxy or Cloudflare Tunnel. Use only if neither VPN option works; Tailscale Funnel exposes the whole port. |
+
+A payment in an unsupported currency is refused with a `systemAlerts` Discord message so it can be added by hand.
+
 ## Database backups
 
 Scheduled and manual backups share one implementation. It acquires a cross-process lock, runs `pg_dump` without a shell, passes the password only in the child environment, writes a `.partial` custom-format archive, verifies it with `pg_restore --list`, then atomically renames it to `.dump`. The newest 14 verified archives are retained. A run times out after 30 minutes; stale locks and partials are recovered safely.
@@ -251,6 +266,8 @@ Avoid `docker compose down -v` unless you have confirmed the exact storage layou
 | Insight is blank or slow | `docker logs pocketbook-web \| grep '[ollama]'` — check `doneReason`, `outputTokens`, `ttftMs`, and connection retries |
 | Nothing in the log but the banner | `PB_LOG_LEVEL` set to `warn`/`error`/`silent`, or nothing has happened yet |
 | Discord test fails | exact `https://discord.com/api/webhooks/...` URL, public avatar reachability, Discord permissions |
+| Shortcut gets 401 | token revoked, mistyped, or sent anywhere but `Authorization: Bearer`; create a new one in Settings → Security |
+| Shortcut gets 429 | more than 60 requests a minute on one token, e.g. a queue replay loop |
 | Notifications disappeared after redeploy | confirm the `/data` bind mount persists and contains `notifications.json` owned by UID 1001 |
 
 Startup failures before the supervisor are appended to `${PB_DOCKER_DIR}/pocketbook/data/startup-failures.log`. Runtime child failures are visible in `pocketbook-web` logs and use the configured system-alert preset when enabled.

@@ -93,7 +93,7 @@ Real streaming tokens from your Ollama model, saved to the database with a feedb
 
 ### Settings — operations, notifications, FX, security & the local LLM
 
-Pick your anchor currency, manage tracked FX rates, configure Discord identity and event switches, inspect or run verified backups, change your password, and choose which Ollama model writes your insights.
+Pick your anchor currency, manage tracked FX rates, configure Discord identity and event switches, inspect or run verified backups, change your password, create API tokens for iOS Shortcuts, and choose which Ollama model writes your insights.
 
 ![Settings](docs/screenshots/settings.png)
 
@@ -113,7 +113,7 @@ Pick your anchor currency, manage tracked FX rates, configure Discord identity a
 | **FX rates** | [frankfurter.dev](https://frankfurter.dev) (ECB feed), auto-synced daily |
 | **Runtime / deploy** | Node 24 Alpine · supervised Next.js + UTC scheduler · PostgreSQL 16 client tools · pnpm 12.6.0 · Docker Compose · GHCR image releases |
 
-**Architecture in one line:** server components read from Prisma directly → pass props → Server Actions mutate → `revalidatePath` + `revalidateTag` refresh. The only REST routes are for Auth.js, SSE insights streaming, and scheduler-only sync endpoints authenticated by an ephemeral per-boot token shared inside `pocketbook-web`. No client-side data fetching for initial renders.
+**Architecture in one line:** server components read from Prisma directly → pass props → Server Actions mutate → `revalidatePath` + `revalidateTag` refresh. The only REST routes are for Auth.js, SSE insights streaming, scheduler-only sync endpoints authenticated by an ephemeral per-boot token shared inside `pocketbook-web`, and the bearer-token `/api/v1` surface that iOS Shortcuts use to log transactions. No client-side data fetching for initial renders.
 
 The heavier aggregation reads (KPIs, expenses-by-category, monthly trend, upcoming renewals, category stats, recurring budget, month carry-over) are cached between requests with `unstable_cache` and invalidated by tag on write — see `lib/cache.ts`.
 
@@ -227,6 +227,26 @@ PB_OLLAMA_BASE_URL=http://homelab.local:11434
 Recommended models to pull on your Ollama host: `llama3.1:8b`, `mistral:7b`, `qwen2.5:14b`.
 
 If Ollama is unreachable the app still works — the Insights screen shows **"Unreachable"** and the Generate button is disabled. Nothing about your finances ever leaves your network.
+
+---
+
+## 📱 iOS Shortcuts (`/api/v1`)
+
+A shortcut can log a transaction from your iPhone, including a Wallet automation that runs after every Apple Pay payment. Create a token in **Settings → Security → API tokens** (it is shown once), then send:
+
+```bash
+curl -X POST https://pocketbook.example/api/v1/transactions \
+  -H "Authorization: Bearer pb_…" -H "Content-Type: application/json" \
+  -d '{"clientId":"wallet-2026-12-06T14:03-visa-lidl-3490","amount":"3 490 Ft","merchant":"LIDL","source":"wallet","date":"2026-12-06"}'
+```
+
+- `amount` may be a locale string ("3 490 Ft", "€12,50", "$4.99") or a number with `currency`. HUF, EUR, USD and GBP only; any other currency is refused with a Discord alert so the payment is not lost silently.
+- `clientId` is required and makes retries safe: the same key returns the first row (`200 { duplicate: true }`).
+- The category comes from `categoryId` / `categoryName`, else your auto-file rules, else past filing (marked for review), else **Uncategorised** (marked for review).
+- A payment for a recurring rule (same currency, matching name, within 3%) is logged as that rule's charge instead of a second row.
+- `GET /api/v1/categories?type=EXPENSE` lists categories for a picker. Tokens can be revoked at any time; requests are limited to 60 a minute per token.
+
+Pocketbook must be reachable from the phone when the shortcut runs; see DEPLOY.md.
 
 ---
 
