@@ -76,8 +76,6 @@ On each boot, `pocketbook-web` waits for PostgreSQL, then runs `prisma migrate d
 
 After one successful boot, missing allowlisted configuration can be filled from `/data/.env-cache`; live environment values always win. Discord is never read from or copied into this cache.
 
-On the first boot after upgrading, Pocketbook copies legacy `PB_USER_DISPLAY_NAME` and `PB_INSTANCE_NAME` values into any missing names for the existing owner. Keep any configured values available for that boot. You can then remove them from the stack. **Settings → General → Profile & instance** controls both names. If either is missing, the dashboard shows a dismissible prompt after sign-in.
-
 ### First-run owner setup
 
 On an instance without an account, Pocketbook prints a one-time code in the `[setup]` block of the container startup logs. Open `/setup` at your instance URL, select **Get started**, and enter the code and your account details. Anyone with the code can create the owner account while setup is pending, so keep the startup logs private.
@@ -89,10 +87,6 @@ docker compose exec --user 1001:1001 pocketbook-web /app/entrypoint.sh owner set
 ```
 
 Running the command replaces any outstanding code. After setup, the code is consumed and future startups skip code issuance. Sign in with the password you chose. For a local dev database, run `pnpm prisma db seed` followed by `pnpm owner setup-code`.
-
-### Upgrading to the owner-setup beta
-
-Back up the stable database and keep a copy of the matching stable deployment configuration. The owner migration preserves the current account ID, email, password hash, and finance data. Sign in again once because the new session validation expires legacy cookies. Remove `PB_SEED_USER_EMAIL`, `PB_SEED_USER_PASSWORD` and the bare aliases `SEED_USER_EMAIL`, `SEED_USER_PASSWORD` from the deployment environment and any mounted fallback file. The entrypoint ignores these keys and removes them when rewriting the app-managed cache. Retain the stable configuration with the stable backup for rollback.
 
 ### Owner password recovery
 
@@ -110,6 +104,18 @@ unset new_password
 
 All methods require at least 12 characters and accept up to 72 UTF-8 bytes. A successful reset revokes every existing session and keeps the same owner and finance data. The recovery command requires exactly one owner. For automation, you can also pass `PB_RESET_PASSWORD` explicitly for the `docker compose exec` invocation. Use `pnpm owner reset-password` with the same input options for a local database.
 
+### Upgrading to 3.5.0
+
+Take a verified database backup and keep a copy of the matching 3.4.2 deployment configuration before deploying. 3.5.0 adds single-owner setup and weekly or multi-period recurring schedules; both migrations are one-way. If you followed the beta channel, set `PB_IMAGE_TAG` back to `latest` or remove it.
+
+**Owner.** The owner migration preserves the current account ID, email, password hash, and finance data. Sign in again once because the new session validation expires legacy cookies. Remove `PB_SEED_USER_EMAIL`, `PB_SEED_USER_PASSWORD` and the bare aliases `SEED_USER_EMAIL`, `SEED_USER_PASSWORD` from the deployment environment and any mounted fallback file. The entrypoint ignores these keys and removes them when rewriting the app-managed cache.
+
+**Names.** On the first boot after upgrading, Pocketbook copies legacy `PB_USER_DISPLAY_NAME` and `PB_INSTANCE_NAME` values into any missing names for the existing owner. Keep any configured values available for that boot. You can then remove them from the stack. **Settings → General → Profile & instance** controls both names. If either is missing, the dashboard shows a dismissible prompt after sign-in.
+
+**Recurring cadences.** The migration adds weekly schedules and sets the interval to 1 on existing monthly and annual rules, preserving the next due date, billing day, and ledger history. After upgrading, compare owner IDs, due dates, ledger counts, frozen FX values, and balances before testing scheduler jobs.
+
+**Rollback.** To roll back, restore the pre-upgrade database backup and use the matching 3.4.2 image and deployment configuration. A 3.4.2 image uses environment-seeded credentials and expects the original cadence values. See [the restore drill](#restore-drill).
+
 ### Upgrading to 3.4.2
 
 The recurring billing migration copies the day from each rule’s current `nextDue` into `anchorDay`, preserving scheduled dates and transaction history. Rules that already drifted need a manual check. The following read-only query lists candidates on each installation, including archived rules. A result can also be a rule legitimately billed on that day.
@@ -122,12 +128,6 @@ ORDER BY "archived", "name";
 ```
 
 Check active rules against the original billing schedule. Use **Billing day** in the recurring rule editor for future occurrences and edit **Next due** if the upcoming occurrence also needs correcting. Paused rules can be checked and corrected when you restore them.
-
-### Upgrading to the recurring-cadence beta
-
-Take a verified database backup before deploying. The migration adds weekly schedules and sets the interval to 1 on existing monthly and annual rules, preserving the next due date, billing day, and ledger history. After a candidate upgrade, compare owner IDs, due dates, ledger counts, frozen FX values, and balances before testing scheduler jobs.
-
-To roll back, restore the pre-upgrade database backup and use its matching stable image and deployment configuration. A 3.4.2 image uses environment-seeded credentials and expects the original cadence values. See [the restore drill](#restore-drill).
 
 ## Scheduled operations
 
