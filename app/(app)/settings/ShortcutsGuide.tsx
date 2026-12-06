@@ -63,6 +63,11 @@ export function ShortcutsGuide({ baseUrl }: { baseUrl: string }) {
               <Code>Grey</Code> means type it exactly. To change a variable&apos;s date format, tap the variable after
               inserting it.
             </p>
+            <p className="text-muted-foreground">
+              <b className="text-foreground">First, one iPhone setting.</b> iOS asks before a shortcut deletes a file
+              unless you allow it: Settings → Apps → Shortcuts → Advanced → turn on <b>Allow Deleting Without
+              Confirmation</b>. Only then does Delete Files show its <b>Confirm Before Deleting</b> switch.
+            </p>
           </div>
 
           <Recipe
@@ -121,7 +126,7 @@ export function ShortcutsGuide({ baseUrl }: { baseUrl: string }) {
               <Hint>If Pocketbook can&apos;t be reached the automation stops here and the file waits for automation 2.</Hint>
             </Step>
             <Step action="Delete Files">
-              <Var>Saved File</Var>. Expand it and turn <b>Confirm Before Deleting</b> off. Only reached once
+              <Var>Saved File</Var>. Expand it and turn <b>Confirm Before Deleting</b> off (the switch appears after the iPhone setting above). Only reached once
               Pocketbook has answered.
             </Step>
             <Step action="Get Dictionary Value">
@@ -155,13 +160,19 @@ export function ShortcutsGuide({ baseUrl }: { baseUrl: string }) {
               Tap <b>Folder</b> and pick iCloud Drive › Shortcuts › Pocketbook › outbox.
             </Step>
             <Step action="Repeat with Each">
-              <Var>Contents of Folder</Var>. Put the next two steps between Repeat and <b>End Repeat</b>.
+              <Var>Folder Contents</Var>. Put the next four steps between Repeat and <b>End Repeat</b>.
             </Step>
             <Step action="Get Contents of URL">
               As in automation 1, but Request Body <b>File</b> is <Var>Repeat Item</Var>.
             </Step>
             <Step action="Delete Files">
               <Var>Repeat Item</Var>, <b>Confirm Before Deleting</b> off.
+            </Step>
+            <Step action="Get Dictionary Value">
+              Get <b>Value</b> for <Code>message</Code> in <Var>Contents of URL</Var>.
+            </Step>
+            <Step action="Show Notification">
+              <Var>Dictionary Value</Var>, so each payment sent late tells you how it was filed.
             </Step>
             <Step action="Disconnect from your Tailscale network">After End Repeat.</Step>
           </Recipe>
