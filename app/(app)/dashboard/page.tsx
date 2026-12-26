@@ -21,6 +21,7 @@ import {
 import { prisma } from '@/lib/prisma'
 import { pingOllama } from '@/lib/insights/ollama'
 import { fmtAnchor, fmtCur, fmtDate } from '@/lib/format'
+import { originalOf } from '@/lib/foreign-currencies'
 import { summariseRenewalHorizon } from '@/lib/recurring/renewals'
 import { KpiBig } from '@/components/finance/KpiBig'
 import { BalanceHero } from '@/components/dashboard/BalanceHero'
@@ -28,6 +29,7 @@ import { GaugeMeter } from '@/components/finance/GaugeMeter'
 import { CalmCard, CalmCardHead } from '@/components/finance/CalmCard'
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
 import { ReviewDot } from '@/components/transactions/ReviewBar'
+import { paidAmountText } from '@/components/transactions/rows'
 import { SavingsCard } from '@/components/dashboard/SavingsCard'
 import { isSavingsType, typeGlyph } from '@/lib/transactions/type'
 import { DashboardChartSection } from './DashboardChartSection'
@@ -279,7 +281,6 @@ export default async function DashboardPage() {
               </div>
             )}
             {recentTx.map((t: (typeof recentTx)[number], i: number) => {
-              const amtNum = Number(t.amount)
               return (
                 <div
                   key={t.id}
@@ -310,7 +311,7 @@ export default async function DashboardPage() {
                     }}
                   >
                     {typeGlyph(t.type)}
-                    {fmtCur(Math.abs(amtNum), t.currency as 'HUF' | 'USD' | 'EUR' | 'GBP').replace('−', '')}
+                    {paidAmountText({ amount: Number(t.amount), currency: t.currency, original: originalOf(t) })}
                   </div>
                 </div>
               )

@@ -8,7 +8,10 @@
 import { prisma } from '@/lib/prisma'
 import { logger } from '@/lib/logger'
 import { civilTodayUtc, fmtCur } from '@/lib/format'
+import { convertForeign, type Currency } from '@/lib/fx'
+import { fmtOriginal, type OriginalMoney } from '@/lib/foreign-currencies'
 import { parseMoney } from '@/lib/money-parse'
+import { formatDateOnly } from '@/lib/recurring/dates'
 import { requireApiToken } from '@/lib/api/token'
 import {
   ensureFallbackCategory,
@@ -62,25 +65,43 @@ export async function POST(req: Request) {
     return duplicate(seen.id)
   }
 
-  const money = parseMoney(body.amount, body.currency)
-  if ('error' in money) {
-    log.warn('api transaction refused', { ...fields, merchant: body.merchant, amount: String(body.amount), reason: money.error })
-    if (money.error.startsWith('Unsupported currency')) {
+  // The amount could not be booked. `alert` tells the owner on Discord too.
+  const refuseMoney = (reason: string, alert: boolean): Response => {
+    log.warn('api transaction refused', { ...fields, merchant: body.merchant, amount: String(body.amount), reason })
+    if (alert) {
       // A payment abroad must not vanish silently: tell the owner to log it by hand.
       void sendInstanceNotification({
         type: 'systemAlerts',
         title: 'Payment not logged',
-        description: `${body.merchant ?? body.description ?? 'A payment'} · ${String(body.amount)}: ${money.error.toLowerCase()}. Add it by hand.`,
+        description: `${body.merchant ?? body.description ?? 'A payment'} · ${String(body.amount)}: ${reason[0].toLowerCase()}${reason.slice(1)}. Add it by hand.`,
       }).catch((error: unknown) => log.warn('api alert failed', { error }))
     }
-    return fail(422, money.error)
+    return fail(422, reason)
+  }
+
+  const today = civilTodayUtc()
+  const parsedMoney = parseMoney(body.amount, body.currency)
+  if ('error' in parsedMoney) return refuseMoney(parsedMoney.error, parsedMoney.error.startsWith('Unsupported currency'))
+
+  // A currency Pocketbook does not track is booked in the anchor, at the rate of
+  // the payment's own day, with what was paid kept beside it.
+  let money: { amount: number; currency: Currency }
+  let original: OriginalMoney | undefined
+  if (parsedMoney.foreign) {
+    const converted = await convertForeign(parsedMoney.amount, parsedMoney.foreign, body.date ?? formatDateOnly(today))
+    if (!converted) return refuseMoney(`No exchange rate for ${parsedMoney.foreign}`, true)
+    original = { amount: parsedMoney.amount, currency: parsedMoney.foreign }
+    money = { amount: converted.amount, currency: converted.currency }
+    log.info('api payment converted', { ...fields, from: fmtOriginal(original), rate: converted.rate, amount: money.amount, currency: money.currency })
+  } else {
+    money = { amount: parsedMoney.amount, currency: parsedMoney.currency! }
   }
 
   const [resolver, categories] = await Promise.all([
     loadResolverContext(),
     prisma.category.findMany({ select: { id: true, name: true, kind: true } }),
   ])
-  const plan = planIngest(body, money, { resolver, categories, today: civilTodayUtc() })
+  const plan = planIngest(body, money, { resolver, categories, today })
   if ('error' in plan) {
     log.warn('api transaction refused', { ...fields, reason: plan.error })
     return fail(422, plan.error)
@@ -109,7 +130,12 @@ export async function POST(req: Request) {
     ? categories.find((c) => c.id === categoryId)!
     : await ensureFallbackCategory(prisma, kind)
 
-  const result = await createTransaction({ ...input, categoryId: category.id }, { source, clientId: body.clientId, needsReview })
+  // The reference rate is not the bank's, so a converted amount is an estimate
+  // until the owner has seen it, however sure the category is.
+  const checks = [original && 'amount', needsReview && 'category'].filter(Boolean).join(' and ')
+  if (original) needsReview = true
+
+  const result = await createTransaction({ ...input, categoryId: category.id, original }, { source, clientId: body.clientId, needsReview })
   if ('error' in result) {
     log.warn('api transaction refused', { ...fields, reason: result.error })
     return fail(422, result.error)
@@ -122,9 +148,10 @@ export async function POST(req: Request) {
     description: input.description,
     amount: money.amount,
     currency: money.currency,
+    ...(original ? { original } : {}),
     category: { id: category.id, name: category.name },
     needsReview,
-    message: `Logged ${input.description}, ${fmtCur(money.amount, money.currency)}, under ${category.name}.`
-      + (needsReview ? ' Check the category in Pocketbook.' : ''),
+    message: `Logged ${input.description}, ${fmtCur(money.amount, money.currency)}${original ? ` (from ${fmtOriginal(original)})` : ''}, under ${category.name}.`
+      + (checks ? ` Check the ${checks} in Pocketbook.` : ''),
   }, { status: 201 })
 }

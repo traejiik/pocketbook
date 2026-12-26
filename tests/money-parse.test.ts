@@ -31,9 +31,32 @@ describe('parseMoney', () => {
   })
 
   it('names a currency it cannot book', () => {
-    expect(parseMoney('CHF 12.00')).toEqual({ error: 'Unsupported currency CHF' })
     expect(parseMoney('12 kr')).toEqual({ error: 'Unsupported currency KR' })
-    expect(parseMoney('12.00', 'CHF')).toEqual({ error: 'Unsupported currency CHF' })
+    expect(parseMoney('¥1200')).toEqual({ error: 'Unsupported currency ¥' })
+    expect(parseMoney('12.500 KWD')).toEqual({ error: 'Unsupported currency KWD' })
+    expect(parseMoney('0.5 BTC')).toEqual({ error: 'Unsupported currency BTC' })
+    expect(parseMoney('12.00', 'KWD')).toEqual({ error: 'Unsupported currency KWD' })
+  })
+
+  it.each([
+    ['40,00 RON', 40, 'RON'],
+    ['40,00\u00a0RON', 40, 'RON'],
+    ['RON 40.00', 40, 'RON'],
+    ['40 lei', 40, 'RON'],
+    ['1 234,50 zł', 1234.5, 'PLN'],
+    ['249 Kč', 249, 'CZK'],
+    ['CHF 12.00', 12, 'CHF'],
+    ['CA$12.50', 12.5, 'CAD'],
+    ['1.200 JP¥', 1200, 'JPY'],
+  ])('reads %j as a payment to convert', (input, amount, foreign) => {
+    expect(parseMoney(input)).toEqual({ amount, foreign })
+  })
+
+  it('takes a stated currency to convert, and still refuses a mismatch', () => {
+    expect(parseMoney(40, 'ron')).toEqual({ amount: 40, foreign: 'RON' })
+    expect(parseMoney('40,00', 'RON')).toEqual({ amount: 40, foreign: 'RON' })
+    expect(parseMoney('40 lei', 'RON')).toEqual({ amount: 40, foreign: 'RON' })
+    expect(parseMoney('40 RON', 'HUF')).toEqual({ error: 'Currency mismatch' })
   })
 
   it('needs a currency from the text or the fallback', () => {

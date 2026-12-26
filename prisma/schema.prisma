@@ -85,38 +85,44 @@ model CategoryRule {
 }
 
 model Transaction {
-  id              String            @id @default(cuid())
-  date            DateTime          @db.Date
-  description     String
+  id               String            @id @default(cuid())
+  date             DateTime          @db.Date
+  description      String
   // Optional free text, null when there is none. Never part of auto-filing,
   // duplicate detection or the insights prompt.
-  note            String?
-  amount          Decimal           @db.Decimal(14, 2)
-  currency        String            @db.Char(3)
+  note             String?
+  amount           Decimal           @db.Decimal(14, 2)
+  currency         String            @db.Char(3)
   // FX rate locked at write time: `currency` → `fxAnchor` multiplier on the day
   // the transaction was logged. Reads use this frozen value so historical totals
   // don't drift as live rates move. Null on legacy rows / when no FX path existed
   // at lock time → reads fall back to a live conversion. Recurring rules stay live.
-  fxRate          Decimal?          @db.Decimal(14, 6)
-  fxAnchor        String?           @db.Char(3)
-  type            TransactionType
-  categoryId      String
-  category        Category          @relation(fields: [categoryId], references: [id])
-  recurringRuleId String?
-  recurringRule   RecurringRule?    @relation(fields: [recurringRuleId], references: [id])
+  fxRate           Decimal?          @db.Decimal(14, 6)
+  fxAnchor         String?           @db.Char(3)
+  // What was paid, when the ingest converted a currency Pocketbook does not track
+  // (40 RON): `amount`/`currency` hold the anchor value. Both null on every other
+  // row. Edits never touch them.
+  originalAmount   Decimal?          @db.Decimal(14, 2)
+  originalCurrency String?           @db.Char(3)
+  type             TransactionType
+  categoryId       String
+  category         Category          @relation(fields: [categoryId], references: [id])
+  recurringRuleId  String?
+  recurringRule    RecurringRule?    @relation(fields: [recurringRuleId], references: [id])
   // Set when this transaction was logged early for its rule: the due date it
   // settled. The sync never regenerates that occurrence, and deleting the
   // transaction can hand the occurrence back to the rule.
-  coversDueDate   DateTime?         @db.Date
+  coversDueDate    DateTime?         @db.Date
   // Idempotency key sent by an external client (iOS Shortcuts, plan 07). A
   // retried request with the same key returns the existing row, never a second.
-  clientId        String?           @unique
+  clientId         String?           @unique
   // Where the row came from. Rows written before plan 07 are all APP.
-  source          TransactionSource @default(APP)
-  // Filed on a guess (a history match or the Uncategorised fallback) by a writer
-  // with nobody present to confirm it. Editing the row clears it.
-  needsReview     Boolean           @default(false)
-  createdAt       DateTime          @default(now())
+  source           TransactionSource @default(APP)
+  // Filed on a guess (a history match or the Uncategorised fallback), or converted
+  // at a reference rate, by a writer with nobody present to confirm it. Editing
+  // the row clears it.
+  needsReview      Boolean           @default(false)
+  createdAt        DateTime          @default(now())
 
   @@unique([recurringRuleId, date])
   @@unique([recurringRuleId, coversDueDate])

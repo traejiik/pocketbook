@@ -8,6 +8,8 @@ const txFindUnique = vi.fn()
 const categoryFindMany = vi.fn()
 const categoryUpsert = vi.fn()
 const ruleFindMany = vi.fn()
+const findSettings = vi.fn()
+const fetchRate = vi.fn()
 
 vi.mock('@/lib/api/token', () => ({ requireApiToken }))
 vi.mock('@/lib/transactions/create', () => ({ createTransaction }))
@@ -22,8 +24,11 @@ vi.mock('@/lib/prisma', () => ({
     transaction: { findUnique: txFindUnique },
     category: { findMany: categoryFindMany, upsert: categoryUpsert },
     recurringRule: { findMany: ruleFindMany },
+    appSettings: { findFirst: findSettings },
   },
 }))
+
+vi.stubGlobal('fetch', fetchRate)
 
 const { POST } = await import('@/app/api/v1/transactions/route')
 const { GET } = await import('@/app/api/v1/categories/route')
@@ -54,6 +59,8 @@ beforeEach(() => {
   })
   createTransaction.mockResolvedValue({ ok: true, id: 'tx-new' })
   sendInstanceNotification.mockResolvedValue({ delivered: true })
+  findSettings.mockResolvedValue({ anchorCurrency: 'HUF' })
+  fetchRate.mockImplementation(async () => Response.json({ rate: 68.504 }))
 })
 
 describe('POST /api/v1/transactions', () => {
@@ -131,12 +138,93 @@ describe('POST /api/v1/transactions', () => {
   })
 
   it('unsupported currency alerts: 422, nothing written, one alert', async () => {
-    const res = await post({ ...wallet, amount: 'CHF 12.00' })
+    const res = await post({ ...wallet, amount: '12 kr' })
     expect(res.status).toBe(422)
-    expect(await res.json()).toEqual({ error: 'Unsupported currency CHF', message: 'Not logged: Unsupported currency CHF. Add it by hand.' })
+    expect(await res.json()).toEqual({ error: 'Unsupported currency KR', message: 'Not logged: Unsupported currency KR. Add it by hand.' })
+    expect(fetchRate).not.toHaveBeenCalled()
     expect(createTransaction).not.toHaveBeenCalled()
     expect(sendInstanceNotification).toHaveBeenCalledTimes(1)
-    expect(sendInstanceNotification.mock.calls[0][0]).toMatchObject({ type: 'systemAlerts', title: 'Payment not logged' })
+    expect(sendInstanceNotification.mock.calls[0][0]).toMatchObject({ type: 'systemAlerts', title: 'Payment not logged', description: 'LIDL · 12 kr: unsupported currency KR. Add it by hand.' })
+  })
+
+  describe('a payment in a currency Pocketbook does not track', () => {
+    // The amount as the Wallet automation really sent it.
+    const lunapark = { ...wallet, clientId: 'wallet-ron', amount: '40,00 RON', merchant: 'Romania Lunapark Srl', date: '2026-12-05' }
+
+    it('is converted at its own day’s rate, keeps the original and waits for review', async () => {
+      const res = await post(lunapark)
+      expect(res.status).toBe(201)
+      expect(await res.json()).toEqual({
+        id: 'tx-new', description: 'Romania Lunapark Srl', amount: 2740, currency: 'HUF',
+        original: { amount: 40, currency: 'RON' },
+        category: { id: 'uncat', name: 'Uncategorised' }, needsReview: true,
+        message: 'Logged Romania Lunapark Srl, 2740 Ft (from 40 RON), under Uncategorised. Check the amount and category in Pocketbook.',
+      })
+      expect(fetchRate).toHaveBeenCalledTimes(1)
+      expect(fetchRate.mock.calls[0][0]).toBe('https://api.frankfurter.dev/v2/rate/RON/HUF?date=2026-12-05')
+      expect(createTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ date: '2026-12-05', amount: 2740, currency: 'HUF', original: { amount: 40, currency: 'RON' } }),
+        { source: 'WALLET', clientId: 'wallet-ron', needsReview: true },
+      )
+      expect(sendInstanceNotification).not.toHaveBeenCalled()
+    })
+
+    it('still files by rule, and asks for the amount only', async () => {
+      const res = await post({ ...lunapark, merchant: 'LIDL Cluj' })
+      const body = await res.json()
+      expect(body).toMatchObject({ category: { id: 'groceries' }, needsReview: true })
+      expect(body.message).toBe('Logged LIDL Cluj, 2740 Ft (from 40 RON), under Groceries. Check the amount in Pocketbook.')
+    })
+
+    it('converts to another anchor with cents', async () => {
+      findSettings.mockResolvedValue({ anchorCurrency: 'EUR' })
+      fetchRate.mockImplementation(async () => Response.json({ rate: 0.18695 }))
+      expect(await (await post(lunapark)).json()).toMatchObject({ amount: 7.48, currency: 'EUR' })
+      expect(fetchRate.mock.calls[0][0]).toContain('/RON/EUR?')
+    })
+
+    it('settles a subscription the converted amount matches, still for review', async () => {
+      ruleFindMany.mockResolvedValue([{
+        id: 'rule-spotify', name: 'Spotify', amount: -2700, currency: 'HUF', categoryId: 'subs',
+        nextDue: new Date(Date.UTC(2026, 11, 6)), transactions: [],
+      }])
+      await post({ ...lunapark, merchant: 'Spotify' })
+      expect(createTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ recurringRuleId: 'rule-spotify', logEarly: true, amount: 2740 }),
+        expect.objectContaining({ needsReview: true }),
+      )
+    })
+
+    it('uses the latest rate when the phone’s day has not reached the service', async () => {
+      fetchRate.mockImplementationOnce(async () => Response.json({ status: 404 }, { status: 404 }))
+      const res = await post({ ...lunapark, date: '2026-12-07' })
+      expect(res.status).toBe(201)
+      expect(fetchRate.mock.calls.map(([url]) => url)).toEqual([
+        'https://api.frankfurter.dev/v2/rate/RON/HUF?date=2026-12-07',
+        'https://api.frankfurter.dev/v2/rate/RON/HUF',
+      ])
+    })
+
+    it.each([
+      ['a past day without a rate', async () => Response.json({ status: 404 }, { status: 404 })],
+      ['a service that does not answer', async () => { throw new DOMException('timed out', 'TimeoutError') }],
+      ['a rate that rounds to nothing', async () => Response.json({ rate: 0.0001 })],
+    ])('refuses and alerts on %s', async (_, answer) => {
+      fetchRate.mockImplementation(answer)
+      const res = await post(lunapark)
+      expect(res.status).toBe(422)
+      expect(await res.json()).toEqual({ error: 'No exchange rate for RON', message: 'Not logged: No exchange rate for RON. Add it by hand.' })
+      expect(fetchRate).toHaveBeenCalledTimes(1)
+      expect(createTransaction).not.toHaveBeenCalled()
+      expect(sendInstanceNotification).toHaveBeenCalledTimes(1)
+      expect(sendInstanceNotification.mock.calls[0][0].description).toBe('Romania Lunapark Srl · 40,00 RON: no exchange rate for RON. Add it by hand.')
+    })
+
+    it('answers a repeat without asking for a rate', async () => {
+      txFindUnique.mockResolvedValue({ id: 'tx-old' })
+      expect((await post(lunapark)).status).toBe(200)
+      expect(fetchRate).not.toHaveBeenCalled()
+    })
   })
 
   it('refuses bad input without alerting', async () => {

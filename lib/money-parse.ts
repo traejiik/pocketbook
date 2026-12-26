@@ -4,9 +4,14 @@
 // the transaction's type decides it (AGENTS.md rule 16).
 
 import { isCurrency, type Currency } from '@/lib/fx'
+import { foreignCurrencyFor } from '@/lib/foreign-currencies'
 import { readNumber } from '@/lib/read-number'
 
-export type ParsedMoney = { amount: number; currency: Currency } | { error: string }
+/** `foreign` is a currency Pocketbook does not track but can convert (`convertForeign`). */
+export type ParsedMoney =
+  | { amount: number; currency: Currency; foreign?: undefined }
+  | { amount: number; foreign: string; currency?: undefined }
+  | { error: string }
 
 const SYMBOLS: Record<string, Currency> = {
   FT: 'HUF',
@@ -26,12 +31,12 @@ const MINUS = /[-−]/g
 
 export function parseMoney(input: string | number, fallbackCurrency?: string): ParsedMoney {
   const stated = fallbackCurrency?.trim().toUpperCase() || undefined
-  if (stated && !isCurrency(stated)) return { error: `Unsupported currency ${stated}` }
+  if (stated && !isCurrency(stated) && !foreignCurrencyFor(stated)) return { error: `Unsupported currency ${stated}` }
 
   if (typeof input === 'number') {
     if (!Number.isFinite(input) || input === 0) return { error: 'Unreadable amount' }
     if (!stated) return { error: 'Missing currency' }
-    return { amount: round2(Math.abs(input)), currency: stated as Currency }
+    return money(round2(Math.abs(input)), codeFor(stated)!)
   }
 
   const text = input.replace(SPACES, ' ').trim()
@@ -42,20 +47,28 @@ export function parseMoney(input: string | number, fallbackCurrency?: string): P
     .replace(MINUS, '')
     .trim()
     .toUpperCase()
-  let currency: Currency | undefined
+  let currency: string | null
   if (label) {
-    currency = SYMBOLS[label]
+    currency = codeFor(label)
     if (!currency) return { error: `Unsupported currency ${label}` }
-    if (stated && stated !== currency) return { error: 'Currency mismatch' }
+    if (stated && codeFor(stated) !== currency) return { error: 'Currency mismatch' }
   } else if (stated) {
-    currency = stated as Currency
+    currency = codeFor(stated)
   } else {
     return { error: 'Missing currency' }
   }
 
   const amount = readNumber(number[0].replace(/ /g, ''))
   if (amount === null || amount === 0) return { error: 'Unreadable amount' }
-  return { amount: round2(amount), currency }
+  return money(round2(amount), currency!)
+}
+
+function codeFor(label: string): string | null {
+  return SYMBOLS[label] ?? foreignCurrencyFor(label)
+}
+
+function money(amount: number, code: string): ParsedMoney {
+  return isCurrency(code) ? { amount, currency: code } : { amount, foreign: code }
 }
 
 function round2(value: number): number {

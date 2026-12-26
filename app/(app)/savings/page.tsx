@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 
 import { prisma } from '@/lib/prisma'
+import { originalOf } from '@/lib/foreign-currencies'
 import { frozenToAnchor, type Currency } from '@/lib/fx'
 import { getAnchorCurrency, getSavingsSummary } from '@/lib/aggregations'
 import { SavingsView, type SavingsMovement } from '@/components/savings/SavingsView'
@@ -17,7 +18,7 @@ export default async function SavingsPage() {
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       select: {
         id: true, date: true, description: true, note: true, amount: true, currency: true,
-        fxRate: true, fxAnchor: true, type: true, categoryId: true,
+        fxRate: true, fxAnchor: true, originalAmount: true, originalCurrency: true, type: true, categoryId: true,
       },
     }),
   ])
@@ -32,6 +33,7 @@ export default async function SavingsPage() {
       note: r.note,
       amount: magnitude,
       currency: r.currency,
+      original: originalOf(r),
       type: r.type as SavingsMovement['type'],
       categoryId: r.categoryId,
       anchorAmount: await frozenToAnchor(

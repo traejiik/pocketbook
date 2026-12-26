@@ -12,6 +12,7 @@ import { deleteTransaction, type TxInput } from '@/server-actions/transactions';
 import { useTransactionSheet } from '@/components/providers/sheet-context';
 import { useIsMobile } from '@/lib/hooks/use-is-mobile';
 import { cn } from '@/lib/utils';
+import { fmtOriginal, fmtOriginalRate } from '@/lib/foreign-currencies';
 import { dayKeyOf, fmtAnchor, fmtDate, todayIso } from '@/lib/format';
 import { addCycles, parseDateOnly, formatDateOnly, type Cadence } from '@/lib/recurring/dates';
 import { Button } from '@/components/ui/button';
@@ -509,6 +510,12 @@ export function TransactionForm({
                   </Select>
                 </div>
                 <div id="tx-amount-lines" className="tabular text-[13px] leading-5 text-muted-foreground">
+                  {/* From the stored amount, so it holds still while the amount is edited. */}
+                  {editingTx?.original && (
+                    <div>
+                      Converted from <span className="text-foreground">{fmtOriginal(editingTx.original)}</span> at 1 {editingTx.original.currency} = {fmtOriginalRate(editingTx.amount, editingTx.original)} {editingTx.currency}
+                    </div>
+                  )}
                   {currency !== anchorCurrency && anchorAmount !== null && (
                     <div>
                       {amtNum > 0 && <><span className="text-foreground">≈ {fmtAnchor(anchorAmount, anchorCurrency)}</span> at </>}

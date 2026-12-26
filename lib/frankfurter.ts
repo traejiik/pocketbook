@@ -3,9 +3,25 @@ import { logger } from './logger';
 
 const log = logger('fx');
 
-export async function fetchFrankfurterRate(from: string, to: string): Promise<number> {
-  const res = await fetch(`https://api.frankfurter.dev/v2/rate/${from}/${to}`);
-  if (!res.ok) throw new Error(`Frankfurter: ${res.status}`);
+/** The service answered, but not with a rate. 404 means it has none for that day. */
+export class FrankfurterError extends Error {
+  constructor(readonly status: number) {
+    super(`Frankfurter: ${status}`);
+  }
+}
+
+/**
+ * One rate: the latest, or the one for `date` (`YYYY-MM-DD`, weekends and
+ * holidays included). Pass `timeoutMs` when somebody is waiting for the answer.
+ */
+export async function fetchFrankfurterRate(
+  from: string,
+  to: string,
+  { date, timeoutMs }: { date?: string; timeoutMs?: number } = {},
+): Promise<number> {
+  const url = `https://api.frankfurter.dev/v2/rate/${from}/${to}${date ? `?date=${date}` : ''}`;
+  const res = await fetch(url, timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : undefined);
+  if (!res.ok) throw new FrankfurterError(res.status);
   const json = await res.json() as { rate: number };
   if (json.rate === undefined) throw new Error(`No rate for ${from}→${to}`);
   return json.rate;
