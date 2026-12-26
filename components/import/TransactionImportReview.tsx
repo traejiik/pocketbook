@@ -126,7 +126,7 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
 
   function commit() {
     const payload = selected.map((r) => ({
-      date: r.date, description: r.description, note: r.note, amount: r.amount, currency: r.currency,
+      date: r.date, description: r.description, note: r.note, amount: r.amount, currency: r.currency, original: r.original,
       type: r.type, categoryId: choices[r.line].categoryId, recurringRuleId: r.recurringRuleId,
       // The server counts the rule's hit only if the category is still the one it chose.
       categoryRuleId: r.categorySource === 'rule' ? r.categoryRuleId : null,

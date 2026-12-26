@@ -1,5 +1,10 @@
 import { cache } from 'react';
 import { prisma } from './prisma';
+import { FrankfurterError, fetchFrankfurterRate } from './frankfurter';
+import { civilTodayUtc } from './format';
+import { logger } from './logger';
+
+const log = logger('fx');
 
 export type Currency = 'HUF' | 'USD' | 'EUR' | 'GBP';
 
@@ -84,4 +89,45 @@ export async function frozenToAnchor(
   const anchor = await getAnchorCurrency();
   if (fxRate !== null && fxAnchor === anchor) return amount * fxRate;
   return toAnchor(amount, from);
+}
+
+/** How long an ingest request may wait for one rate; a phone is on the other end. */
+const FOREIGN_RATE_TIMEOUT_MS = 5000;
+
+/**
+ * Convert a payment in a currency Pocketbook does not track to the anchor, at the
+ * rate of the day it was made. Whole forints for HUF, cents otherwise. Returns
+ * null when there is no usable rate, and the caller must then refuse the payment
+ * rather than guess.
+ */
+export async function convertForeign(
+  amount: number,
+  from: string,
+  date: string,
+): Promise<{ amount: number; currency: Currency; rate: number } | null> {
+  const anchor = await getAnchorCurrency();
+  if (!isCurrency(anchor)) return null;
+  try {
+    const rate = await foreignRate(from, anchor, date);
+    const scale = anchor === 'HUF' ? 1 : 100;
+    const converted = Math.round(amount * rate * scale) / scale;
+    if (!Number.isFinite(converted) || converted <= 0) return null;
+    return { amount: converted, currency: anchor, rate };
+  } catch (err) {
+    log.warn('foreign rate unavailable', { pair: `${from}/${anchor}`, date, err });
+    return null;
+  }
+}
+
+async function foreignRate(from: string, to: string, date: string): Promise<number> {
+  try {
+    return await fetchFrankfurterRate(from, to, { date, timeoutMs: FOREIGN_RATE_TIMEOUT_MS });
+  } catch (err) {
+    // Just after midnight a phone can be a day ahead of the service, which then
+    // has no rate for that date. The latest one is the right answer; for a past
+    // day without a rate it would not be.
+    const reached = date < civilTodayUtc().toISOString().slice(0, 10);
+    if (reached || !(err instanceof FrankfurterError) || err.status !== 404) throw err;
+    return fetchFrankfurterRate(from, to, { timeoutMs: FOREIGN_RATE_TIMEOUT_MS });
+  }
 }

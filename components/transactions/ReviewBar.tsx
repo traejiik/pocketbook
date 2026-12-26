@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Rows filed on a guess (plan 07: a Wallet payment filed by past history, or
- * left in Uncategorised) wait here for a look. The bar shows only while the
+ * left in Uncategorised) or converted from another currency wait here for a look. The bar shows only while the
  * loaded month has some. It sits under the controls row rather than inside it:
  * that row is one fixed 40px line on every tier and has no room on phones.
  */
@@ -35,7 +35,7 @@ export function ReviewBar({
     >
       <ReviewDot />
       <span className="tabular">{label}</span>
-      <span className="hidden sm:inline text-muted-foreground truncate">· guessed categories, check them</span>
+      <span className="hidden sm:inline text-muted-foreground truncate">· guessed categories or converted amounts, check them</span>
       <span className="ml-auto flex items-center gap-1 shrink-0">
         {active && (
           <button

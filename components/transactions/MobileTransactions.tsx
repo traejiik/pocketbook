@@ -10,10 +10,11 @@ import { Segmented } from '@/components/ui/segmented';
 import { PaginationControls } from '@/components/ui/pagination';
 import { ExportTransactionsButton } from '@/components/transactions/ExportTransactionsDialog';
 import { MonthNetStrip } from './MonthNetStrip';
-import { fmtCur, fmtDate, fmtAnchor, dayOfWeek } from '@/lib/format';
+import { fmtDate, fmtAnchor, dayOfWeek } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { SerializedTx } from './TransactionsView';
-import { rowLabelFor } from './rows';
+import { paidAmountText, rowLabelFor } from './rows';
+import { ConvertedDot } from './ConvertedDot';
 import { NoteMark } from './NoteMark';
 import { ReviewDot } from './ReviewBar';
 import { isSavingsType, typeGlyph, type TxTypeFilter } from '@/lib/transactions/type';
@@ -63,7 +64,7 @@ function MobileTxDetailRow({
     : isSavingsType(tx.type) ? 'hsl(var(--savings))'
     : 'hsl(var(--expense))';
   const sign = typeGlyph(tx.type);
-  const isFx = tx.currency !== anchorCurrency;
+  const isFx = tx.original != null || tx.currency !== anchorCurrency;
   const rowLabel = rowLabelFor(tx);
 
   return (
@@ -94,10 +95,13 @@ function MobileTxDetailRow({
 
       <div className="text-right shrink-0">
         <div className="tabular text-[13.5px] font-medium" style={{ color: amtColor }}>
-          {sign}{fmtCur(Math.abs(Number(tx.amount)), tx.currency as 'HUF' | 'USD' | 'EUR' | 'GBP').replace('−', '')}
+          {sign}{paidAmountText(tx)}
         </div>
         {isFx && (
-          <div className="tabular text-[10.5px] text-muted-foreground mt-0.5">≈ {fmtAnchor(Math.abs(huf), anchorCurrency)}</div>
+          <div className="flex items-center justify-end gap-1.5 tabular text-[10.5px] text-muted-foreground mt-0.5">
+            {tx.original && <ConvertedDot />}
+            ≈ {fmtAnchor(Math.abs(huf), anchorCurrency)}
+          </div>
         )}
       </div>
     </button>

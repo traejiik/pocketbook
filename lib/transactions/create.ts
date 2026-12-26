@@ -7,6 +7,7 @@
 import { Prisma, type TransactionSource } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { lockRate, type Currency } from '@/lib/fx'
+import type { OriginalMoney } from '@/lib/foreign-currencies'
 import { logger } from '@/lib/logger'
 import { reconcileInstallmentRule } from '@/lib/recurring/installments'
 import { settleNextOccurrence } from '@/lib/recurring/early'
@@ -26,6 +27,8 @@ export type CreateTxInput = {
   /** Magnitude; the sign comes from `type`. */
   amount: number
   currency: Currency
+  /** What was paid, when `amount` is a conversion of it. */
+  original?: OriginalMoney
   type: TxType
   categoryId: string
   recurringRuleId?: string | null
@@ -108,6 +111,8 @@ export async function createTransaction(input: CreateTxInput, meta: CreateTxMeta
           note: input.note ?? null,
           amount: signedAmount,
           currency: input.currency,
+          originalAmount: input.original?.amount ?? null,
+          originalCurrency: input.original?.currency ?? null,
           type: input.type,
           categoryId: input.categoryId,
           recurringRuleId: requestedRule,
@@ -154,6 +159,8 @@ export async function createTransaction(input: CreateTxInput, meta: CreateTxMeta
     description: input.description,
     amount: signedAmount,
     currency: input.currency,
+    originalAmount: input.original?.amount,
+    originalCurrency: input.original?.currency,
     type: input.type,
     date: input.date,
     categoryId: input.categoryId,

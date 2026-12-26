@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { prisma } from '../prisma'
 import { lockRate, type FxLock } from '../fx'
 import { noteSchema } from '../transactions/note'
+import { foreignCurrencyFor, type OriginalMoney } from '../foreign-currencies'
 import { TX_TYPES, kindForType, signedForType, type TxType } from '../transactions/type'
 import { parseCsvRecords } from '../csv'
 import { reconcileInstallmentRule } from '../recurring/installments'
@@ -38,6 +39,8 @@ export type ImportedRow = {
   /** Signed from `type`: income and withdrawals positive, expense and savings negative. */
   amount: number
   currency: ImportCurrency
+  /** What a converted payment was paid in, from an export's `original_*` columns. */
+  original: OriginalMoney | null
   type: ImportType
   categoryId?: string
   categoryName?: string
@@ -45,6 +48,12 @@ export type ImportedRow = {
 }
 
 export type ParsedImportRow = { line: number; value: ImportedRow | null; errors: string[] }
+
+function readOriginal(amount = '', currency = ''): OriginalMoney | null {
+  const value = Math.round(Number(amount.replace(/\s/g, '')) * 100) / 100
+  const code = foreignCurrencyFor(currency)
+  return code && Number.isFinite(value) && value > 0 ? { amount: value, currency: code } : null
+}
 
 function isRealDate(iso: string): boolean {
   if (!DATE_RE.test(iso)) return false
@@ -56,7 +65,8 @@ function isRealDate(iso: string): boolean {
  * Parse CSV text into per-row results. A bad row carries its errors instead of
  * aborting the file. Columns: `date, description, amount, currency, type`, a
  * category as `category_id` or `category` (name), and optional
- * `recurring_rule_name` and `note`. Extra columns are ignored, so an export re-imports.
+ * `recurring_rule_name`, `note`, and `original_amount` with `original_currency`
+ * (what a converted payment was paid in; ignored unless both are usable). Extra columns are ignored, so an export re-imports.
  */
 export function parseTransactionRows(csv: string): ParsedImportRow[] {
   const { headers, records } = parseCsvRecords(csv)
@@ -93,6 +103,7 @@ export function parseTransactionRows(csv: string): ParsedImportRow[] {
         // The sign comes from `type`, never from the file (AGENTS.md §16).
         amount: signedForType(amount, type as ImportType),
         currency: currency as ImportCurrency,
+        original: readOriginal(v.original_amount, v.original_currency),
         type: type as ImportType,
         categoryId,
         categoryName,
@@ -114,6 +125,7 @@ export type PreviewRow = {
   note: string | null
   amount: number
   currency: string
+  original: OriginalMoney | null
   type: ImportType | null
   /** Resolved category, or null when the file gave none or it matched nothing — the review lets you pick one. */
   categoryId: string | null
@@ -196,7 +208,7 @@ export async function classifyImportRows(parsed: ParsedImportRow[], client: Clie
   return parsed.map(({ line, value, errors }): PreviewRow => {
     if (!value) {
       return {
-        line, status: 'error', messages: errors, date: '', description: '', note: null, amount: 0, currency: '',
+        line, status: 'error', messages: errors, date: '', description: '', note: null, amount: 0, currency: '', original: null,
         type: null, categoryId: null, unmatchedCategory: null, recurringRuleId: null, recurringRuleName: null,
         merchant: '', categorySource: null, categoryRuleId: null, rulePattern: null, suggestedCategoryId: null,
       }
@@ -259,7 +271,7 @@ export async function classifyImportRows(parsed: ParsedImportRow[], client: Clie
 
     return {
       line, status, messages,
-      date: value.date, description: value.description, note: value.note, amount: value.amount, currency: value.currency,
+      date: value.date, description: value.description, note: value.note, amount: value.amount, currency: value.currency, original: value.original,
       type: value.type, categoryId, unmatchedCategory, recurringRuleId, recurringRuleName: value.recurringRuleName ?? null,
       merchant: normaliseMerchant(value.description), categorySource, categoryRuleId, rulePattern, suggestedCategoryId,
     }
@@ -272,6 +284,10 @@ export const commitRowSchema = z.object({
   note: noteSchema.nullish(),
   amount: z.number().finite().refine((n) => n !== 0, 'Amount is required'),
   currency: z.enum(SUPPORTED_CURRENCIES),
+  original: z.object({
+    amount: z.number().finite().positive(),
+    currency: z.string().refine((code) => foreignCurrencyFor(code) === code, 'Unknown original currency'),
+  }).nullish(),
   type: z.enum(TYPES),
   categoryId: z.string().min(1),
   recurringRuleId: z.string().min(1).nullable(),
@@ -357,6 +373,8 @@ export async function commitImportRows(input: unknown[], rememberInput: unknown[
         note: row.note ?? null,
         amount: signedForType(row.amount, row.type),
         currency: row.currency,
+        originalAmount: row.original?.amount ?? null,
+        originalCurrency: row.original?.currency ?? null,
         type: row.type,
         categoryId: row.categoryId,
         recurringRuleId,
@@ -408,7 +426,7 @@ export async function importTransactions(csv: string): Promise<ImportResult> {
     if (row.status === 'new' && row.categoryId && row.type) {
       toCommit.push({
         date: row.date, description: row.description, note: row.note, amount: row.amount,
-        currency: row.currency as ImportCurrency, type: row.type,
+        currency: row.currency as ImportCurrency, original: row.original, type: row.type,
         categoryId: row.categoryId, recurringRuleId: row.recurringRuleId, categoryRuleId: row.categoryRuleId,
       })
       continue

@@ -4,8 +4,8 @@
 /**
  * Decide which separator is the decimal one. With both `.` and `,` the last is.
  * With one kind repeated it groups thousands. A single separator followed by
- * exactly three digits groups thousands in every currency (none of HUF, EUR,
- * USD or GBP has three decimal places); anything else is the decimal point.
+ * exactly three digits groups thousands in every currency (none that Pocketbook
+ * reads has three decimal places); anything else is the decimal point.
  */
 export function readNumber(digits: string): number | null {
   const lastDot = digits.lastIndexOf('.')

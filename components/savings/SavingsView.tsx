@@ -9,6 +9,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { Segmented } from '@/components/ui/segmented'
 import { useTransactionSheet } from '@/components/providers/sheet-context'
+import { fmtOriginal, type OriginalMoney } from '@/lib/foreign-currencies'
 import { fmtAnchor, fmtDate } from '@/lib/format'
 import type { SavingsSummary } from '@/lib/savings/summary'
 import { cn } from '@/lib/utils'
@@ -22,6 +23,8 @@ export type SavingsMovement = {
   /** Absolute amount in its own currency. */
   amount: number
   currency: string
+  /** What was paid, when the ingest converted it. */
+  original: OriginalMoney | null
   type: 'SAVINGS' | 'WITHDRAWAL'
   categoryId: string
   /** Absolute anchor value at the locked rate; null when it has no FX path. */
@@ -113,6 +116,7 @@ export function SavingsView({
       note: m.note,
       amount: m.amount,
       currency: m.currency,
+      original: m.original,
       type: m.type,
       categoryId: m.categoryId,
       recurringRuleId: null,
@@ -318,7 +322,7 @@ export function SavingsView({
                                   <span className="truncate">{m.description}<span className="text-muted-foreground"> · {p?.name}</span></span>
                                 </span>
                                 <span className={cn('tabular text-right md:col-start-auto', m.type === 'WITHDRAWAL' && 'md:col-start-4 text-expense')}>
-                                  {m.type === 'WITHDRAWAL' ? '−' : '+'}{fmtAnchor(m.amount, m.currency)}
+                                  {m.type === 'WITHDRAWAL' ? '−' : '+'}{m.original ? fmtOriginal(m.original) : fmtAnchor(m.amount, m.currency)}
                                 </span>
                               </button>
                             </li>

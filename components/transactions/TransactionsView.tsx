@@ -11,7 +11,7 @@ import { markReviewed, upsertTransaction, type TxInput } from '@/server-actions/
 import { createRuleFromDescription } from '@/server-actions/category-rules';
 import type { RuleOffer } from '@/lib/categorise/sheet';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
-import { fmtAnchor, fmtCur, fmtDate, dayOfWeek, monthKeyOf, shiftMonthKey } from '@/lib/format';
+import { fmtAnchor, fmtDate, dayOfWeek, monthKeyOf, shiftMonthKey } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Segmented } from '@/components/ui/segmented';
 import { CalmCard } from '@/components/finance/CalmCard';
@@ -19,11 +19,13 @@ import { CategoryAvatar } from '@/components/finance/CategoryAvatar';
 import { MonthNetStrip } from '@/components/transactions/MonthNetStrip';
 import { ReviewBar, ReviewDot, WalletMark } from '@/components/transactions/ReviewBar';
 import { RuleOfferToast, RuleSavedMessage } from '@/components/transactions/RuleOfferToast';
+import { ConvertedDot } from '@/components/transactions/ConvertedDot';
 import { NoteMark } from '@/components/transactions/NoteMark';
-import { matchesReviewFilter, matchesSearch, rowLabelFor } from '@/components/transactions/rows';
+import { matchesReviewFilter, matchesSearch, paidAmountText, rowLabelFor } from '@/components/transactions/rows';
 import { MobileTransactions, TransactionSearchFrame } from '@/components/transactions/MobileTransactions';
 import { PaginationControls } from '@/components/ui/pagination';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
+import type { OriginalMoney } from '@/lib/foreign-currencies';
 import { balanceContribution, toHUF } from '@/lib/transactions/anchor';
 import { isSavingsType, matchesTypeFilter, parseTypeFilter, signedForType, typeGlyph, type TxType, type TxTypeFilter } from '@/lib/transactions/type';
 
@@ -37,6 +39,8 @@ export interface SerializedTx {
   // Absent on optimistic rows not yet round-tripped → falls back to a live rate.
   amountAnchor?: number;
   currency: string;
+  /** What was paid, when the ingest converted it to `amount`. */
+  original?: OriginalMoney | null;
   type: TxType;
   categoryId: string;
   category: SerializedCategory;
@@ -179,7 +183,9 @@ export function TransactionsView({
     transactions,
     (state: SerializedTx[], newTx: SerializedTx) => {
       const without = state.filter(t => t.id !== newTx.id);
-      return [newTx, ...without].sort(
+      // The sheet cannot change what was paid, so an edited row keeps it.
+      const original = state.find(t => t.id === newTx.id)?.original ?? null;
+      return [{ ...newTx, original }, ...without].sort(
         (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
       );
     },
@@ -332,6 +338,7 @@ export function TransactionsView({
         note: tx.note ?? null,
         amount: Math.abs(tx.amount),
         currency: tx.currency,
+        original: tx.original ?? null,
         type: tx.type,
         categoryId: tx.categoryId,
         recurringRuleId: tx.recurringRuleId,
@@ -456,7 +463,7 @@ export function TransactionsView({
 
                     {g.items.map(tx => {
                       const isOptimistic = tx.id.startsWith('optimistic-');
-                      const isFx = tx.currency !== anchorCurrency;
+                      const isFx = tx.original != null || tx.currency !== anchorCurrency;
                       return (
                         <button
                           key={tx.id}
@@ -490,10 +497,13 @@ export function TransactionsView({
 
                           <span className="text-right">
                             <span className="block tabular text-[13.5px] font-medium" style={{ color: amountColor(tx.type) }}>
-                              {amountSign(tx.type)}{fmtCur(Math.abs(Number(tx.amount)), tx.currency as 'HUF' | 'USD' | 'EUR' | 'GBP').replace('−', '')}
+                              {amountSign(tx.type)}{paidAmountText(tx)}
                             </span>
                             {isFx && (
-                              <span className="block tabular text-[10.5px] text-muted-foreground mt-0.5">≈ {fmtAnchor(Math.abs(toHUF(tx, fxRates)), anchorCurrency)}</span>
+                              <span className="flex items-center justify-end gap-1.5 tabular text-[10.5px] text-muted-foreground mt-0.5">
+                                {tx.original && <ConvertedDot />}
+                                ≈ {fmtAnchor(Math.abs(toHUF(tx, fxRates)), anchorCurrency)}
+                              </span>
                             )}
                           </span>
                         </button>
@@ -627,10 +637,13 @@ export function TransactionsView({
                           </span>
 
                           <span className="text-right tabular text-[13.5px] font-medium" style={{ color: amountColor(tx.type) }}>
-                            {amountSign(tx.type)}{fmtCur(Math.abs(Number(tx.amount)), tx.currency as 'HUF' | 'USD' | 'EUR' | 'GBP').replace('−', '')}
+                            {amountSign(tx.type)}{paidAmountText(tx)}
                           </span>
 
-                          <span className="text-right tabular text-[12px] text-muted-foreground">{fmtAnchor(Math.abs(toHUF(tx, fxRates)), anchorCurrency)}</span>
+                          <span className="flex items-center justify-end gap-1.5 tabular text-[12px] text-muted-foreground">
+                            {tx.original && <ConvertedDot />}
+                            {fmtAnchor(Math.abs(toHUF(tx, fxRates)), anchorCurrency)}
+                          </span>
 
                           <span className="flex justify-end text-muted-foreground/60">
                             <ChevronRightIcon className="w-3.5 h-3.5" />

@@ -177,7 +177,7 @@ The shortcut runs at payment time, wherever the phone is, so it must be able to 
 | **A** | Tailscale VPN On Demand, always on. Simplest, if the tunnel staying up is acceptable. |
 | **B** | Expose only `/api/v1/*` through a path-allowlisting reverse proxy or Cloudflare Tunnel. Use only if neither VPN option works; Tailscale Funnel exposes the whole port. |
 
-A payment in an unsupported currency is refused with a `systemAlerts` Discord message so it can be added by hand. Every `/api/v1/transactions` answer, refusals included, carries a one-line `message` ("Logged LIDL, 3490 Ft, under Groceries.", "… Check the category in Pocketbook.", "Already logged.", "Not logged: … Add it by hand.") that the shortcut shows as its notification, so it needs no If blocks.
+A payment in a currency Pocketbook does not track (40 RON) is converted to the anchor currency at that day's rate and marked for review, which needs outbound HTTPS to `api.frankfurter.dev`. Without a rate, or with an unclear currency, it is refused with a `systemAlerts` Discord message so it can be added by hand. Every `/api/v1/transactions` answer, refusals included, carries a one-line `message` ("Logged LIDL, 3490 Ft, under Groceries.", "… Check the category in Pocketbook.", "Already logged.", "Not logged: … Add it by hand.") that the shortcut shows as its notification, so it needs no If blocks.
 
 ## Database backups
 
