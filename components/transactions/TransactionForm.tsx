@@ -45,6 +45,7 @@ import {
 } from '@/components/ui/select';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Segmented } from '@/components/ui/segmented';
+import { KIND_TEXT, KindStrip } from '@/components/finance/KindStrip';
 import { TX_TYPES, isSavingsType, kindForType, signForType, type TxType } from '@/lib/transactions/type';
 import { groupAmountInput, parseAmountInput } from '@/lib/transactions/amount-input';
 import { potLine } from '@/lib/savings/pot-line';
@@ -102,15 +103,6 @@ interface TransactionFormProps {
   setDeleteConfirmOpen: (open: boolean) => void;
   anchorCurrency?: string;
 }
-
-const TYPE_OPTIONS = [
-  { value: 'EXPENSE' as const, label: 'Expense', tone: 'expense' as const },
-  { value: 'INCOME' as const, label: 'Income', tone: 'income' as const },
-  { value: 'SAVINGS' as const, label: 'Savings', tone: 'savings' as const },
-] as const;
-
-const TONE_BG   = { expense: 'bg-expense',   income: 'bg-income',   savings: 'bg-savings'   } as const;
-const TONE_TEXT = { expense: 'text-expense',  income: 'text-income', savings: 'text-savings'  } as const;
 
 const ADD_LABEL = { EXPENSE: 'Add expense', INCOME: 'Add income', SAVINGS: 'Deposit', WITHDRAWAL: 'Withdraw' } as const;
 
@@ -438,25 +430,7 @@ export function TransactionForm({
 
               {/* Type, and which way savings move */}
               <div className="space-y-1.5">
-                <div role="group" aria-label="Type" className="grid grid-cols-3 gap-[3px] rounded-[11px] bg-secondary p-[3px]">
-                  {TYPE_OPTIONS.map(o => (
-                    <button
-                      key={o.value}
-                      type="button"
-                      aria-pressed={typeKind === o.value}
-                      onClick={() => { if (typeKind !== o.value) setValue('type', o.value); }}
-                      className={cn(
-                        'h-10 xl:h-8 text-[13px] font-medium rounded-[8px] transition-colors flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-                        typeKind === o.value
-                          ? `bg-card shadow-pb-1 ${TONE_TEXT[o.tone]}`
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      <span className={cn('w-1.5 h-1.5 rounded-full', TONE_BG[o.tone])} />
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
+                <KindStrip label="Type" value={typeKind} onChange={v => { if (typeKind !== v) setValue('type', v); }} />
                 {typeKind === 'SAVINGS' && (
                   <Segmented
                     size={useBottomSheet ? 'lg' : 'sm'}
@@ -472,7 +446,7 @@ export function TransactionForm({
                   in the pot stack right under it, in that order. */}
               <div>
                 <div className="flex items-center gap-2">
-                  <span aria-hidden className={cn('text-[40px] font-light leading-[52px]', TONE_TEXT[TYPE_OPTIONS.find(o => o.value === typeKind)!.tone])}>
+                  <span aria-hidden className={cn('text-[40px] font-light leading-[52px]', KIND_TEXT[typeKind])}>
                     {signForType(type) < 0 ? '−' : '+'}
                   </span>
                   <input

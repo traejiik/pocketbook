@@ -61,8 +61,8 @@ export async function upsertCategory(input: CategoryInput): Promise<{ ok: true }
 
 /**
  * Create a category from an import review, so an unknown name in a CSV can be
- * adopted without leaving the sheet. The colour is picked from the palette and
- * can be changed later on the Categories page. An existing category with the
+ * adopted without leaving the sheet. The colour is a palette one no category of
+ * that kind uses yet, and can be changed later on the Categories page. An existing category with the
  * same name and kind is returned as-is, so a double click is harmless.
  */
 export async function createCategoryFromImport(
@@ -83,8 +83,16 @@ export async function createCategoryFromImport(
   });
   if (existing) return { ...existing, kind: existing.kind as 'INCOME' | 'EXPENSE' | 'SAVINGS' };
 
+  const siblings = await prisma.category.findMany({
+    where: { kind: parsed.data.kind },
+    select: { color: true },
+  });
   const created = await prisma.category.create({
-    data: { name: parsed.data.name, kind: parsed.data.kind, color: randomCategoryColor() },
+    data: {
+      name: parsed.data.name,
+      kind: parsed.data.kind,
+      color: randomCategoryColor(siblings.map((c) => c.color)),
+    },
     select: { id: true, name: true, color: true, kind: true },
   });
   log.info('category created from import', { id: created.id, name: created.name, kind: created.kind });
