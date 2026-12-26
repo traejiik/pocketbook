@@ -16,7 +16,7 @@ export default async function SavingsPage() {
       where: { type: { in: ['SAVINGS', 'WITHDRAWAL'] } },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       select: {
-        id: true, date: true, description: true, amount: true, currency: true,
+        id: true, date: true, description: true, note: true, amount: true, currency: true,
         fxRate: true, fxAnchor: true, type: true, categoryId: true,
       },
     }),
@@ -29,6 +29,7 @@ export default async function SavingsPage() {
       id: r.id,
       date: r.date.toISOString().slice(0, 10),
       description: r.description,
+      note: r.note,
       amount: magnitude,
       currency: r.currency,
       type: r.type as SavingsMovement['type'],

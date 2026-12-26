@@ -19,7 +19,8 @@ import { CategoryAvatar } from '@/components/finance/CategoryAvatar';
 import { MonthNetStrip } from '@/components/transactions/MonthNetStrip';
 import { ReviewBar, ReviewDot, WalletMark } from '@/components/transactions/ReviewBar';
 import { RuleOfferToast, RuleSavedMessage } from '@/components/transactions/RuleOfferToast';
-import { matchesReviewFilter, rowLabelFor } from '@/components/transactions/rows';
+import { NoteMark } from '@/components/transactions/NoteMark';
+import { matchesReviewFilter, matchesSearch, rowLabelFor } from '@/components/transactions/rows';
 import { MobileTransactions, TransactionSearchFrame } from '@/components/transactions/MobileTransactions';
 import { PaginationControls } from '@/components/ui/pagination';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
@@ -30,6 +31,7 @@ export interface SerializedTx {
   id: string;
   date: string; // "YYYY-MM-DD"
   description: string;
+  note?: string | null;
   amount: number; // signed — negative for EXPENSE/SAVINGS, positive for INCOME/WITHDRAWAL
   // Frozen anchor value (signed), using the rate locked when the row was logged.
   // Absent on optimistic rows not yet round-tripped → falls back to a live rate.
@@ -190,6 +192,7 @@ export function TransactionsView({
         id: input.id ?? `optimistic-${Date.now()}`,
         date: input.date,
         description: input.description,
+        note: input.note ?? null,
         amount: signedAmount,
         currency: input.currency,
         type: input.type,
@@ -251,13 +254,11 @@ export function TransactionsView({
 
   // Desktop keeps the inline search field, so its ledger filters by query.
   const filtered = useMemo(() => {
-    const q = search.toLowerCase();
     return optimisticTxs.filter(t => {
       if (!matchesReviewFilter(t, reviewOnly)) return false;
       if (!matchesTypeFilter(t.type, typeFilter)) return false;
       if (catFilter !== 'all' && t.categoryId !== catFilter) return false;
-      if (q && !t.description.toLowerCase().includes(q) && !t.category.name.toLowerCase().includes(q)) return false;
-      return true;
+      return matchesSearch(t, search);
     });
   }, [optimisticTxs, search, typeFilter, catFilter, reviewOnly]);
 
@@ -309,11 +310,8 @@ export function TransactionsView({
 
   // Mobile/tablet search overlay matches the query across *all* types (prototype behaviour).
   const mobileSearchList = useMemo(() => {
-    const q = search.toLowerCase();
-    if (!q) return [];
-    return optimisticTxs.filter(
-      t => t.description.toLowerCase().includes(q) || t.category.name.toLowerCase().includes(q),
-    );
+    if (!search) return [];
+    return optimisticTxs.filter(t => matchesSearch(t, search));
   }, [optimisticTxs, search]);
   const mobileSearchGroups = useMemo(() => buildGroups(mobileSearchList), [mobileSearchList]);
 
@@ -331,6 +329,7 @@ export function TransactionsView({
         id: tx.id,
         date: tx.date,
         description: tx.description,
+        note: tx.note ?? null,
         amount: Math.abs(tx.amount),
         currency: tx.currency,
         type: tx.type,
@@ -478,6 +477,7 @@ export function TransactionsView({
                             <span className="min-w-0 flex items-center gap-1.5">
                               {tx.needsReview && <ReviewDot />}
                               <span className="text-[13.5px] font-medium truncate">{tx.description}</span>
+                              {tx.note && <NoteMark note={tx.note} />}
                               {tx.recurringRuleId && <RepeatIcon className="w-3 h-3 text-muted-foreground/50 shrink-0" />}
                               {tx.source === 'WALLET' && <WalletMark />}
                             </span>
@@ -616,6 +616,7 @@ export function TransactionsView({
                           <span className="flex items-center gap-1.5 min-w-0">
                             {tx.needsReview && <ReviewDot />}
                             <span className="text-[13.5px] font-medium truncate">{tx.description}</span>
+                            {tx.note && <NoteMark note={tx.note} />}
                             {tx.recurringRuleId && <RepeatIcon className="w-3 h-3 text-muted-foreground/70 shrink-0" />}
                             {tx.source === 'WALLET' && <WalletMark />}
                           </span>

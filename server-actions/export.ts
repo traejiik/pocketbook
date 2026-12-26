@@ -25,7 +25,7 @@ export type ExportRange = z.input<typeof rangeSchema>
  */
 const EXPORT_HEADER = [
   'date', 'description', 'amount', 'currency', 'type',
-  'category', 'category_id', 'recurring_rule_name', 'fx_rate', 'fx_anchor',
+  'category', 'category_id', 'recurring_rule_name', 'fx_rate', 'fx_anchor', 'note',
 ]
 
 const RECURRING_HEADER = [
@@ -60,7 +60,7 @@ export async function exportTransactionsCsv(
     where,
     orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
     select: {
-      date: true, description: true, amount: true, currency: true, type: true, fxRate: true, fxAnchor: true,
+      date: true, description: true, note: true, amount: true, currency: true, type: true, fxRate: true, fxAnchor: true,
       category: { select: { id: true, name: true } },
       recurringRule: { select: { name: true } },
     },
@@ -79,6 +79,7 @@ export async function exportTransactionsCsv(
       t.recurringRule?.name ?? '',
       t.fxRate?.toString() ?? '',
       t.fxAnchor ?? '',
+      t.note ?? '',
     ]),
   ])
 

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { prisma } from '../prisma'
 import { lockRate, type FxLock } from '../fx'
+import { noteSchema } from '../transactions/note'
 import { TX_TYPES, kindForType, signedForType, type TxType } from '../transactions/type'
 import { parseCsvRecords } from '../csv'
 import { reconcileInstallmentRule } from '../recurring/installments'
@@ -33,6 +34,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 export type ImportedRow = {
   date: string
   description: string
+  note: string | null
   /** Signed from `type`: income and withdrawals positive, expense and savings negative. */
   amount: number
   currency: ImportCurrency
@@ -54,7 +56,7 @@ function isRealDate(iso: string): boolean {
  * Parse CSV text into per-row results. A bad row carries its errors instead of
  * aborting the file. Columns: `date, description, amount, currency, type`, a
  * category as `category_id` or `category` (name), and optional
- * `recurring_rule_name`. Extra columns are ignored, so an export re-imports.
+ * `recurring_rule_name` and `note`. Extra columns are ignored, so an export re-imports.
  */
 export function parseTransactionRows(csv: string): ParsedImportRow[] {
   const { headers, records } = parseCsvRecords(csv)
@@ -68,6 +70,8 @@ export function parseTransactionRows(csv: string): ParsedImportRow[] {
     if (!isRealDate(v.date)) errors.push(`Invalid date "${v.date}" (expected YYYY-MM-DD)`)
     if (!v.description) errors.push('Description is required')
     if (v.description.length > 200) errors.push('Description is longer than 200 characters')
+    const note = noteSchema.safeParse(v.note ?? '')
+    if (!note.success) errors.push(note.error.issues[0].message)
     const amount = Number(v.amount.replace(/\s/g, '').replace(/^−/, '-'))
     if (!v.amount || !Number.isFinite(amount) || amount === 0) errors.push(`Invalid amount "${v.amount}"`)
     const currency = v.currency.toUpperCase()
@@ -85,6 +89,7 @@ export function parseTransactionRows(csv: string): ParsedImportRow[] {
       value: {
         date: v.date,
         description: v.description,
+        note: note.data ?? null,
         // The sign comes from `type`, never from the file (AGENTS.md §16).
         amount: signedForType(amount, type as ImportType),
         currency: currency as ImportCurrency,
@@ -106,6 +111,7 @@ export type PreviewRow = {
   messages: string[]
   date: string
   description: string
+  note: string | null
   amount: number
   currency: string
   type: ImportType | null
@@ -129,7 +135,10 @@ export type PreviewRow = {
 
 type DupSource = { date: Date; description: string; amount: unknown; currency: string; type: string }
 
-/** Identity used for duplicate detection: day, description, magnitude, currency, type. */
+/**
+ * Identity used for duplicate detection: day, description, magnitude, currency,
+ * type. The note is left out: adding one to a row does not make it another payment.
+ */
 function dupKey(t: { date: string; description: string; amount: number; currency: string; type: string }): string {
   return [t.date, t.description.trim().toLowerCase(), Math.abs(t.amount).toFixed(2), t.currency, t.type].join('|')
 }
@@ -187,7 +196,7 @@ export async function classifyImportRows(parsed: ParsedImportRow[], client: Clie
   return parsed.map(({ line, value, errors }): PreviewRow => {
     if (!value) {
       return {
-        line, status: 'error', messages: errors, date: '', description: '', amount: 0, currency: '',
+        line, status: 'error', messages: errors, date: '', description: '', note: null, amount: 0, currency: '',
         type: null, categoryId: null, unmatchedCategory: null, recurringRuleId: null, recurringRuleName: null,
         merchant: '', categorySource: null, categoryRuleId: null, rulePattern: null, suggestedCategoryId: null,
       }
@@ -250,7 +259,7 @@ export async function classifyImportRows(parsed: ParsedImportRow[], client: Clie
 
     return {
       line, status, messages,
-      date: value.date, description: value.description, amount: value.amount, currency: value.currency,
+      date: value.date, description: value.description, note: value.note, amount: value.amount, currency: value.currency,
       type: value.type, categoryId, unmatchedCategory, recurringRuleId, recurringRuleName: value.recurringRuleName ?? null,
       merchant: normaliseMerchant(value.description), categorySource, categoryRuleId, rulePattern, suggestedCategoryId,
     }
@@ -260,6 +269,7 @@ export async function classifyImportRows(parsed: ParsedImportRow[], client: Clie
 export const commitRowSchema = z.object({
   date: z.string().refine(isRealDate, 'Invalid date'),
   description: z.string().trim().min(1).max(200),
+  note: noteSchema.nullish(),
   amount: z.number().finite().refine((n) => n !== 0, 'Amount is required'),
   currency: z.enum(SUPPORTED_CURRENCIES),
   type: z.enum(TYPES),
@@ -344,6 +354,7 @@ export async function commitImportRows(input: unknown[], rememberInput: unknown[
       data.push({
         date: new Date(row.date + 'T00:00:00Z'),
         description: row.description,
+        note: row.note ?? null,
         amount: signedForType(row.amount, row.type),
         currency: row.currency,
         type: row.type,
@@ -396,7 +407,7 @@ export async function importTransactions(csv: string): Promise<ImportResult> {
   for (const row of preview) {
     if (row.status === 'new' && row.categoryId && row.type) {
       toCommit.push({
-        date: row.date, description: row.description, amount: row.amount,
+        date: row.date, description: row.description, note: row.note, amount: row.amount,
         currency: row.currency as ImportCurrency, type: row.type,
         categoryId: row.categoryId, recurringRuleId: row.recurringRuleId, categoryRuleId: row.categoryRuleId,
       })

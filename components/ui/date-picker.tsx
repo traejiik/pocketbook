@@ -40,6 +40,8 @@ interface DatePickerProps {
   value: string
   onChange: (value: string) => void
   placeholder?: string
+  /** Shown on the trigger instead of the selected date. */
+  display?: string
   className?: string
   "aria-invalid"?: boolean
   "aria-describedby"?: string
@@ -67,6 +69,7 @@ export function DatePicker({
   value,
   onChange,
   placeholder = "Pick a date",
+  display,
   className,
   ...aria
 }: DatePickerProps) {
@@ -86,7 +89,7 @@ export function DatePicker({
       >
         <CalendarIcon className="size-4 shrink-0 text-muted-foreground" />
         <span className={cn("truncate", !selected && "text-muted-foreground")}>
-          {selected ? fmtDate(selected) : placeholder}
+          {display ?? (selected ? fmtDate(selected) : placeholder)}
         </span>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-0">

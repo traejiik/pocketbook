@@ -8,6 +8,7 @@ export interface EditingTx {
   id: string;
   date: string;
   description: string;
+  note: string | null;
   amount: number; // always absolute (positive), sign stripped
   currency: string;
   type: TxType;
