@@ -1,11 +1,10 @@
 'use client'
 
 import { useId, useState, useTransition } from 'react'
-import { Wand2, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { createCategoryRule, deleteCategoryRule } from '@/server-actions/category-rules'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { RuleMatch } from '@/lib/categorise/resolve'
@@ -34,9 +33,9 @@ export function hitsLabel(rule: Pick<AutoFileRule, 'hitCount' | 'lastMatchedAt'>
 }
 
 /**
- * The "Auto-file" section of a category's edit form (plan 03). Rules save on
- * their own, not with the form's Save button: they are a list you add to and
- * remove from, and the category's other fields do not affect them.
+ * Auto-file, the last row under Options in a category's edit form (plan 03). Rules
+ * save on their own, not with the form's Save button: they are a list you add to
+ * and remove from, and the category's other fields do not affect them.
  */
 export function AutoFileRules({ categoryId, initialRules }: { categoryId: string; initialRules: AutoFileRule[] }) {
   const [rules, setRules] = useState(initialRules)
@@ -44,7 +43,6 @@ export function AutoFileRules({ categoryId, initialRules }: { categoryId: string
   const [match, setMatch] = useState<RuleMatch>('CONTAINS')
   const [isPending, startTransition] = useTransition()
   const inputId = useId()
-  const matchLabelId = useId()
 
   function add() {
     if (!pattern.trim()) return
@@ -68,76 +66,66 @@ export function AutoFileRules({ categoryId, initialRules }: { categoryId: string
   }
 
   return (
-    <section aria-labelledby={`${inputId}-heading`} className="space-y-2 pt-1">
-      <div>
-        <h3 id={`${inputId}-heading`} className="text-[13px] font-medium inline-flex items-center gap-1.5">
-          <Wand2 className="w-3.5 h-3.5 text-muted-foreground" aria-hidden />
-          Auto-file
-        </h3>
-        <p className="text-[11px] text-muted-foreground mt-0.5">
-          Imported transactions whose merchant matches are filed here. Rules save as you add or remove them.
-        </p>
-      </div>
+    <div role="group" aria-labelledby={`${inputId}-heading`} className="pt-2">
+      <div id={`${inputId}-heading`} className="text-[13px] leading-[19px]">Auto-file</div>
+      <p className="text-[12px] leading-[17px] text-muted-foreground">These merchants land here. Saves as you go</p>
 
       {rules.length > 0 && (
-        <ul className="rounded-[10px] border border-border/60 divide-y divide-border/40">
+        <ul className="mt-1">
           {rules.map((rule) => (
-            <li key={rule.id} className="flex items-center gap-2 pl-3 pr-1 min-h-11">
-              <div className="min-w-0 flex-1 text-[12.5px]">
+            <li key={rule.id} className="flex h-11 items-center gap-2.5 xl:h-10">
+              <div className="min-w-0 flex-1 truncate text-[13px]" title={rule.pattern}>
                 <span className="text-muted-foreground">{MATCH_LABEL[rule.match]} </span>
-                <span className="mono">{rule.pattern}</span>
-                <div className="text-[11px] text-muted-foreground tabular">{hitsLabel(rule)}</div>
+                <span className="mono text-[12.5px]">{rule.pattern}</span>
               </div>
+              <div className="tabular shrink-0 text-[12px] text-muted-foreground">{hitsLabel(rule)}</div>
+              {/* 44px to tap, pulled out so the × lines up with the switches above. */}
               <button
                 type="button"
                 onClick={() => remove(rule)}
                 disabled={isPending}
                 aria-label={`Remove rule ${MATCH_LABEL[rule.match]} ${rule.pattern}`}
-                className="grid place-items-center size-10 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                className="-ml-2.5 -mr-[15px] grid h-full w-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="size-3.5" />
               </button>
             </li>
           ))}
         </ul>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)_128px] sm:grid-cols-[128px_minmax(0,1fr)_auto] gap-2 items-end">
-        <div className="col-span-2 sm:col-span-1 sm:order-2 space-y-1">
-          <Label htmlFor={inputId} className="sr-only">Merchant</Label>
-          <Input
-            id={inputId}
-            value={pattern}
-            onChange={(e) => setPattern(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }}
-            placeholder="Merchant, e.g. Lidl"
-            disabled={isPending}
-            className="h-11 md:h-10 min-[1025px]:h-9"
-          />
-        </div>
-        <div className="sm:order-1">
-          <span id={matchLabelId} className="sr-only">Match</span>
-          <Select value={match} onValueChange={(v) => v && setMatch(v as RuleMatch)}>
-            <SelectTrigger aria-labelledby={matchLabelId} className="h-11! md:h-10! min-[1025px]:h-9! w-full text-[12.5px]">
-              <SelectValue>{MATCH_LABEL[match]}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(MATCH_LABEL) as RuleMatch[]).map((m) => (
-                <SelectItem key={m} value={m}>{MATCH_LABEL[m]}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      <div className="mt-2 flex gap-2">
+        <Select value={match} onValueChange={(v) => v && setMatch(v as RuleMatch)}>
+          <SelectTrigger aria-label="Match" className="h-11! w-auto shrink-0 rounded-[12px] pl-3 text-[13px] xl:h-10!">
+            <SelectValue>{MATCH_LABEL[match]}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(MATCH_LABEL) as RuleMatch[]).map((m) => (
+              <SelectItem key={m} value={m}>{MATCH_LABEL[m]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input
+          aria-label="Merchant"
+          value={pattern}
+          onChange={(e) => setPattern(e.target.value)}
+          // Plain Enter adds the rule; ⌘↵ is the form's own Save.
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); add() } }}
+          placeholder="Merchant"
+          disabled={isPending}
+          className="h-11 min-w-0 flex-1 rounded-[12px] px-3.5 xl:h-10"
+        />
         <Button
           type="button"
           variant="outline"
           onClick={add}
           disabled={isPending || !pattern.trim()}
-          className="sm:order-3 h-11 md:h-10 min-[1025px]:h-9"
+          aria-label="Add rule"
+          className="h-11 shrink-0 rounded-[12px] px-3.5 text-[13px] xl:h-10"
         >
-          Add rule
+          Add
         </Button>
       </div>
-    </section>
+    </div>
   )
 }

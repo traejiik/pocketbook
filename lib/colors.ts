@@ -32,16 +32,56 @@ export function initials(name: string, max = 2): string {
 
 /**
  * The swatches the Categories form offers, and the pool a category created from
- * an import picks from. Category colour is identity, not chrome, so hex is
- * allowed here (AGENTS.md §1).
+ * an import picks from, ordered by hue. Category colour is identity, not chrome,
+ * so hex is allowed here (AGENTS.md §1). The names are what a screen reader says.
  */
-export const CATEGORY_PALETTE = [
-  '#3FBF7F', '#5AA3FF', '#C58CFF', '#FF8A65', '#F5B544',
-  '#6FB8FF', '#7BD3B3', '#E36F8E', '#A4D453', '#9C8CFF',
-  '#8E97A8', '#4FB3E0', '#FF6B6B', '#FFD700', '#00CED1',
+export const CATEGORY_COLORS = [
+  { hex: '#FF6B6B', name: 'Coral' },
+  { hex: '#D1365F', name: 'Crimson' },
+  { hex: '#E36F8E', name: 'Rose' },
+  { hex: '#E05BD0', name: 'Magenta' },
+  { hex: '#C58CFF', name: 'Lilac' },
+  { hex: '#9A4FD6', name: 'Violet' },
+  { hex: '#9C8CFF', name: 'Periwinkle' },
+  { hex: '#4B6BF5', name: 'Royal blue' },
+  { hex: '#5AA3FF', name: 'Blue' },
+  { hex: '#6FB8FF', name: 'Sky' },
+  { hex: '#4FB3E0', name: 'Cyan' },
+  { hex: '#00CED1', name: 'Turquoise' },
+  { hex: '#1D9488', name: 'Teal' },
+  { hex: '#7BD3B3', name: 'Mint' },
+  { hex: '#3FBF7F', name: 'Green' },
+  { hex: '#3F9142', name: 'Forest' },
+  { hex: '#A4D453', name: 'Lime' },
+  { hex: '#A89A2E', name: 'Olive' },
+  { hex: '#FFD700', name: 'Yellow' },
+  { hex: '#F5B544', name: 'Amber' },
+  { hex: '#FF8A65', name: 'Orange' },
+  { hex: '#B0703C', name: 'Brown' },
+  { hex: '#8E97A8', name: 'Grey' },
+  { hex: '#5B7FA6', name: 'Slate' },
 ] as const
 
-/** A palette colour for a category created without the user choosing one. */
-export function randomCategoryColor(): string {
-  return CATEGORY_PALETTE[Math.floor(Math.random() * CATEGORY_PALETTE.length)]
+export const CATEGORY_PALETTE: readonly string[] = CATEGORY_COLORS.map((c) => c.hex)
+
+/** What someone typed as a six-digit `#RRGGBB`, or null. A missing `#` is forgiven. */
+export function parseHexColor(text: string): string | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(text.trim())
+  return m ? `#${m[1].toUpperCase()}` : null
+}
+
+/** The palette without `used`. Stored colours can be in either letter case. */
+export function freeCategoryColors(used: Iterable<string>) {
+  const taken = new Set(Array.from(used, (hex) => hex.toUpperCase()))
+  return CATEGORY_COLORS.filter((c) => !taken.has(c.hex))
+}
+
+/**
+ * A palette colour for a category created without the user choosing one: one that
+ * is not in `used` while there is any, then any at all.
+ */
+export function randomCategoryColor(used: Iterable<string> = []): string {
+  const free = freeCategoryColors(used)
+  const pool = free.length > 0 ? free : CATEGORY_COLORS
+  return pool[Math.floor(Math.random() * pool.length)].hex
 }

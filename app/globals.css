@@ -616,3 +616,34 @@ html[data-drawn] .motion-pop {
     bottom: calc(env(safe-area-inset-bottom) + 5.5rem) !important;
   }
 }
+
+/* The category form's colour picker (react-colorful). Its class names hold double
+   underscores, which Tailwind's arbitrary variants read as spaces, so it is styled
+   here. The hue bar shares the bottom row with the hex field: 44px tall on touch,
+   36px from xl, 104px wide, 12px away. */
+.category-picker {
+  --hex-height: 44px;
+}
+.category-picker .react-colorful {
+  width: 100%;
+  height: calc(120px + 12px + var(--hex-height));
+}
+.category-picker .react-colorful__saturation {
+  border-bottom: 0;
+  border-radius: 8px;
+}
+.category-picker .react-colorful__hue {
+  height: 12px;
+  margin: calc(12px + (var(--hex-height) - 12px) / 2) 116px calc((var(--hex-height) - 12px) / 2) 0;
+  border-radius: 999px;
+}
+.category-picker .react-colorful__pointer {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+}
+@media (min-width: 1280px) {
+  .category-picker {
+    --hex-height: 36px;
+  }
+}

@@ -6,6 +6,7 @@ const revalidateTagMock = vi.fn()
 const categoryCreate = vi.fn()
 const categoryUpdate = vi.fn()
 const categoryFindFirst = vi.fn()
+const categoryFindMany = vi.fn()
 
 vi.mock('@/lib/auth', () => ({ auth: authMock }))
 vi.mock('next/cache', () => ({
@@ -13,7 +14,7 @@ vi.mock('next/cache', () => ({
   revalidateTag: revalidateTagMock,
 }))
 vi.mock('@/lib/prisma', () => ({
-  prisma: { category: { create: categoryCreate, update: categoryUpdate, findFirst: categoryFindFirst } },
+  prisma: { category: { create: categoryCreate, update: categoryUpdate, findFirst: categoryFindFirst, findMany: categoryFindMany } },
 }))
 
 const base = { name: 'Transfers', color: '#8E97A8', kind: 'EXPENSE' as const }
@@ -59,6 +60,19 @@ describe('upsertCategory and the balance flag', () => {
 })
 
 describe('createCategoryFromImport', () => {
+  beforeEach(() => { categoryFindMany.mockResolvedValue([]) })
+
+  it('takes a colour no category of that kind uses', async () => {
+    const { createCategoryFromImport } = await import('@/server-actions/categories')
+    const { CATEGORY_PALETTE } = await import('@/lib/colors')
+    categoryFindFirst.mockResolvedValue(null)
+    categoryFindMany.mockResolvedValue(CATEGORY_PALETTE.slice(1).map((hex) => ({ color: hex.toLowerCase() })))
+    categoryCreate.mockImplementation(async ({ data }: { data: { name: string; color: string; kind: string } }) => ({ id: 'cat-new', ...data }))
+
+    expect(await createCategoryFromImport('Dining', 'EXPENSE')).toMatchObject({ color: CATEGORY_PALETTE[0] })
+    expect(categoryFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: { kind: 'EXPENSE' } }))
+  })
+
   it('creates the category with a palette colour and returns it for the review', async () => {
     const { createCategoryFromImport } = await import('@/server-actions/categories')
     const { CATEGORY_PALETTE } = await import('@/lib/colors')
