@@ -93,7 +93,7 @@ describe('converted amounts follow the anchor currency', () => {
 
 describe('search copy matches what search actually covers', () => {
   it('names the loaded month and the fields that are matched', () => {
-    expect(searchHint('October 2026')).toBe('Type to search October 2026 by description or category')
+    expect(searchHint('October 2026')).toBe('Type to search October 2026 by description, category or note')
   })
 
   it('does not promise subscriptions or full history from the header', () => {

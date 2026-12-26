@@ -18,6 +18,7 @@ export type SavingsMovement = {
   id: string
   date: string // YYYY-MM-DD
   description: string
+  note: string | null
   /** Absolute amount in its own currency. */
   amount: number
   currency: string
@@ -109,6 +110,7 @@ export function SavingsView({
       id: m.id,
       date: m.date,
       description: m.description,
+      note: m.note,
       amount: m.amount,
       currency: m.currency,
       type: m.type,
