@@ -125,6 +125,7 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
                       <div className="text-[11px] text-muted-foreground">
                         {kindLabel(category.kind)}
                         {!category.includeInBalance && <> · <span className="text-foreground/70">Not in balance</span></>}
+                        {!category.includeInSavings && <> · <span className="text-foreground/70">Not in savings</span></>}
                       </div>
                     </div>
                     <div className="text-[12px] text-muted-foreground tabular">{category.txCount} txns</div>
@@ -172,6 +173,7 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
                       <div className="text-[11px] text-muted-foreground">
                         {kindLabel(category.kind)} · <span className="tabular">{category.txCount}</span> txns
                         {!category.includeInBalance && <> · <span className="text-foreground/70">Not in balance</span></>}
+                        {!category.includeInSavings && <> · <span className="text-foreground/70">Not in savings</span></>}
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 shrink-0 text-muted-foreground/60" />

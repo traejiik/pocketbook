@@ -18,6 +18,7 @@ const categorySchema = z.object({
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   kind: z.enum(['INCOME', 'EXPENSE', 'SAVINGS']),
   includeInBalance: z.boolean().default(true),
+  includeInSavings: z.boolean().default(true),
 });
 
 export type CategoryInput = z.input<typeof categorySchema>;
@@ -25,7 +26,10 @@ export type CategoryInput = z.input<typeof categorySchema>;
 export async function upsertCategory(input: CategoryInput): Promise<{ ok: true } | { error: string }> {
   await requireAuthenticatedUser();
 
-  const { id, ...data } = categorySchema.parse(input);
+  const { id, ...fields } = categorySchema.parse(input);
+  // Only a savings category can be left out of total savings, and only its form shows
+  // the switch, so a category that changes kind must not keep a hidden "off".
+  const data = { ...fields, includeInSavings: fields.kind === 'SAVINGS' ? fields.includeInSavings : true };
 
   try {
     if (id) {
@@ -39,6 +43,7 @@ export async function upsertCategory(input: CategoryInput): Promise<{ ok: true }
       kind: data.kind,
       color: data.color,
       includeInBalance: data.includeInBalance,
+      includeInSavings: data.includeInSavings,
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
@@ -49,7 +54,8 @@ export async function upsertCategory(input: CategoryInput): Promise<{ ok: true }
   }
 
   // `categories` also reaches the carry-over read (`cumulative-net`), which filters
-  // on `includeInBalance`, so a toggle re-derives every month's balance.
+  // on `includeInBalance`, and the KPI and savings reads, which split on
+  // `includeInSavings`, so either toggle re-derives every month.
   revalidateFinanceTags(CACHE_TAGS.categories);
   revalidatePath('/categories');
   revalidatePath('/dashboard');

@@ -24,6 +24,7 @@ function snapshot(over: SnapshotOverride = {}): InsightSnapshot {
       expense: 500_000,
       savings: 100_000,
       withdrawn: 0,
+      setAside: 0,
       net: 200_000,
       operatingNet: 300_000,
       savingsRate: 13,
@@ -381,5 +382,29 @@ describe('savings withdrawals in the prompt', () => {
     const { prompt } = buildPromptFromSnapshot(snapshot())
     expect(prompt).toContain('Savings put aside: 100 000 Ft')
     expect(prompt).not.toContain('net of withdrawals')
+  })
+})
+
+describe('jars in the prompt', () => {
+  const kpis = { setAside: 30_000, net: 170_000 }
+
+  it('says money put into a jar is neither spending nor savings', () => {
+    const { prompt } = buildPromptFromSnapshot(snapshot({ kpis }))
+    expect(prompt).toContain('Put into jars: 30 000 Ft — set aside for a purpose, neither spending nor savings')
+    expect(prompt).toContain('Net after savings and jars: 170 000 Ft')
+    expect(prompt).toContain('Savings put aside: 100 000 Ft')
+  })
+
+  it('names money coming back out of a jar', () => {
+    const { prompt } = buildPromptFromSnapshot(snapshot({ kpis: { setAside: -30_000, net: 230_000 } }))
+    expect(prompt).toContain('Taken back out of jars: 30 000 Ft — money set aside earlier, neither income nor savings')
+  })
+
+  it('keeps the line in the shorter story brief', () => {
+    expect(buildPrompt(snapshot({ kpis }), { story: true }).prompt).toContain('Put into jars: 30 000 Ft')
+  })
+
+  it('stays silent in a month without jars', () => {
+    expect(buildPromptFromSnapshot(snapshot()).prompt).not.toMatch(/\bjars?\b/)
   })
 })

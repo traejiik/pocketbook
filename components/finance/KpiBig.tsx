@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ArrowDown, ArrowUp, ArrowUpRight } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 type Tone = 'income' | 'expense' | 'savings' | 'neutral'
 
@@ -9,6 +10,8 @@ interface KpiBigProps {
   tone?: Tone
   deltaPct?: string
   footnote?: string
+  /** Below `xl`, where a tile has no room for both, show the footnote instead of the change. */
+  footnoteFirst?: boolean
   href?: string
   currency?: string
   /** Tone-coloured radial glow background (v5 default on). */
@@ -28,6 +31,7 @@ export function KpiBig({
   tone = 'income',
   deltaPct,
   footnote,
+  footnoteFirst = false,
   href,
   currency = 'HUF',
   glow = true,
@@ -96,14 +100,14 @@ export function KpiBig({
             }
           >
             {!isStatic && (
-              <span aria-hidden="true" style={{ color: toneVar[tone] }}>
+              <span aria-hidden="true" className={cn(footnoteFirst && 'max-xl:hidden')} style={{ color: toneVar[tone] }}>
                 {deltaDown ? <ArrowDown className="w-3 h-3" /> : <ArrowUp className="w-3 h-3" />}
               </span>
             )}
-            <span aria-hidden="true" className="tabular font-medium text-foreground/80">
+            <span aria-hidden="true" className={cn('tabular font-medium text-foreground/80', footnoteFirst && 'max-xl:hidden')}>
               {deltaClean}
             </span>
-            <span aria-hidden="true" className="truncate">
+            <span aria-hidden="true" className="tabular truncate">
               {footnote}
             </span>
           </div>
