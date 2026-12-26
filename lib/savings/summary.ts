@@ -1,5 +1,7 @@
 // Savings totals: what has been put into each SAVINGS-kind category ("pot"), minus
-// what was withdrawn from it, over all time and month by month.
+// what was withdrawn from it, over all time and month by month. A pot left out of
+// total savings (a "jar", `includeInSavings` off) keeps its own balance and counts
+// toward nothing else here.
 //
 // Pure on purpose: `getSavingsSummary` in `lib/aggregations.ts` does the grouped
 // read and the FX conversion, then hands the converted groups here. Everything
@@ -16,12 +18,12 @@ export type SavingsGroup = {
   n: number
 }
 
-export type SavingsPotInput = { id: string; name: string; color: string }
+export type SavingsPotInput = { id: string; name: string; color: string; includeInSavings: boolean }
 
 export type SavingsPot = SavingsPotInput & {
   /** Deposits − withdrawals, all time. Negative only if more was withdrawn than recorded going in. */
   balance: number
-  /** Share of the total in whole percent; 0 when the pot or the total is not positive. */
+  /** Share of the total in whole percent; 0 for a jar, or when the pot or the total is not positive. */
   share: number
   /** This month's net movement. */
   thisMonth: number
@@ -38,6 +40,7 @@ export type SavingsMonth = {
   totalAfter: number
 }
 
+/** Every figure but `pots` leaves jars out. */
 export type SavingsSummary = {
   total: number
   deposited: number
@@ -46,10 +49,11 @@ export type SavingsSummary = {
   thisMonth: number
   /** First month with any savings activity, or null when there is none. */
   since: string | null
+  /** Biggest balance first, jars after every counted pot. */
   pots: SavingsPot[]
   /** Every month from `since` to `todayMonth` (or the latest dated row), oldest first, gaps filled. */
   months: SavingsMonth[]
-  /** Savings rows with no FX path. Excluded from every figure above, never counted as zero. */
+  /** Savings rows with no FX path, jars included. Excluded from every figure above, never counted as zero. */
   unconvertibleCount: number
 }
 
@@ -66,27 +70,30 @@ export function buildSavingsSummary(
 ): SavingsSummary {
   const potTotals = new Map<string, { deposited: number; withdrawn: number; thisMonth: number }>()
   const monthTotals = new Map<string, { in: number; out: number }>()
+  const jars = new Set(pots.filter((p) => !p.includeInSavings).map((p) => p.id))
   let unconvertibleCount = 0
 
   for (const g of groups) {
     if (g.amount === null) { unconvertibleCount += g.n; continue }
     const pot = potTotals.get(g.categoryId) ?? { deposited: 0, withdrawn: 0, thisMonth: 0 }
+    const counts = !jars.has(g.categoryId)
     const month = monthTotals.get(g.month) ?? { in: 0, out: 0 }
     if (g.type === 'SAVINGS') {
       pot.deposited += g.amount
-      month.in += g.amount
+      if (counts) month.in += g.amount
       if (g.month === todayMonth) pot.thisMonth += g.amount
     } else {
       pot.withdrawn += g.amount
-      month.out += g.amount
+      if (counts) month.out += g.amount
       if (g.month === todayMonth) pot.thisMonth -= g.amount
     }
     potTotals.set(g.categoryId, pot)
-    monthTotals.set(g.month, month)
+    if (counts) monthTotals.set(g.month, month)
   }
 
-  const deposited = round([...potTotals.values()].reduce((s, p) => s + p.deposited, 0))
-  const withdrawn = round([...potTotals.values()].reduce((s, p) => s + p.withdrawn, 0))
+  const counted = [...potTotals].filter(([id]) => !jars.has(id)).map(([, p]) => p)
+  const deposited = round(counted.reduce((s, p) => s + p.deposited, 0))
+  const withdrawn = round(counted.reduce((s, p) => s + p.withdrawn, 0))
   const total = deposited - withdrawn
 
   const keys = [...monthTotals.keys()].sort()
@@ -112,13 +119,14 @@ export function buildSavingsSummary(
     return {
       ...p,
       balance,
-      share: total > 0 && balance > 0 ? Math.round((balance / total) * 100) : 0,
+      share: p.includeInSavings && total > 0 && balance > 0 ? Math.round((balance / total) * 100) : 0,
       thisMonth: round(t.thisMonth),
       deposited: round(t.deposited),
       withdrawn: round(t.withdrawn),
     }
   })
-  potRows.sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name))
+  potRows.sort((a, b) =>
+    Number(b.includeInSavings) - Number(a.includeInSavings) || b.balance - a.balance || a.name.localeCompare(b.name))
 
   return { total, deposited, withdrawn, thisMonth, since, pots: potRows, months, unconvertibleCount }
 }

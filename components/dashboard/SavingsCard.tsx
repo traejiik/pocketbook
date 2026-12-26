@@ -52,6 +52,8 @@ function Icon({ small }: { small?: boolean }) {
  */
 export function SavingsCard({ summary, anchor, className }: { summary: SavingsSummary; anchor: string; className?: string }) {
   const trend = summary.months.slice(-12)
+  // Jars are not part of the total, so they are not part of its split either.
+  const pots = summary.pots.filter((p) => p.includeInSavings)
   const total = fmtAnchor(summary.total, anchor)
   const month = summary.thisMonth === 0 ? 'No change this month' : `${signed(summary.thisMonth, anchor)} this month`
   const sinceLabel = summary.since ? since(summary.since) : null
@@ -75,9 +77,9 @@ export function SavingsCard({ summary, anchor, className }: { summary: SavingsSu
           {sinceLabel && <span className="text-[11px] text-muted-foreground">since {sinceLabel}</span>}
         </div>
         {trend.length > 1 && <SavingsChart months={trend} anchorCurrency={anchor} height={56} showAxis={false} className="mt-4" />}
-        <PotBar pots={summary.pots} className="mt-4" />
+        <PotBar pots={pots} className="mt-4" />
         <ul className="mt-1.5 text-[12.5px]">
-          {summary.pots.map((p, i) => (
+          {pots.map((p, i) => (
             <li key={p.id} className={cn('flex items-center gap-2.5 py-2', i > 0 && 'border-t border-border/40')}>
               <span className="w-2 h-2 rounded-full shrink-0" style={{ background: p.color }} aria-hidden="true" />
               <span className="flex-1 min-w-0 truncate">{p.name}</span>
@@ -98,7 +100,7 @@ export function SavingsCard({ summary, anchor, className }: { summary: SavingsSu
         <span className="shrink-0 tabular text-[11px] font-medium text-savings bg-savings/12 rounded-full px-2.5 py-1">
           {signed(summary.thisMonth, anchor)}
         </span>
-        <PotBar pots={summary.pots} className="flex-1 min-w-0" />
+        <PotBar pots={pots} className="flex-1 min-w-0" />
         <Link
           href="/savings"
           aria-label="View savings"

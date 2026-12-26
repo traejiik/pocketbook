@@ -52,6 +52,10 @@ model Category {
   // month carry-over. The balance is derived on read, so flipping it re-computes
   // every past month; net, KPIs and charts ignore it.
   includeInBalance Boolean         @default(true)
+  // Whether a SAVINGS category counts toward total savings and the month's Savings
+  // figure. Off makes it a jar: still a pot, still subtracted from net. Always true
+  // for other kinds. Derived on read, like `includeInBalance`.
+  includeInSavings Boolean         @default(true)
   transactions     Transaction[]
   recurringRules   RecurringRule[]
   rules            CategoryRule[]

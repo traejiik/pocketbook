@@ -201,8 +201,9 @@ describe('aggregation reads project only the columns they use', () => {
     const { select, include } = lastCall()
 
     expect(Object.keys(select ?? {}).sort()).toEqual(
-      ['amount', 'currency', 'fxAnchor', 'fxRate', 'type'],
+      ['amount', 'category', 'currency', 'fxAnchor', 'fxRate', 'type'],
     )
+    expect(select?.category).toEqual({ select: { includeInSavings: true } })
     expect(include).toBeUndefined()
   })
 
@@ -231,7 +232,8 @@ describe('aggregation reads project only the columns they use', () => {
 })
 
 describe('savings withdrawals in the month figures', () => {
-  const row = (type: string, amount: number) => ({ amount, currency: 'HUF', fxRate: 1, fxAnchor: 'HUF', type })
+  const row = (type: string, amount: number, includeInSavings = true) =>
+    ({ amount, currency: 'HUF', fxRate: 1, fxAnchor: 'HUF', type, category: { includeInSavings } })
 
   it('reports net savings, never counts a withdrawal as income, and raises Net', async () => {
     mocks.findMany.mockResolvedValue([
@@ -243,6 +245,20 @@ describe('savings withdrawals in the month figures', () => {
     const kpis = await getCurrentMonthKpis()
     expect(kpis).toMatchObject({ income: 600_000, expense: 400_000, savings: -200_000, withdrawn: 320_000, net: 400_000 })
     expect(kpis.incomeUsedPct).toBe(33)
+  })
+
+  it('takes a jar off Net without calling it savings', async () => {
+    mocks.findMany.mockResolvedValue([
+      row('INCOME', 600_000),
+      row('EXPENSE', -300_000),
+      row('SAVINGS', -100_000),
+      row('SAVINGS', -50_000, false),
+      row('WITHDRAWAL', 20_000, false),
+    ])
+    const kpis = await getCurrentMonthKpis()
+    // The jar's withdrawal is not a savings withdrawal either.
+    expect(kpis).toMatchObject({ savings: 100_000, withdrawn: 0, setAside: 30_000, net: 170_000 })
+    expect(kpis.incomeUsedPct).toBe(72)
   })
 
   it('nets a pot to its balance on the Categories page', async () => {

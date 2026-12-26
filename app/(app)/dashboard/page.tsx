@@ -84,6 +84,12 @@ export default async function DashboardPage() {
     return d.up ? 'Increased from last month' : 'Decreased from last month';
   }
 
+  // Jars (savings categories left out of total savings) come off Net without showing
+  // under Savings, so the Net tile says so. Otherwise the four tiles would not add up.
+  const jarNote = Math.round(kpis.setAside) === 0
+    ? null
+    : `${fmtAnchor(Math.abs(kpis.setAside), anchor)} ${kpis.setAside > 0 ? 'into' : 'out of'} jars`
+
   // Month-to-month carry-over: the running balance is this month's opening plus its
   // balance net — the month's net over categories that count toward the balance
   // (equal to `kpis.net` unless a category is excluded). Net itself stays the
@@ -152,7 +158,7 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KpiBig label="Income" value={kpis.income} tone="income" deltaPct={incomeDelta?.label ?? '—'} footnote={deltaFootnote(incomeDelta)} currency={anchor} />
         <KpiBig label="Expenses" value={kpis.expense} tone="expense" deltaPct={expenseDelta?.label ?? '—'} footnote={deltaFootnote(expenseDelta)} currency={anchor} />
-        <KpiBig label="Net" value={kpis.net} tone="income" deltaPct={netDelta?.label ?? '—'} footnote={deltaFootnote(netDelta)} currency={anchor} />
+        <KpiBig label="Net" value={kpis.net} tone="income" deltaPct={netDelta?.label ?? '—'} footnote={jarNote ?? deltaFootnote(netDelta)} footnoteFirst={jarNote !== null} currency={anchor} />
         <KpiBig label="Savings" value={kpis.savings} tone="savings" deltaPct={savingsDelta?.label ?? '—'} footnote={deltaFootnote(savingsDelta)} currency={anchor} />
       </div>
 
@@ -175,7 +181,7 @@ export default async function DashboardPage() {
         <CalmCard className="col-span-12 md:col-span-6 lg:col-span-5 order-3 md:order-2 lg:order-none p-6 flex flex-col">
           <CalmCardHead
             title="Income used"
-            sub={`${fmtAnchor(kpis.expense + kpis.savings, anchor)} of ${fmtAnchor(kpis.income, anchor)}`}
+            sub={`${fmtAnchor(kpis.expense + kpis.savings + kpis.setAside, anchor)} of ${fmtAnchor(kpis.income, anchor)}`}
             right={
               <span className="mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground bg-secondary/80 rounded-full px-2.5 py-1">
                 {monthLabel}
@@ -352,7 +358,7 @@ export default async function DashboardPage() {
         </CalmCard>
 
         {/* All-time savings: last on every tier; details on /savings */}
-        {savings.pots.length > 0 && (
+        {savings.pots.some((p) => p.includeInSavings) && (
           <SavingsCard summary={savings} anchor={anchor} className="col-span-12 order-5 md:order-6 lg:order-none" />
         )}
       </div>

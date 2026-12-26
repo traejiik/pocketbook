@@ -31,9 +31,11 @@ export type InsightKpis = {
   savings: number
   /** Taken back out of savings this month. Never income. */
   withdrawn: number
-  /** income − expense − savings. What the dashboard shows. */
+  /** Net movement into jars: savings categories left out of total savings. Not saving, but off `net`. */
+  setAside: number
+  /** income − expense − savings − setAside. What the dashboard shows. */
   net: number
-  /** income − expense. Excludes savings, so this is the one that says whether the
+  /** income − expense. Excludes savings and jars, so this is the one that says whether the
    *  month actually overspent. */
   operatingNet: number
   savingsRate: number
@@ -152,6 +154,7 @@ export async function collectInsightSnapshot(monthKey: string): Promise<InsightS
     expense: Math.round(rawKpis.expense),
     savings: Math.round(rawKpis.savings),
     withdrawn: Math.round(rawKpis.withdrawn),
+    setAside: Math.round(rawKpis.setAside),
     net: Math.round(rawKpis.net),
     operatingNet: Math.round(rawKpis.income - rawKpis.expense),
     savingsRate: rawKpis.income > 0 ? Math.round((rawKpis.savings / rawKpis.income) * 100) : 0,
@@ -160,7 +163,7 @@ export async function collectInsightSnapshot(monthKey: string): Promise<InsightS
 
   // A month with no rows at all reads as a real zero month rather than a missing
   // baseline, so `prev` is only null when the prior month is genuinely empty.
-  const prevHasData = prevKpis.income !== 0 || prevKpis.expense !== 0 || prevKpis.savings !== 0
+  const prevHasData = prevKpis.income !== 0 || prevKpis.expense !== 0 || prevKpis.savings !== 0 || prevKpis.setAside !== 0
   const prev = prevHasData
     ? {
         income: Math.round(prevKpis.income),

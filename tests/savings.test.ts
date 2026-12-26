@@ -46,9 +46,9 @@ describe('transaction types', () => {
 
 describe('buildSavingsSummary', () => {
   const pots = [
-    { id: 'emergency', name: 'Emergency fund', color: '#5fb3a1' },
-    { id: 'travel', name: 'Travel', color: '#e0a458' },
-    { id: 'empty', name: 'House', color: '#6f8fe8' },
+    { id: 'emergency', name: 'Emergency fund', color: '#5fb3a1', includeInSavings: true },
+    { id: 'travel', name: 'Travel', color: '#e0a458', includeInSavings: true },
+    { id: 'empty', name: 'House', color: '#6f8fe8', includeInSavings: true },
   ]
   const g = (month: string, categoryId: string, type: SavingsGroup['type'], amount: number | null, n = 1): SavingsGroup =>
     ({ month, categoryId, type, amount, n })
@@ -102,6 +102,34 @@ describe('buildSavingsSummary', () => {
     const travel = s.pots.find((p) => p.id === 'travel')!
     expect(travel.balance).toBe(-5000)
     expect(travel.share).toBe(0)
+  })
+
+  it('gives a jar its own balance and leaves it out of everything else', () => {
+    const jar = { id: 'coins', name: 'Coins', color: '#f5b544', includeInSavings: false }
+    const groups = [
+      g('2026-04', 'emergency', 'SAVINGS', 100000),
+      g('2026-06', 'emergency', 'SAVINGS', 20000),
+    ]
+    const without = buildSavingsSummary(groups, pots, '2026-06')
+    const s = buildSavingsSummary([
+      // Earlier than any savings, so `since` would move if jars counted.
+      g('2026-02', 'coins', 'SAVINGS', 15000),
+      ...groups,
+      g('2026-06', 'coins', 'SAVINGS', 5000),
+      g('2026-06', 'coins', 'WITHDRAWAL', 8000),
+    ], [...pots, jar], '2026-06')
+
+    expect({ ...s, pots: null }).toEqual({ ...without, pots: null })
+    // Last, though its balance beats the empty pots'.
+    expect(s.pots.at(-1)!.id).toBe('coins')
+    expect(s.pots.find((p) => p.id === 'emergency')!.share).toBe(100)
+    expect(s.pots.find((p) => p.id === 'coins')).toMatchObject({ balance: 12000, share: 0, thisMonth: -3000, deposited: 20000, withdrawn: 8000 })
+  })
+
+  it('has no total when every pot is a jar', () => {
+    const s = buildSavingsSummary([g('2026-06', 'coins', 'SAVINGS', 5000)], [{ id: 'coins', name: 'Coins', color: '#f5b544', includeInSavings: false }], '2026-06')
+    expect(s).toMatchObject({ total: 0, thisMonth: 0, since: null, months: [] })
+    expect(s.pots[0].balance).toBe(5000)
   })
 
   it('is empty when nothing has been saved', () => {
