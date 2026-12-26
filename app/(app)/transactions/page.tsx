@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { Suspense } from 'react';
 import { prisma } from '@/lib/prisma';
 import { monthKeyOf } from '@/lib/format';
+import { originalOf } from '@/lib/foreign-currencies';
 import { getAnchorCurrency, getOpeningBalance } from '@/lib/aggregations';
 import { TransactionsView, type SerializedTx } from '@/components/transactions/TransactionsView';
 import type { SerializedCategory, SerializedRecurringRule } from '@/components/transactions/TransactionForm';
@@ -62,6 +63,7 @@ export default async function TransactionsPage({
       amount: Number(tx.amount),
       amountAnchor: Number(tx.amount) * rate,
       currency: tx.currency,
+      original: originalOf(tx),
       type: tx.type,
       categoryId: tx.categoryId,
       category: {

@@ -240,11 +240,12 @@ curl -X POST https://pocketbook.example/api/v1/transactions \
   -d '{"clientId":"wallet-2026-12-06T14:03-visa-lidl-3490","amount":"3 490 Ft","merchant":"LIDL","source":"wallet","date":"2026-12-06"}'
 ```
 
-- `amount` may be a locale string ("3 490 Ft", "€12,50", "$4.99") or a number with `currency`. HUF, EUR, USD and GBP only; any other currency is refused with a Discord alert so the payment is not lost silently.
+- `amount` may be a locale string ("3 490 Ft", "€12,50", "$4.99") or a number with `currency`. HUF, EUR, USD and GBP are logged as they are.
+- A payment in another currency ("40,00 RON", "40 lei", "249 Kč") is converted to your anchor currency at that day's reference rate and logged. The list shows it like any foreign payment (−40 RON, ≈ 2738 Ft), with a small grey dot for "converted automatically". Your bank's rate differs a little, so it is always marked for review. If there is no rate, or the currency is unclear ("kr", a bare "¥", currencies with three decimals), it is refused with a Discord alert so the payment is not lost silently.
 - `clientId` is required and makes retries safe: the same key returns the first row (`200 { duplicate: true }`).
 - Every answer, errors included, carries `message`, one line a shortcut can show as its notification ("Logged LIDL, 3490 Ft, under Groceries.", "Not logged: … Add it by hand.").
 - The category comes from `categoryId` / `categoryName`, else your auto-file rules, else past filing (marked for review), else **Uncategorised** (marked for review).
-- A payment for a recurring rule (same currency, matching name, within 3%) is logged as that rule's charge instead of a second row.
+- A payment for a recurring rule (same currency after any conversion, matching name, within 3%) is logged as that rule's charge instead of a second row.
 - Rows filed on a guess show an amber dot. On Transactions, the **N to review** bar filters to them; edit one to fix its category, or **Mark all reviewed** when the guesses were right.
 - `GET /api/v1/categories?type=EXPENSE` lists categories for a picker. Tokens can be revoked at any time; requests are limited to 60 a minute per token.
 
@@ -270,6 +271,7 @@ date,description,amount,currency,type,category,recurring_rule_name,note
 - `category` — a category **name** within that type (case-insensitive; a `WITHDRAWAL` row matches savings categories), or `category_id` with the exact id. Optional: a blank value, or no category column at all, simply leaves the picker empty in the review. Anything the file leaves unresolved is gathered into a **Needs a category** block at the top of the review: one entry per name, with how many rows use it, a picker and a **Create** button (a palette colour you can change later on the Categories page). Resolving an entry applies to every row in the file that used that name, so a file that mentions "Fitness" ten times is one decision, not ten. Rows with **no** category are first filed by your **auto-file rules** (merchant patterns such as `lidl` → Groceries, managed under a category's **Auto-file** section and listed on Settings → Data). Bank noise is ignored when matching: `VISA 1234 LIDL MAGYARORSZAG BP` matches `lidl`. Whatever is still uncategorised is grouped by merchant, with a **Use** button when your past filing suggests a category and a **Remember for future imports** box that saves the choice as a rule when you import.
 - `recurring_rule_name` — optional; links the row to a rule by name (an unknown name is flagged, not silently dropped). A plain link never moves the rule's next due date.
 - `note` — optional free text, up to 500 characters. A quoted note can span several lines.
+- `original_amount`, `original_currency` — what a converted payment was paid in (`40`, `RON`). Written by the export; ignored unless both are usable.
 - Quoted fields, commas inside quotes, CRLF endings and Excel's UTF-8 BOM are all handled. Extra columns are ignored. Files are capped at 2 MB / 5 000 rows.
 
 Duplicates are matched on day, description (case-insensitive), amount magnitude, currency and type. The note is not part of the match, so re-importing a file does not add notes to transactions you already have.

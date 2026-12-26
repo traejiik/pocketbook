@@ -134,3 +134,36 @@ describe('notes in CSV files', () => {
     expect(parsed).toMatchObject({ value: null, errors: [`Note is longer than ${NOTE_MAX} characters`] })
   })
 })
+
+describe('a converted payment', () => {
+  const paid = { originalAmount: '40', originalCurrency: 'RON' }
+
+  it('exports what was paid and imports it back', async () => {
+    txFindMany.mockResolvedValue([{
+      ...transit, ...paid, date: new Date('2026-12-20'), note: null, amount: -2740, fxRate: 1, fxAnchor: 'HUF',
+      category: CATS[0], recurringRule: null, recurringRuleId: null, coversDueDate: null,
+    }])
+    const result = await exportTransactionsCsv({ all: true })
+    if ('error' in result) throw new Error(result.error)
+    expect(result.csv.split(/\r?\n/)[0]).toMatch(/,note,original_amount,original_currency$/)
+    txFindMany.mockResolvedValue([])
+    await importTransactions(result.csv)
+    expect(txCreateMany.mock.calls[0][0].data[0]).toMatchObject({ amount: -2740, currency: 'HUF', originalAmount: 40, originalCurrency: 'RON' })
+  })
+
+  it.each(['40,', ',RON', '40,HUF', 'x,RON', '-1,RON'])('ignores an unusable pair (%s) and still imports the row', async (pair) => {
+    await importTransactions(`date,description,amount,currency,type,category,original_amount,original_currency\n2026-12-20,Transit,6035,HUF,EXPENSE,Transport,${pair}`)
+    expect(txCreateMany.mock.calls[0][0].data[0]).toMatchObject({ amount: -6035, originalAmount: null, originalCurrency: null })
+  })
+
+  it('keeps what was paid when the amount or currency is edited', async () => {
+    await upsertTransaction({ ...transit, id: 'tx-1', amount: 2810 })
+    await upsertTransaction({ ...transit, id: 'tx-1', amount: 7.5, currency: 'EUR' })
+    for (const [{ data }] of txUpdate.mock.calls) {
+      expect(data).not.toHaveProperty('originalAmount')
+      expect(data).not.toHaveProperty('originalCurrency')
+      expect(data.needsReview).toBe(false)
+    }
+    expect(txUpdate).toHaveBeenCalledTimes(2)
+  })
+})

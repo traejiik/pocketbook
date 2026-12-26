@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useCallback } from 'react';
+import type { OriginalMoney } from '@/lib/foreign-currencies';
 import type { TxType } from '@/lib/transactions/type';
 import type { ResolverContext } from '@/lib/categorise/resolve';
 
@@ -11,6 +12,8 @@ export interface EditingTx {
   note: string | null;
   amount: number; // always absolute (positive), sign stripped
   currency: string;
+  /** What was paid, when the ingest converted it. Shown, never edited. */
+  original: OriginalMoney | null;
   type: TxType;
   categoryId: string;
   recurringRuleId: string | null;

@@ -197,7 +197,8 @@ const reviewSchema = z.array(z.string().min(1)).min(1).max(500);
 
 /**
  * Mark rows filed on a guess (plan 07: a Wallet payment filed by history or left
- * in Uncategorised) as reviewed, for when the guessed category was right.
+ * in Uncategorised) or converted from another currency as reviewed, for when the
+ * guess was right.
  * Editing a row reviews it too; this is the bulk path. Only rows still under
  * review are touched, so the count is what actually changed.
  */
