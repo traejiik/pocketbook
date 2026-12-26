@@ -50,7 +50,7 @@ function CsvSection() {
         <CsvImportRow<Extract<TransactionImportPreview, { ok: true }>>
           title="Import transactions from CSV"
           noun="transaction"
-          hint={<>Columns: <span className="mono">date, description, amount, currency, type, category</span> (name) or <span className="mono">category_id</span>, optional <span className="mono">recurring_rule_name</span>. You review every row before anything is saved; an export from the Transactions page re-imports as duplicates.</>}
+          hint={<>Columns: <span className="mono">date, description, amount, currency, type, category</span> (name) or <span className="mono">category_id</span>, optional <span className="mono">recurring_rule_name</span> and <span className="mono">note</span>. You review every row before anything is saved; an export from the Transactions page re-imports as duplicates.</>}
           preview={previewTransactionImport}
           renderReview={(p, { open, onOpenChange, done }) => (
             <TransactionImportReview

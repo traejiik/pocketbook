@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Sheet,
   SheetContent,
@@ -44,6 +45,7 @@ import {
 import { DatePicker } from '@/components/ui/date-picker';
 import { Segmented } from '@/components/ui/segmented';
 import { TX_TYPES, kindForType, type TxType } from '@/lib/transactions/type';
+import { NOTE_MAX } from '@/lib/transactions/note';
 import { SHEET_RESOLVE_DELAY_MS, ruleOfferFor, sheetFiling, type RuleOffer } from '@/lib/categorise/sheet';
 
 const formSchema = z.object({
@@ -51,6 +53,7 @@ const formSchema = z.object({
   description: z.string().min(1, 'Description is required').max(200),
   amount: z.string().min(1, 'Amount is required'),
   currency: z.enum(['HUF', 'USD', 'EUR', 'GBP']),
+  note: z.string().max(NOTE_MAX, `Keep the note under ${NOTE_MAX} characters`),
   type: z.enum(TX_TYPES),
   categoryId: z.string().min(1, 'Select a category'),
   recurringRuleId: z.string().nullable(),
@@ -135,6 +138,7 @@ export function TransactionForm({
     defaultValues: {
       date: todayIso(),
       description: '',
+      note: '',
       amount: '',
       currency: 'HUF',
       type: 'EXPENSE',
@@ -160,6 +164,7 @@ export function TransactionForm({
       reset({
         date: editingTx.date,
         description: editingTx.description,
+        note: editingTx.note ?? '',
         amount: Math.abs(editingTx.amount).toString(),
         currency: editingTx.currency as FormValues['currency'],
         type: editingTx.type,
@@ -171,6 +176,7 @@ export function TransactionForm({
       reset({
         date: todayIso(),
         description: '',
+        note: '',
         amount: '',
         currency: 'HUF',
         type: newType ?? 'EXPENSE',
@@ -344,6 +350,7 @@ export function TransactionForm({
         currency: values.currency,
         type: values.type,
         categoryId: values.categoryId,
+        note: values.note,
         recurringRuleId: !withdrawing && (values.logEarly || plainLink) ? values.recurringRuleId || null : null,
         logEarly: !withdrawing && values.logEarly,
         expectedDueDate: !withdrawing && values.logEarly && !settledOn
@@ -568,6 +575,24 @@ export function TransactionForm({
                     <span>{potName} after</span>
                     <span className="tabular text-foreground">{fmtAnchor(withdrawal.after, anchorCurrency)}</span>
                   </div>
+                )}
+              </div>
+
+              {/* Note: free text for you, after the fields every entry needs. The
+                  placeholder stands in for a label. Auto-filing reads the description only. */}
+              <div className="space-y-1.5">
+                <Textarea
+                  id="tx-note"
+                  aria-label="Note, optional"
+                  maxLength={NOTE_MAX}
+                  placeholder="Add a note (optional)"
+                  aria-invalid={!!errors.note}
+                  aria-describedby={errors.note ? 'tx-note-error' : undefined}
+                  className="min-h-18 max-h-32 resize-none rounded-[12px] px-3.5 py-2.5 sm:text-[13.5px] focus-visible:ring-2 focus-visible:ring-ring/60"
+                  {...register('note')}
+                />
+                {errors.note && (
+                  <p id="tx-note-error" className="text-[11px] text-destructive">{errors.note.message}</p>
                 )}
               </div>
 

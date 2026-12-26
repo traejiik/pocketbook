@@ -13,6 +13,7 @@ import { lockRecurringRules } from '@/lib/recurring/locking';
 import { TX_TYPES, signedForType } from '@/lib/transactions/type';
 import { createTransaction } from '@/lib/transactions/create';
 import { checkCategoryAndPot } from '@/lib/transactions/guards';
+import { noteSchema } from '@/lib/transactions/note';
 import { revalidateTransactionWrites } from '@/lib/transactions/revalidate';
 
 const log = logger('transactions');
@@ -21,6 +22,8 @@ const txSchema = z.object({
   id: z.string().optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   description: z.string().min(1).max(200),
+  /** Blank or null clears it; leaving it out of an edit keeps the stored note. */
+  note: noteSchema.nullish(),
   amount: z.number().positive(),
   currency: z.enum(['HUF', 'USD', 'EUR', 'GBP']),
   type: z.enum(TX_TYPES),
@@ -60,6 +63,8 @@ export async function upsertTransaction(input: TxInput): Promise<TxResult> {
   const base = {
     date: new Date(fields.date),
     description: fields.description,
+    // Prisma skips an undefined field, so an edit that sent no note keeps it.
+    note: fields.note,
     amount: signedAmount,
     currency: fields.currency,
     type: fields.type,

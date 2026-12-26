@@ -58,6 +58,7 @@ export default async function TransactionsPage({
       id: tx.id,
       date: tx.date.toISOString().slice(0, 10),
       description: tx.description,
+      note: tx.note,
       amount: Number(tx.amount),
       amountAnchor: Number(tx.amount) * rate,
       currency: tx.currency,

@@ -66,7 +66,7 @@ describe('arriving with a search from the URL (header search on tablet / mobile)
 
   it('labels the search input with what it searches', () => {
     const html = renderFrame({ q: 'spar', urlQuery: 'spar' })
-    expect(html).toContain('aria-label="Search October 2026 by description or category"')
+    expect(html).toContain('aria-label="Search October 2026 by description, category or note"')
   })
 })
 

@@ -257,10 +257,10 @@ Step-by-step builds (the Wallet automation, an outbox replay for payments made w
 **Import (Settings → Import data).** Choose a CSV and Pocketbook parses it on the server without writing anything, then opens a review sheet: each row is marked **new**, **duplicate** (already in the ledger, repeated in the file, or a rule already logged that day) or **error** (with the reason). You can untick rows or pick a category for any row whose category did not match; nothing is saved until you press *Import N transactions*. The commit runs in one database transaction, re-checks duplicates, freezes each row's FX rate and reconciles installment counters.
 
 ```csv
-date,description,amount,currency,type,category,recurring_rule_name
-2026-01-05,Salary,450000,HUF,INCOME,Salary,
-2026-01-06,"Spar, Andrássy út",-8900,HUF,EXPENSE,Groceries,
-2026-01-20,Apple Music,-1990,HUF,EXPENSE,Subscriptions,Apple Music
+date,description,amount,currency,type,category,recurring_rule_name,note
+2026-01-05,Salary,450000,HUF,INCOME,Salary,,
+2026-01-06,"Spar, Andrássy út",-8900,HUF,EXPENSE,Groceries,,Dinner for four
+2026-01-20,Apple Music,-1990,HUF,EXPENSE,Subscriptions,Apple Music,
 ```
 
 - `date` — ISO 8601 (`YYYY-MM-DD`)
@@ -269,9 +269,10 @@ date,description,amount,currency,type,category,recurring_rule_name
 - `type` — `INCOME`, `EXPENSE`, `SAVINGS`, or `WITHDRAWAL` (money taken back out of a savings category)
 - `category` — a category **name** within that type (case-insensitive; a `WITHDRAWAL` row matches savings categories), or `category_id` with the exact id. Optional: a blank value, or no category column at all, simply leaves the picker empty in the review. Anything the file leaves unresolved is gathered into a **Needs a category** block at the top of the review: one entry per name, with how many rows use it, a picker and a **Create** button (a palette colour you can change later on the Categories page). Resolving an entry applies to every row in the file that used that name, so a file that mentions "Fitness" ten times is one decision, not ten. Rows with **no** category are first filed by your **auto-file rules** (merchant patterns such as `lidl` → Groceries, managed under a category's **Auto-file** section and listed on Settings → Data). Bank noise is ignored when matching: `VISA 1234 LIDL MAGYARORSZAG BP` matches `lidl`. Whatever is still uncategorised is grouped by merchant, with a **Use** button when your past filing suggests a category and a **Remember for future imports** box that saves the choice as a rule when you import.
 - `recurring_rule_name` — optional; links the row to a rule by name (an unknown name is flagged, not silently dropped). A plain link never moves the rule's next due date.
+- `note` — optional free text, up to 500 characters. A quoted note can span several lines.
 - Quoted fields, commas inside quotes, CRLF endings and Excel's UTF-8 BOM are all handled. Extra columns are ignored. Files are capped at 2 MB / 5 000 rows.
 
-Duplicates are matched on day, description (case-insensitive), amount magnitude, currency and type.
+Duplicates are matched on day, description (case-insensitive), amount magnitude, currency and type. The note is not part of the match, so re-importing a file does not add notes to transactions you already have.
 
 **Recurring rules (Settings → Data → Import and export).** Import reviewed rules or download active rule configuration as CSV.
 
@@ -288,7 +289,7 @@ Cleaning,8000,HUF,WEEKLY,2,2026-11-16,,EXPENSE,Household,,,,
 
 A CSV `recurring_rule_name` is a plain link. Use **Log recurring early** in the transaction form to settle a specific upcoming occurrence.
 
-**Export (Transactions → Export CSV).** On tablet and desktop the button is in the header; on phones it is a full-width muted button under the transaction list. Download this month (the month you are viewing), a date range, or all time. The export uses the import columns plus `category_id`, `fx_rate` and `fx_anchor`, so it opens in a spreadsheet and re-imports entirely as duplicates.
+**Export (Transactions → Export CSV).** On tablet and desktop the button is in the header; on phones it is a full-width muted button under the transaction list. Download this month (the month you are viewing), a date range, or all time. The export uses the import columns, notes included, plus `category_id`, `fx_rate` and `fx_anchor`, so it opens in a spreadsheet and re-imports entirely as duplicates.
 
 **Bootstrap.** A file at `seed/transactions.csv` is imported automatically by the seed on first boot (every new row with a resolved category; the rest are logged). For ad-hoc imports from the shell: `pnpm tsx scripts/csv-import.ts`.
 
