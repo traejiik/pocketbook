@@ -279,22 +279,25 @@ describe('tablet breakpoint contract', () => {
     expect(form).toContain('max-h-[92dvh]');
     expect(form).toContain('!rounded-t-[24px]');
     expect(form).toContain('h-1.5 w-10 rounded-full bg-border');
-    expect(form).toContain("{editingTx ? 'Edit transaction' : isWithdrawal ? 'Withdraw from savings' : 'Add transaction'}");
-    expect(form).toContain("'Record a one-off or recurring entry'");
-    // Type segmented + category pills stay touch-sized on mobile/tablet, shrinking only at xl
-    expect(form).toContain('h-11 xl:h-8');
-    expect(form).toContain('py-2 xl:py-1');
-    // Currency + "link to recurring" are now shadcn Selects pinned to h-9 so they
-    // match the adjacent Input at every viewport (replaced the old native
-    // `<select>` that grew to h-11 below xl and broke row alignment).
+    // One title for every new entry, a withdrawal included
+    expect(form).toContain("{editingTx ? 'Edit transaction' : 'New transaction'}");
+    // Type, date and category controls stay touch-sized on mobile/tablet, shrinking only at xl
+    expect(form).toContain('h-10 xl:h-8');
+    // Category pills are deliberately smaller; an invisible 6px above and below keeps the tap area at 44px
+    expect(form).toContain('h-8 px-3 xl:h-7 xl:px-2.5');
+    expect(form).toContain('before:-inset-y-[7px]');
+    // The row is state, so scrolling to the selected pill waits for the sheet to mount it
+    expect(form).toContain('ref={setCategoryRow}');
+    expect(form).toContain('[categoryRow, type, categoryId]');
     expect(form).toContain('<Select');
-    expect(form).toContain('h-9! w-full');
-    expect(form).not.toContain('h-11 xl:h-9');
-    // Date is the shared shadcn DatePicker (Popover + Calendar), also h-9
     expect(form).toContain('<DatePicker');
     expect(form).toContain('min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px]');
-    expectBefore(form, 'htmlFor="tx-description"', 'htmlFor="tx-amount"');
-    expectBefore(form, 'htmlFor="tx-amount"', 'htmlFor="tx-date"');
+    // Amount first; the optional note comes after everything required
+    expectBefore(form, 'id="tx-amount"', 'id="tx-description"');
+    expectBefore(form, 'id="tx-description"', 'data-category-chip={c.id}');
+    expectBefore(form, 'data-category-chip={c.id}', 'id="tx-date"');
+    expectBefore(form, 'id="tx-date"', 'id="tx-note"');
+    expectBefore(form, 'id="tx-note"', 'id="tx-log-early"');
   });
 
   test('recurring keeps tablet sheets and mobile rule list faithful to v5', () => {
