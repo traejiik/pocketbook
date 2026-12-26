@@ -41,7 +41,7 @@ interface DatePickerProps {
   onChange: (value: string) => void
   placeholder?: string
   /** Shown on the trigger instead of the selected date. */
-  display?: string
+  display?: React.ReactNode
   className?: string
   "aria-invalid"?: boolean
   "aria-describedby"?: string

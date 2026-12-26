@@ -308,12 +308,7 @@ describe('tablet breakpoint contract', () => {
     expect(recurring).toContain('space-y-5');
     expect(recurring).toContain('Subscriptions, installments, and recurring income.');
     expect(recurring).toContain('ruleCountLabel');
-    expect(recurring).toContain("useIsMobile('(max-width: 1024px)'");
-    expect(recurring).toContain("side={useBottomSheet ? 'bottom' : 'right'}");
-    expect(recurring).toContain('max-w-[560px]');
-    expect(recurring).toContain('max-h-[92dvh]');
-    expect(recurring).toContain('!rounded-t-[24px]');
-    expect(recurring).toContain('h-1.5 w-10 rounded-full bg-border');
+    expect(recurring).toContain('<RecurringForm');
     expect(recurring).toContain('function CompactRuleRow');
     // The mobile compact card is wrapped in a md:hidden div so the 10-per-kind
     // pagination control can sit beneath it on phones only.
@@ -329,8 +324,21 @@ describe('tablet breakpoint contract', () => {
     // The v5 mobile "New rule" row was dropped: the empty state's button and the
     // bottom-bar FAB already cover it, so it was a third way to do one thing.
     expect(recurring).not.toContain('w-full inline-flex items-center justify-center gap-2 h-11 rounded-[12px]');
-    expect(recurring).toContain('renderSegmentedField');
-    expect(recurring).toContain('Subscriptions, installments and recurring income');
+  });
+
+  test('recurring rule form uses the transaction sheet shell, amount first', () => {
+    const form = source('components/recurring/RecurringForm.tsx');
+
+    expect(form).toContain("useIsMobile('(max-width: 1024px)'");
+    expect(form).toContain("side={useBottomSheet ? 'bottom' : 'right'}");
+    expect(form).toContain('max-w-[560px]');
+    expect(form).toContain('max-h-[92dvh]');
+    expect(form).toContain('!rounded-t-[24px]');
+    expect(form).toContain('h-1.5 w-10 rounded-full bg-border');
+    expect(form).toContain('min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px]');
+    expectBefore(form, '<AmountField', '<CategoryPills');
+    expectBefore(form, '<CategoryPills', 'label="Repeats every"');
+    expectBefore(form, 'label="Repeats every"', 'label="Installment plan"');
   });
 
   test('focused v5 polish contracts stay in place across supporting screens', () => {
