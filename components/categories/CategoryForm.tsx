@@ -9,10 +9,9 @@ import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
 import { KindStrip } from '@/components/finance/KindStrip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { OptionSwitch } from '@/components/ui/option-switch'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
 import { balanceEffect, savingsEffect } from '@/lib/categories/balance-effect'
 import type { CategoryKindName } from '@/lib/transactions/type'
 import { CATEGORY_COLORS, freeCategoryColors, parseHexColor } from '@/lib/colors'
@@ -343,29 +342,6 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
         </Button>
       </div>
     </form>
-  )
-}
-
-/** One switch under Options, with what flipping it does to figures already there. */
-function OptionSwitch({ id, label, about, checked, onChange, effect }: {
-  id: string
-  label: string
-  about: string
-  checked: boolean
-  onChange: (next: boolean) => void
-  effect?: ReactNode
-}) {
-  return (
-    <>
-      <div className="flex min-h-[52px] items-center justify-between gap-4">
-        <div>
-          <Label htmlFor={id} className="text-[13px] font-normal leading-[19px] text-foreground">{label}</Label>
-          <div id={`${id}-about`} className="text-[12px] leading-[17px] text-muted-foreground">{about}</div>
-        </div>
-        <Switch id={id} aria-describedby={`${id}-about`} checked={checked} onCheckedChange={onChange} />
-      </div>
-      {effect && <p role="status" className="tabular pb-3 text-[12px] leading-[17px] text-muted-foreground">{effect}</p>}
-    </>
   )
 }
 

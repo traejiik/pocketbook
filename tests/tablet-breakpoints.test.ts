@@ -284,18 +284,19 @@ describe('tablet breakpoint contract', () => {
     // Type, date and category controls stay touch-sized on mobile/tablet, shrinking only at xl
     expect(form).toContain('h-10 xl:h-8');
     // Category pills are deliberately smaller; an invisible 6px above and below keeps the tap area at 44px
-    expect(form).toContain('h-8 px-3 xl:h-7 xl:px-2.5');
-    expect(form).toContain('before:-inset-y-[7px]');
+    const pills = source('components/finance/CategoryPills.tsx');
+    expect(pills).toContain('h-8 px-3 xl:h-7 xl:px-2.5');
+    expect(pills).toContain('before:-inset-y-[7px]');
     // The row is state, so scrolling to the selected pill waits for the sheet to mount it
-    expect(form).toContain('ref={setCategoryRow}');
-    expect(form).toContain('[categoryRow, type, categoryId]');
-    expect(form).toContain('<Select');
+    expect(pills).toContain('ref={setRow}');
+    expect(pills).toContain('[row, ids, value]');
+    expect(source('components/finance/AmountField.tsx')).toContain('<Select');
     expect(form).toContain('<DatePicker');
     expect(form).toContain('min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px]');
     // Amount first; the optional note comes after everything required
     expectBefore(form, 'id="tx-amount"', 'id="tx-description"');
-    expectBefore(form, 'id="tx-description"', 'data-category-chip={c.id}');
-    expectBefore(form, 'data-category-chip={c.id}', 'id="tx-date"');
+    expectBefore(form, 'id="tx-description"', '<CategoryPills');
+    expectBefore(form, '<CategoryPills', 'id="tx-date"');
     expectBefore(form, 'id="tx-date"', 'id="tx-note"');
     expectBefore(form, 'id="tx-note"', 'id="tx-log-early"');
   });
