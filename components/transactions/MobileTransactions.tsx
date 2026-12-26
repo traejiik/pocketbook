@@ -14,6 +14,7 @@ import { fmtCur, fmtDate, fmtAnchor, dayOfWeek } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { SerializedTx } from './TransactionsView';
 import { rowLabelFor } from './rows';
+import { NoteMark } from './NoteMark';
 import { ReviewDot } from './ReviewBar';
 import { isSavingsType, typeGlyph, type TxTypeFilter } from '@/lib/transactions/type';
 
@@ -39,9 +40,9 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-/** Search runs over the loaded month only, matching description or category name. */
+/** Search runs over the loaded month only, matching description, category name or note. */
 export function searchHint(monthLabel: string): string {
-  return `Type to search ${monthLabel} by description or category`;
+  return `Type to search ${monthLabel} by description, category or note`;
 }
 
 // ── Single row (tap to edit) ────────────────────────────────────────────────
@@ -82,6 +83,7 @@ function MobileTxDetailRow({
         <div className="flex items-center gap-1.5 min-w-0">
           {tx.needsReview && <ReviewDot />}
           <span className="text-[13.5px] font-medium truncate">{tx.description}</span>
+          {tx.note && <NoteMark note={tx.note} />}
           {tx.recurringRuleId && <RepeatIcon className="w-3 h-3 text-muted-foreground/55 shrink-0" />}
         </div>
         <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
@@ -356,7 +358,7 @@ export function TransactionSearchFrame({
                 ref={inputRef}
                 value={q}
                 onChange={(e) => setSearch(e.target.value)}
-                aria-label={`Search ${monthLabel} by description or category`}
+                aria-label={`Search ${monthLabel} by description, category or note`}
                 className="flex-1 bg-transparent outline-none text-[13px] placeholder:text-muted-foreground min-w-0"
                 placeholder="Search transactions…"
               />

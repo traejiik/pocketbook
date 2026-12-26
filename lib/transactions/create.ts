@@ -22,6 +22,7 @@ export type CreateTxInput = {
   /** Calendar day, `YYYY-MM-DD`; stored as UTC midnight (rule 13). */
   date: string
   description: string
+  note?: string | null
   /** Magnitude; the sign comes from `type`. */
   amount: number
   currency: Currency
@@ -104,6 +105,7 @@ export async function createTransaction(input: CreateTxInput, meta: CreateTxMeta
         data: {
           date,
           description: input.description,
+          note: input.note ?? null,
           amount: signedAmount,
           currency: input.currency,
           type: input.type,
