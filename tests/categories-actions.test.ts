@@ -34,7 +34,7 @@ describe('upsertCategory and the balance flag', () => {
 
     expect(categoryUpdate).toHaveBeenCalledWith({
       where: { id: 'cat-1' },
-      data: { ...base, includeInBalance: false },
+      data: { ...base, includeInBalance: false, includeInSavings: true },
     })
   })
 
@@ -43,7 +43,7 @@ describe('upsertCategory and the balance flag', () => {
 
     await upsertCategory(base)
 
-    expect(categoryCreate).toHaveBeenCalledWith({ data: { ...base, includeInBalance: true } })
+    expect(categoryCreate).toHaveBeenCalledWith({ data: { ...base, includeInBalance: true, includeInSavings: true } })
   })
 
   it('invalidates the categories tag so the carry-over read is re-derived', async () => {
@@ -56,6 +56,32 @@ describe('upsertCategory and the balance flag', () => {
     for (const path of ['/dashboard', '/transactions', '/insights']) {
       expect(revalidatePathMock).toHaveBeenCalledWith(path)
     }
+  })
+})
+
+describe('upsertCategory and the savings flag', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    authMock.mockResolvedValue({ user: { id: 'user-1' } })
+    categoryUpdate.mockReset().mockResolvedValue({})
+  })
+
+  it.each([[true, true], [true, false], [false, true], [false, false]])(
+    'saves balance %s with savings %s for a savings category',
+    async (includeInBalance, includeInSavings) => {
+      const { upsertCategory } = await import('@/server-actions/categories')
+      await upsertCategory({ id: 'cat-1', ...base, kind: 'SAVINGS', includeInBalance, includeInSavings })
+      expect(categoryUpdate).toHaveBeenCalledWith({
+        where: { id: 'cat-1' },
+        data: { ...base, kind: 'SAVINGS', includeInBalance, includeInSavings },
+      })
+    },
+  )
+
+  it.each(['EXPENSE', 'INCOME'] as const)('never leaves a hidden "off" on an %s category', async (kind) => {
+    const { upsertCategory } = await import('@/server-actions/categories')
+    await upsertCategory({ id: 'cat-1', ...base, kind, includeInSavings: false })
+    expect(categoryUpdate.mock.calls[0][0].data).toMatchObject({ kind, includeInSavings: true })
   })
 })
 

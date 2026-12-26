@@ -63,9 +63,19 @@ export function SavingsView({
   const [range, setRange] = useState<Range>('12')
   const [pot, setPot] = useState<string>('all')
   const [shown, setShown] = useState(HISTORY_PAGE)
-  const [open, setOpen] = useState<Set<string>>(() => new Set(movements[0] ? [movements[0].date.slice(0, 7)] : []))
 
+  // Jars are pots left out of total savings. They keep a card and a History filter of
+  // their own, and stay out of everything that adds up to the total.
   const pots = summary.pots
+  const hasCounted = pots.some((p) => p.includeInSavings)
+  const hasJar = pots.some((p) => !p.includeInSavings)
+  const inTotal = useMemo(() => {
+    const left = new Set(summary.pots.filter((p) => !p.includeInSavings).map((p) => p.id))
+    // With nothing but jars there is no total to match, so History lists them all.
+    if (left.size === summary.pots.length) return movements
+    return movements.filter((m) => !left.has(m.categoryId))
+  }, [movements, summary.pots])
+  const [open, setOpen] = useState<Set<string>>(() => new Set(inTotal[0] ? [inTotal[0].date.slice(0, 7)] : []))
   const potById = useMemo(() => new Map(pots.map((p) => [p.id, p])), [pots])
   const canWithdraw = pots.some((p) => p.balance > 0)
 
@@ -75,7 +85,7 @@ export function SavingsView({
   // each month's In / Out / Total after for one pot. Only months with movements
   // are listed; `totalAfter` still carries across the quiet months between them.
   const history = useMemo(() => {
-    const rows = movements.filter((m) => pot === 'all' || m.categoryId === pot)
+    const rows = pot === 'all' ? inTotal : movements.filter((m) => m.categoryId === pot)
     const byMonth = new Map<string, SavingsMovement[]>()
     for (const r of rows) {
       const key = r.date.slice(0, 7)
@@ -97,7 +107,7 @@ export function SavingsView({
       months.push({ month, in: Math.round(inflow), out: Math.round(outflow), net: Math.round(inflow - outflow), totalAfter: Math.round(running), items })
     }
     return months.reverse()
-  }, [movements, pot])
+  }, [movements, inTotal, pot])
 
   function toggle(month: string) {
     setOpen((prev) => {
@@ -168,65 +178,70 @@ export function SavingsView({
       )}
 
       {/* Total + chart */}
-      <CalmCard className="p-5 md:p-6 flex flex-col lg:flex-row gap-6 lg:gap-8">
-        <div className="lg:w-[300px] lg:shrink-0 flex flex-col">
-          <div className="text-[12.5px] text-muted-foreground">Total saved · all time</div>
-          <div className="tabular text-[34px] md:text-[44px] font-light tracking-[-0.025em] leading-[1.05] mt-1.5">
-            {signed(summary.total, anchorCurrency).replace(/^\+/, '')}
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="tabular text-[11.5px] font-medium text-savings bg-savings/12 rounded-full px-2.5 py-1">
-              {summary.thisMonth === 0 ? 'No change this month' : `${signed(summary.thisMonth, anchorCurrency)} this month`}
-            </span>
-            {summary.since && <span className="text-[11px] text-muted-foreground">since {monthSince(summary.since)}</span>}
-          </div>
-          <div className="hidden lg:block flex-1 min-h-6" />
-          <dl className="grid grid-cols-2 gap-4 border-t border-border/60 pt-4 mt-4 lg:mt-0">
-            <div>
-              <dt className="text-[10.5px] text-muted-foreground uppercase tracking-[0.06em]">Deposited</dt>
-              <dd className="tabular text-[15px] mt-1">{fmtAnchor(summary.deposited, anchorCurrency)}</dd>
+      {hasCounted && (
+        <CalmCard className="p-5 md:p-6 flex flex-col lg:flex-row gap-6 lg:gap-8">
+          <div className="lg:w-[300px] lg:shrink-0 flex flex-col">
+            <div className="text-[12.5px] text-muted-foreground">Total saved · all time</div>
+            <div className="tabular text-[34px] md:text-[44px] font-light tracking-[-0.025em] leading-[1.05] mt-1.5">
+              {signed(summary.total, anchorCurrency).replace(/^\+/, '')}
             </div>
-            <div>
-              <dt className="text-[10.5px] text-muted-foreground uppercase tracking-[0.06em]">Withdrawn</dt>
-              <dd className="tabular text-[15px] mt-1">{summary.withdrawn > 0 ? `−${fmtAnchor(summary.withdrawn, anchorCurrency)}` : fmtAnchor(0, anchorCurrency)}</dd>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="tabular text-[11.5px] font-medium text-savings bg-savings/12 rounded-full px-2.5 py-1">
+                {summary.thisMonth === 0 ? 'No change this month' : `${signed(summary.thisMonth, anchorCurrency)} this month`}
+              </span>
+              {summary.since && <span className="text-[11px] text-muted-foreground">since {monthSince(summary.since)}</span>}
             </div>
-          </dl>
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[12.5px] font-medium">Total over time</h2>
-            <Segmented
-              options={[
-                { label: '6M', value: '6' as const },
-                { label: '12M', value: '12' as const },
-                { label: 'All', value: 'all' as const },
-              ]}
-              value={range}
-              onChange={setRange}
-            />
+            <div className="hidden lg:block flex-1 min-h-6" />
+            <dl className="grid grid-cols-2 gap-4 border-t border-border/60 pt-4 mt-4 lg:mt-0">
+              <div>
+                <dt className="text-[10.5px] text-muted-foreground uppercase tracking-[0.06em]">Deposited</dt>
+                <dd className="tabular text-[15px] mt-1">{fmtAnchor(summary.deposited, anchorCurrency)}</dd>
+              </div>
+              <div>
+                <dt className="text-[10.5px] text-muted-foreground uppercase tracking-[0.06em]">Withdrawn</dt>
+                <dd className="tabular text-[15px] mt-1">{summary.withdrawn > 0 ? `−${fmtAnchor(summary.withdrawn, anchorCurrency)}` : fmtAnchor(0, anchorCurrency)}</dd>
+              </div>
+            </dl>
           </div>
-          {chartMonths.length > 0 ? (
-            <SavingsChart months={chartMonths} anchorCurrency={anchorCurrency} className="mt-4" height={180} />
-          ) : (
-            <div className="mt-4 h-[180px] rounded-lg bg-secondary/40 flex items-center justify-center text-[12px] text-muted-foreground">
-              Nothing saved yet
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[12.5px] font-medium">Total over time</h2>
+              <Segmented
+                options={[
+                  { label: '6M', value: '6' as const },
+                  { label: '12M', value: '12' as const },
+                  { label: 'All', value: 'all' as const },
+                ]}
+                value={range}
+                onChange={setRange}
+              />
             </div>
-          )}
-        </div>
-      </CalmCard>
+            {chartMonths.length > 0 ? (
+              <SavingsChart months={chartMonths} anchorCurrency={anchorCurrency} className="mt-4" height={180} />
+            ) : (
+              <div className="mt-4 h-[180px] rounded-lg bg-secondary/40 flex items-center justify-center text-[12px] text-muted-foreground">
+                Nothing saved yet
+              </div>
+            )}
+          </div>
+        </CalmCard>
+      )}
 
       <div className="grid grid-cols-2 gap-2.5 md:hidden">{actions}</div>
 
-      {/* Pots */}
+      {/* Pots: a jar is dimmed and comes last (`buildSavingsSummary` sorts them). Its small
+          text skips the muted colour, which would be too faint once dimmed. */}
       <section aria-labelledby="pots-heading" className="space-y-3">
         <h2 id="pots-heading" className="text-[14px] font-semibold tracking-tight">Pots</h2>
         <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
           {pots.map((p) => (
-            <CalmCard key={p.id} className="p-5">
+            <CalmCard key={p.id} className={cn('p-5', !p.includeInSavings && 'opacity-60')}>
               <div className="flex items-center gap-2 text-[13px] font-medium">
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ background: p.color }} aria-hidden="true" />
                 <span className="truncate">{p.name}</span>
-                <span className="ml-auto tabular text-[11px] font-normal text-muted-foreground">{p.share}%</span>
+                <span className={cn('ml-auto shrink-0 tabular text-[11px] font-normal', p.includeInSavings && 'text-muted-foreground')}>
+                  {p.includeInSavings ? `${p.share}%` : 'Not in savings'}
+                </span>
               </div>
               <div className={cn('tabular text-[24px] font-light tracking-[-0.02em] mt-2.5', p.balance < 0 && 'text-expense')}>
                 {p.balance < 0 ? signed(p.balance, anchorCurrency) : fmtAnchor(p.balance, anchorCurrency)}
@@ -234,7 +249,7 @@ export function SavingsView({
               <div className="h-1 rounded-full bg-secondary mt-3.5 overflow-hidden">
                 <div className="h-full" style={{ width: `${p.share}%`, background: p.color }} />
               </div>
-              <div className="tabular text-[11.5px] text-muted-foreground mt-3">
+              <div className={cn('tabular text-[11.5px] mt-3', p.includeInSavings && 'text-muted-foreground')}>
                 {p.thisMonth !== 0 ? `${signed(p.thisMonth, anchorCurrency)} this month` : 'No change this month'}
                 {p.withdrawn > 0 && ` · −${fmtAnchor(p.withdrawn, anchorCurrency)} withdrawn`}
               </div>
@@ -249,7 +264,7 @@ export function SavingsView({
           <h2 className="text-[14px] font-semibold tracking-tight flex-1">History</h2>
           {pots.length > 1 && (
             <div role="group" aria-label="Filter by pot" className="flex gap-1 overflow-x-auto [scrollbar-width:none] -mx-1 px-1 max-w-full">
-              {[{ id: 'all', name: 'All pots' }, ...pots].map((p) => (
+              {[{ id: 'all', name: hasJar && hasCounted ? 'Total savings' : 'All pots' }, ...pots].map((p) => (
                 <button
                   key={p.id}
                   type="button"

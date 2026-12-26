@@ -48,25 +48,31 @@ function txToAnchor(t: FrozenTx): Promise<number | null> {
 async function kpisForRange(start: Date, end: Date) {
   const txs = await prisma.transaction.findMany({
     where: { date: { gte: start, lt: end } },
-    select: { ...FX_COLUMNS, type: true },
+    select: { ...FX_COLUMNS, type: true, category: { select: { includeInSavings: true } } },
   });
 
   // `savings` is the month's *net* saving: deposits minus withdrawals, so it can be
   // negative. A withdrawal is never income; it only offsets what was put aside.
-  let income = 0, expense = 0, savings = 0, withdrawn = 0, unconvertibleCount = 0;
+  // `setAside` is the same figure for jars (savings categories left out of total
+  // savings): not saving, but still money that left, so it comes off Net too.
+  let income = 0, expense = 0, savings = 0, withdrawn = 0, setAside = 0, unconvertibleCount = 0;
   for (const t of txs) {
     const amt = await txToAnchor(t);
     if (amt === null) { unconvertibleCount++; continue; }   // no FX path — surfaced, not silently dropped
     if (t.type === 'INCOME')  income  += amt;
     if (t.type === 'EXPENSE') expense += amt;
-    if (t.type === 'SAVINGS') savings += amt;
-    if (t.type === 'WITHDRAWAL') { savings -= amt; withdrawn += amt; }
+    if (t.type === 'SAVINGS' || t.type === 'WITHDRAWAL') {
+      const moved = t.type === 'SAVINGS' ? amt : -amt;
+      if (!t.category.includeInSavings) { setAside += moved; continue; }
+      savings += moved;
+      if (t.type === 'WITHDRAWAL') withdrawn += amt;
+    }
   }
 
-  const net = income - expense - savings;
-  const incomeUsedPct = income > 0 ? Math.max(0, Math.round(((expense + savings) / income) * 100)) : 0;
+  const net = income - expense - savings - setAside;
+  const incomeUsedPct = income > 0 ? Math.max(0, Math.round(((expense + savings + setAside) / income) * 100)) : 0;
 
-  return { income, expense, savings, withdrawn, net, incomeUsedPct, unconvertibleCount };
+  return { income, expense, savings, withdrawn, setAside, net, incomeUsedPct, unconvertibleCount };
 }
 
 // `monthKey` is a `YYYY-MM` string (e.g. AiInsight.monthCovered). Boundaries are
@@ -91,9 +97,10 @@ function utcMonthStart(now: Date, offset: number): Date {
 // The month boundaries are resolved by the callers and passed in as ISO strings so
 // they land in the cache key — a range computed from `new Date()` *inside* the
 // cached callback would freeze the current month into the entry.
+// Tagged with `categories` because `includeInSavings` splits savings from jars.
 const cachedKpisForRange = cachedAggregation(
-  ['kpis-for-range-v2'],
-  [CACHE_TAGS.transactions, CACHE_TAGS.fx],
+  ['kpis-for-range-v3'],
+  [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx],
   (startIso: string, endIso: string) => kpisForRange(new Date(startIso), new Date(endIso)),
 );
 
@@ -513,7 +520,7 @@ async function categoriesWithStats() {
 // `Category` has no date columns and both aggregates are coerced to numbers above
 // (a raw `bigint` would not survive `JSON.stringify`), so the result is JSON-safe.
 const cachedCategoriesWithStats = cachedAggregation(
-  ['categories-with-stats-v3'],
+  ['categories-with-stats-v4'],
   [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx],
   categoriesWithStats,
 );
@@ -805,7 +812,7 @@ type SavingsStatGroup = {
 
 async function savingsSummary(todayMonth: string): Promise<SavingsSummary> {
   const [pots, groups] = await Promise.all([
-    prisma.category.findMany({ where: { kind: 'SAVINGS' }, select: { id: true, name: true, color: true }, orderBy: { name: 'asc' } }),
+    prisma.category.findMany({ where: { kind: 'SAVINGS' }, select: { id: true, name: true, color: true, includeInSavings: true }, orderBy: { name: 'asc' } }),
     prisma.$queryRaw<SavingsStatGroup[]>`
       SELECT to_char(t."date", 'YYYY-MM') AS month, t."categoryId", t."type"::text AS type,
              t."currency", t."fxRate", t."fxAnchor",
@@ -833,7 +840,7 @@ async function savingsSummary(todayMonth: string): Promise<SavingsSummary> {
 // The current month is an argument so it lands in the cache key (rule 5c). The
 // result is plain numbers and strings, so it survives the JSON round trip as is.
 const cachedSavingsSummary = cachedAggregation(
-  ['savings-summary-v1'],
+  ['savings-summary-v2'],
   [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx],
   savingsSummary,
 );

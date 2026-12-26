@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { balanceEffect } from '@/lib/categories/balance-effect'
+import { balanceEffect, savingsEffect } from '@/lib/categories/balance-effect'
 import type { CategoryKindName } from '@/lib/transactions/type'
 import { CATEGORY_COLORS, freeCategoryColors, parseHexColor } from '@/lib/colors'
 import { fmtAnchor } from '@/lib/format'
@@ -32,6 +32,7 @@ export interface CategoryRow {
   color: string
   kind: CategoryKindName
   includeInBalance: boolean
+  includeInSavings: boolean
   txCount: number
   txTotalHUF: number
   rules: AutoFileRule[]
@@ -109,6 +110,7 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
   const [name, setName] = useState(saved?.name ?? '')
   const [nameError, setNameError] = useState<string | null>(null)
   const [includeInBalance, setIncludeInBalance] = useState(saved?.includeInBalance ?? true)
+  const [includeInSavings, setIncludeInSavings] = useState(saved?.includeInSavings ?? true)
   // Always a valid colour, so the avatar never flickers while a hex is half typed.
   const [color, setColor] = useState(() => saved?.color.toUpperCase() ?? firstFree(target.kind) ?? CATEGORY_COLORS[0].hex)
   const [hexText, setHexText] = useState<string>(color)
@@ -125,8 +127,11 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
   const hexInvalid = parseHexColor(hexText) === null
   const clash = hexInvalid ? undefined : used.get(color)
 
-  const effect = saved && balanceEffect({
+  const balanceChange = saved && balanceEffect({
     kind: saved.kind, total: saved.txTotalHUF, saved: saved.includeInBalance, next: includeInBalance,
+  })
+  const savingsChange = saved?.kind === 'SAVINGS' && savingsEffect({
+    total: saved.txTotalHUF, saved: saved.includeInSavings, next: includeInSavings,
   })
 
   function applyColor(hex: string) {
@@ -170,7 +175,7 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
       return
     }
     startTransition(async () => {
-      const result = await upsertCategory({ id: saved?.id, name: trimmed, color, kind, includeInBalance })
+      const result = await upsertCategory({ id: saved?.id, name: trimmed, color, kind, includeInBalance, includeInSavings })
       if ('error' in result) {
         setNameError(result.error)
         nameRef.current?.focus()
@@ -293,22 +298,23 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
         <section aria-labelledby={`${id}-options`} className="space-y-1">
           <h3 id={`${id}-options`} className="text-[13px] font-medium leading-5">Options</h3>
           <div>
-            <div className="flex min-h-[52px] items-center justify-between gap-4">
-              <div>
-                <Label htmlFor={`${id}-balance`} className="text-[13px] font-normal leading-[19px] text-foreground">Include in balance</Label>
-                <div id={`${id}-balance-about`} className="text-[12px] leading-[17px] text-muted-foreground">Counts toward your running balance</div>
-              </div>
-              <Switch
-                id={`${id}-balance`}
-                aria-describedby={`${id}-balance-about`}
-                checked={includeInBalance}
-                onCheckedChange={setIncludeInBalance}
+            <OptionSwitch
+              id={`${id}-balance`}
+              label="Include in balance"
+              about="Counts toward your running balance"
+              checked={includeInBalance}
+              onChange={setIncludeInBalance}
+              effect={balanceChange && <><span className="text-foreground">{fmtAnchor(balanceChange.amount, anchorCurrency)}</span> {balanceChange.text}</>}
+            />
+            {kind === 'SAVINGS' && (
+              <OptionSwitch
+                id={`${id}-savings`}
+                label="Include in savings"
+                about="Counts toward your total savings"
+                checked={includeInSavings}
+                onChange={setIncludeInSavings}
+                effect={savingsChange && <><span className="text-foreground">{fmtAnchor(savingsChange.amount, anchorCurrency)}</span> {savingsChange.text}</>}
               />
-            </div>
-            {effect && (
-              <p role="status" className="tabular pb-3 text-[12px] leading-[17px] text-muted-foreground">
-                <span className="text-foreground">{fmtAnchor(effect.amount, anchorCurrency)}</span> {effect.text}
-              </p>
             )}
             {/* A rule needs a saved category to point at. */}
             {saved && <AutoFileRules categoryId={saved.id} initialRules={saved.rules} />}
@@ -337,6 +343,29 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
         </Button>
       </div>
     </form>
+  )
+}
+
+/** One switch under Options, with what flipping it does to figures already there. */
+function OptionSwitch({ id, label, about, checked, onChange, effect }: {
+  id: string
+  label: string
+  about: string
+  checked: boolean
+  onChange: (next: boolean) => void
+  effect?: ReactNode
+}) {
+  return (
+    <>
+      <div className="flex min-h-[52px] items-center justify-between gap-4">
+        <div>
+          <Label htmlFor={id} className="text-[13px] font-normal leading-[19px] text-foreground">{label}</Label>
+          <div id={`${id}-about`} className="text-[12px] leading-[17px] text-muted-foreground">{about}</div>
+        </div>
+        <Switch id={id} aria-describedby={`${id}-about`} checked={checked} onCheckedChange={onChange} />
+      </div>
+      {effect && <p role="status" className="tabular pb-3 text-[12px] leading-[17px] text-muted-foreground">{effect}</p>}
+    </>
   )
 }
 

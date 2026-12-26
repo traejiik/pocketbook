@@ -292,7 +292,8 @@ function contextLines(s: InsightSnapshot, money: (n: number) => string, sixMonth
   if (sixMonthAverage !== null) {
     // "After savings" on both sides: the figures block states income minus
     // expenses, and a bare "net" beside it invites the model to conflate the two.
-    lines.push(`  Six-month average net after savings: ${money(sixMonthAverage)}; this month, after savings: ${money(kpis.net)}.`)
+    const after = kpis.setAside === 0 ? 'after savings' : 'after savings and jars'
+    lines.push(`  Six-month average net ${after}: ${money(sixMonthAverage)}; this month, ${after}: ${money(kpis.net)}.`)
   }
   if (s.committed.monthlyExpenses > 0) {
     lines.push(`  Fixed monthly commitments: ${money(s.committed.monthlyExpenses)} of this month's ${money(kpis.expense)} in expenses.`)
@@ -327,8 +328,15 @@ export function buildPromptFromSnapshot(
   // With no savings the two net figures are identical, and spelling out the
   // savings caveat there just invites the model to explain a distinction the
   // month does not contain.
+  // A jar moves net without moving savings, so none of the explanations below would
+  // hold: name both, and let the jar's own line carry the amount.
   const netLines =
-    kpis.savings < 0
+    kpis.setAside !== 0
+      ? [
+          `  Income minus expenses: ${money(kpis.operatingNet)} — ${operatingNetNote}`,
+          `  Net after savings and jars: ${money(kpis.net)} — savings and jars are both counted here, so it differs from income minus expenses without any overspending`,
+        ]
+      : kpis.savings < 0
       ? [
           `  Income minus expenses: ${money(kpis.operatingNet)} — ${operatingNetNote}`,
           `  Net after savings: ${money(kpis.net)} — higher than income minus expenses because more was taken out of savings than put in; that money is not income`,
@@ -351,6 +359,11 @@ export function buildPromptFromSnapshot(
   const savingsLine = withdrawn > 0
     ? `  Savings, net of withdrawals: ${money(kpis.savings)} — ${money(kpis.savings + withdrawn)} put aside and ${money(withdrawn)} taken back out of savings, which is not income`
     : `  Savings put aside: ${money(kpis.savings)}${s.prev ? delta(kpis.savings, s.prev.savings) : ''}`
+  const jarLine = kpis.setAside === 0
+    ? null
+    : kpis.setAside > 0
+      ? `  Put into jars: ${money(kpis.setAside)} — set aside for a purpose, neither spending nor savings, so never add it to either`
+      : `  Taken back out of jars: ${money(-kpis.setAside)} — money set aside earlier, neither income nor savings`
   const rateLine = `  Savings rate: ${kpis.savingsRate}% of income`
   // Carry-over is a running total, not money earned this month; the wording keeps
   // the model from reading it as income or crediting the month with it.
@@ -361,6 +374,7 @@ export function buildPromptFromSnapshot(
     incomeLine,
     expenseLine,
     savingsLine,
+    ...(jarLine ? [jarLine] : []),
     ...netLines,
     rateLine,
     ...(balanceLine ? [balanceLine] : []),
@@ -435,6 +449,7 @@ export function buildPromptFromSnapshot(
       expenseLine,
       netLines[0],
       ...(s.verdict === 'strong' ? [savingsLine, netLines[1], rateLine] : []),
+      ...(jarLine ? [jarLine] : []),
       ...(balanceLine ? [balanceLine] : []),
     ]
     const context = lean ? [] : contextLines(s, money, trendNets.length >= 3 ? average : null)

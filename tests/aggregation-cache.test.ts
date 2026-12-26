@@ -144,16 +144,17 @@ describe('cache tag matrix', () => {
     mocks.registrations.find((r) => r.keyParts.includes(key))
 
   it.each([
-    ['kpis-for-range-v2', [CACHE_TAGS.transactions, CACHE_TAGS.fx]],
+    // `categories` because `includeInSavings` splits savings from jars.
+    ['kpis-for-range-v3', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
     ['expenses-by-category-for-range', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
     ['monthly-trend', [CACHE_TAGS.transactions, CACHE_TAGS.fx]],
     ['upcoming-renewals-v2', [CACHE_TAGS.recurring, CACHE_TAGS.categories, CACHE_TAGS.fx]],
-    ['categories-with-stats-v3', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
+    ['categories-with-stats-v4', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
     ['recurring-budget-summary-v2', [CACHE_TAGS.recurring, CACHE_TAGS.categories, CACHE_TAGS.fx]],
     // `categories` because `includeInBalance` filters the carry-over sum.
     ['cumulative-net-v3', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
     // `categories` because pots are SAVINGS-kind categories (names, colours, kind).
-    ['savings-summary-v1', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
+    ['savings-summary-v2', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
   ])('%s is invalidated by the right tags', (key, tags) => {
     expect(registrationFor(key)?.options.tags).toEqual(tags)
   })

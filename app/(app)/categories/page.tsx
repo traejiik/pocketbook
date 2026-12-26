@@ -30,6 +30,7 @@ export default async function CategoriesPage() {
         color: c.color,
         kind: c.kind as 'INCOME' | 'EXPENSE' | 'SAVINGS',
         includeInBalance: c.includeInBalance,
+        includeInSavings: c.includeInSavings,
         txCount: c.txCount,
         txTotalHUF: c.txTotalHUF,
         rules: rulesByCategory.get(c.id) ?? [],

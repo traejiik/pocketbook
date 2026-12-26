@@ -11,6 +11,7 @@ export const august: InsightSnapshot = {
     expense: 468_482,
     savings: 50_000,
     withdrawn: 0,
+    setAside: 0,
     net: 66_658,
     operatingNet: 116_658,
     savingsRate: 9,
