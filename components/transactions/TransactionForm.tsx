@@ -45,9 +45,11 @@ import {
 } from '@/components/ui/select';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Segmented } from '@/components/ui/segmented';
-import { KIND_TEXT, KindStrip } from '@/components/finance/KindStrip';
-import { TX_TYPES, isSavingsType, kindForType, signForType, type TxType } from '@/lib/transactions/type';
-import { groupAmountInput, parseAmountInput } from '@/lib/transactions/amount-input';
+import { AmountField } from '@/components/finance/AmountField';
+import { CategoryPills } from '@/components/finance/CategoryPills';
+import { KindStrip } from '@/components/finance/KindStrip';
+import { TX_TYPES, isSavingsType, kindForType, signForType } from '@/lib/transactions/type';
+import { parseAmountInput } from '@/lib/transactions/amount-input';
 import { potLine } from '@/lib/savings/pot-line';
 import { NOTE_MAX } from '@/lib/transactions/note';
 import { SHEET_RESOLVE_DELAY_MS, ruleOfferFor, sheetFiling, type RuleOffer } from '@/lib/categorise/sheet';
@@ -184,12 +186,6 @@ export function TransactionForm({
     }
   }, [open, editingTx, newType, reset]);
 
-  // The selected chip can sit outside the visible part of the scrolling row, so
-  // bring it into view when the sheet opens or the type changes the list.
-  // State, not a ref: the sheet mounts its content after `open` flips, and the
-  // scroll below has to run once the row is really there.
-  const [categoryRow, setCategoryRow] = useState<HTMLDivElement | null>(null);
-
   const type = watch('type');
   const currency = watch('currency');
   const amtStr = watch('amount');
@@ -199,10 +195,7 @@ export function TransactionForm({
   const recurringRuleId = watch('recurringRuleId');
   const logEarly = watch('logEarly');
 
-  // The amount reads as a figure: grouped at rest, as typed while it has focus.
-  const [amountFocused, setAmountFocused] = useState(false);
   const amountRef = useRef<HTMLInputElement | null>(null);
-  const amountText = amountFocused ? amtStr : groupAmountInput(amtStr ?? '');
 
   // A withdrawal books against a savings pot, so the strip and the chips follow
   // the type's *kind*; Deposit / Withdraw is a second switch under Savings.
@@ -211,15 +204,6 @@ export function TransactionForm({
   const eligibleCategories = categories.filter(c => c.kind === typeKind);
   const eligibleKey = eligibleCategories.map(c => c.id).join(',');
   const eligibleIds = useMemo(() => new Set(eligibleKey ? eligibleKey.split(',') : []), [eligibleKey]);
-
-  // Bring the selected pill into view in the one-line row (phones).
-  useEffect(() => {
-    const chip = categoryRow?.querySelector<HTMLElement>(`[data-category-chip="${categoryId}"]`);
-    if (!categoryRow || !chip) return;
-    const row = categoryRow.getBoundingClientRect();
-    const pill = chip.getBoundingClientRect();
-    categoryRow.scrollLeft += pill.left + pill.width / 2 - (row.left + row.width / 2);
-  }, [categoryRow, type, categoryId]);
 
   // Reset categoryId when type changes to a kind that doesn't include current selection
   useEffect(() => {
@@ -444,68 +428,35 @@ export function TransactionForm({
 
               {/* Amount: the sheet's headline. What it converts to and what it leaves
                   in the pot stack right under it, in that order. */}
-              <div>
-                <div className="flex items-center gap-2">
-                  <span aria-hidden className={cn('text-[40px] font-light leading-[52px]', KIND_TEXT[typeKind])}>
-                    {signForType(type) < 0 ? '−' : '+'}
-                  </span>
-                  <input
-                    id="tx-amount"
-                    name="amount"
-                    ref={el => { amountField.ref(el); amountRef.current = el; }}
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    placeholder="0"
-                    aria-label="Amount"
-                    aria-invalid={!!errors.amount}
-                    aria-describedby={cn(errors.amount && 'tx-amount-error', 'tx-amount-lines')}
-                    className={cn(
-                      'tabular h-[52px] min-w-0 flex-1 bg-transparent font-light tracking-[-0.02em] outline-hidden placeholder:text-muted-foreground',
-                      (amountText?.length ?? 0) > 11 ? 'text-[26px]' : (amountText?.length ?? 0) > 8 ? 'text-[34px]' : 'text-[44px]',
-                    )}
-                    value={amountText ?? ''}
-                    onFocus={() => setAmountFocused(true)}
-                    onBlur={() => setAmountFocused(false)}
-                    onChange={e => setValue('amount', e.target.value.replace(/[^0-9.,]/g, ''), { shouldValidate: !!errors.amount })}
-                  />
-                  <Select
-                    value={currency}
-                    onValueChange={v => v && setValue('currency', v as FormValues['currency'])}
-                  >
-                    <SelectTrigger aria-label="Currency" className="h-9! shrink-0 rounded-full pl-3 text-[13px] font-medium">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {['HUF', 'EUR', 'USD', 'GBP'].map(c => (
-                        <SelectItem key={c} value={c}>{c}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div id="tx-amount-lines" className="tabular text-[13px] leading-5 text-muted-foreground">
-                  {/* From the stored amount, so it holds still while the amount is edited. */}
-                  {editingTx?.original && (
-                    <div>
-                      Converted from <span className="text-foreground">{fmtOriginal(editingTx.original)}</span> at 1 {editingTx.original.currency} = {fmtOriginalRate(editingTx.amount, editingTx.original)} {editingTx.currency}
-                    </div>
-                  )}
-                  {currency !== anchorCurrency && anchorAmount !== null && (
-                    <div>
-                      {amtNum > 0 && <><span className="text-foreground">≈ {fmtAnchor(anchorAmount, anchorCurrency)}</span> at </>}
-                      1 {currency} = {rate.toFixed(2)} {anchorCurrency}
-                    </div>
-                  )}
-                  {pot && (
-                    <div role={pot.over ? 'alert' : undefined} className={pot.over ? 'text-destructive' : undefined}>
-                      {pot.prefix}<span className={pot.over ? undefined : 'text-foreground'}>{fmtAnchor(pot.amount, anchorCurrency)}</span> {pot.text}
-                    </div>
-                  )}
-                </div>
-                {errors.amount && (
-                  <p id="tx-amount-error" className="text-[11px] text-destructive">{errors.amount.message}</p>
+              <AmountField
+                id="tx-amount"
+                kind={typeKind}
+                sign={signForType(type) < 0 ? '−' : '+'}
+                value={amtStr ?? ''}
+                onChange={text => setValue('amount', text, { shouldValidate: !!errors.amount })}
+                currency={currency}
+                onCurrencyChange={v => setValue('currency', v)}
+                inputRef={el => { amountField.ref(el); amountRef.current = el; }}
+                error={errors.amount?.message}
+              >
+                {/* From the stored amount, so it holds still while the amount is edited. */}
+                {editingTx?.original && (
+                  <div>
+                    Converted from <span className="text-foreground">{fmtOriginal(editingTx.original)}</span> at 1 {editingTx.original.currency} = {fmtOriginalRate(editingTx.amount, editingTx.original)} {editingTx.currency}
+                  </div>
                 )}
-              </div>
+                {currency !== anchorCurrency && anchorAmount !== null && (
+                  <div>
+                    {amtNum > 0 && <><span className="text-foreground">≈ {fmtAnchor(anchorAmount, anchorCurrency)}</span> at </>}
+                    1 {currency} = {rate.toFixed(2)} {anchorCurrency}
+                  </div>
+                )}
+                {pot && (
+                  <div role={pot.over ? 'alert' : undefined} className={pot.over ? 'text-destructive' : undefined}>
+                    {pot.prefix}<span className={pot.over ? undefined : 'text-foreground'}>{fmtAnchor(pot.amount, anchorCurrency)}</span> {pot.text}
+                  </div>
+                )}
+              </AmountField>
 
               {/* Description */}
               <div className="space-y-1.5">
@@ -527,47 +478,17 @@ export function TransactionForm({
 
               {/* Category pills */}
               <div className="space-y-1.5">
-                {/* One horizontally scrolling row on phones — eleven chips wrap to four
-                    rows otherwise, pushing the rest of the form off screen. From md
-                    there is room to show them all at once. The pills are small, so
-                    each one's tap area reaches 6px past it, into the row's padding. */}
-                <div
-                  ref={setCategoryRow}
-                  role="group"
-                  aria-label={isWithdrawal ? 'Withdraw from' : typeKind === 'SAVINGS' ? 'Deposit to' : 'Category'}
-                  aria-describedby={errors.categoryId ? 'tx-category-error' : undefined}
-                  className="flex gap-1.5 overflow-x-auto -mx-5 px-5 py-1.5 -my-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:overflow-x-visible md:mx-0 md:px-0"
-                >
-                  {eligibleCategories.map(c => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      data-category-chip={c.id}
-                      aria-pressed={categoryId === c.id}
-                      onClick={() => pickCategory(c.id)}
-                      className={cn(
-                        'relative inline-flex shrink-0 items-center gap-1.5 h-8 px-3 xl:h-7 xl:px-2.5 rounded-full border text-[12.5px] xl:text-[12px] transition-colors before:absolute before:inset-x-0 before:-inset-y-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-                        categoryId === c.id
-                          ? 'border-ring/70 bg-ring/12 text-foreground'
-                          : suggestedId === c.id
-                            ? 'border-dashed border-ring/60 bg-transparent text-foreground'
-                            : 'border-border bg-transparent text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      <span
-                        className="size-1.5 rounded-full shrink-0"
-                        style={{ background: c.color }}
-                      />
-                      {c.name}
-                      {isWithdrawal && (
-                        <span className="tabular text-muted-foreground">· {fmtAnchor(potBalances[c.id] ?? 0, anchorCurrency)}</span>
-                      )}
-                      {suggestedId === c.id && categoryId !== c.id && (
-                        <span className="text-[10.5px] text-muted-foreground">· Suggested</span>
-                      )}
-                    </button>
-                  ))}
-                </div>
+                <CategoryPills
+                  label={isWithdrawal ? 'Withdraw from' : typeKind === 'SAVINGS' ? 'Deposit to' : 'Category'}
+                  categories={eligibleCategories}
+                  value={categoryId}
+                  onPick={pickCategory}
+                  suggestedId={suggestedId}
+                  extra={isWithdrawal ? c => (
+                    <span className="tabular text-muted-foreground">· {fmtAnchor(potBalances[c.id] ?? 0, anchorCurrency)}</span>
+                  ) : undefined}
+                  errorId={errors.categoryId ? 'tx-category-error' : undefined}
+                />
                 {autoFiled && autoFiled.categoryId === categoryId && (
                   <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
                     <Wand2 className="w-3.5 h-3.5 shrink-0" aria-hidden />

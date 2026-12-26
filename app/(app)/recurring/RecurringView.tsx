@@ -1,48 +1,29 @@
 'use client'
 
-import { useState, useTransition, useEffect, useCallback, useMemo } from 'react'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
+import { useState, useTransition, useEffect, useCallback } from 'react'
 import { Plus, ArrowUpDown, Check, RepeatIcon, Calendar, RotateCcw, ChevronDown, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Segmented } from '@/components/ui/segmented'
-import {
-  DEFAULT_BACKFILL_MONTHS,
-  MAX_BACKFILL_MONTHS,
-  planRecurringCatchUp,
-} from '@/lib/recurring/backfill'
 import type { RecurringBudgetSummary } from '@/lib/aggregations'
 import { monthlyEquivalent, parseDateOnly, type Cadence } from '@/lib/recurring/dates'
-import { cadenceLabel, cadenceLimits, isValidCadenceInterval, recurringCycleSchema } from '@/lib/recurring/cadence'
+import { cadenceLabel } from '@/lib/recurring/cadence'
+import { RecurringForm, type AnchorRates, type RecurringFormTarget } from '@/components/recurring/RecurringForm'
 import { RecurringRuleCard } from '@/components/recurring/RecurringRuleCard'
 import { AmountDisplay } from '@/components/finance/AmountDisplay'
 import { CalmCard } from '@/components/finance/CalmCard'
 import { RecurringBudget, CommitmentsLane } from './RecurringBudget'
-import {
-  Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter,
-} from '@/components/ui/sheet'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { PaginationControls } from '@/components/ui/pagination'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { DatePicker } from '@/components/ui/date-picker'
 import { toast } from 'sonner'
 import { notify } from '@/lib/ui-notify'
-import { upsertRecurringRule, archiveRecurringRule, unarchiveRecurringRule, deleteRecurringRule } from '@/server-actions/recurring'
-// The type comes straight from the library: a 'use server' file must export only
-// async functions, and re-exporting a type from one becomes a runtime value
-// export in the actions loader, which throws when the module is evaluated.
-import type { RecurringRuleInput } from '@/lib/recurring/create'
+import { archiveRecurringRule, unarchiveRecurringRule, deleteRecurringRule } from '@/server-actions/recurring'
 import { useFabContext } from '@/components/providers/fab-context'
-import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import type { CardRule } from '@/components/recurring/RecurringRuleCard'
-import { civilTodayUtc, fmtAnchor, fmtCur, fmtDate, todayIso } from '@/lib/format'
+import { civilTodayUtc, fmtAnchor, fmtCur, fmtDate } from '@/lib/format'
 import { hexToRgba } from '@/lib/colors'
+import type { CategoryKindName } from '@/lib/transactions/type'
 
 type Category = { id: string; name: string; color: string; kind: string }
 
@@ -69,50 +50,12 @@ interface Props {
   categories: Category[]
   budget: RecurringBudgetSummary
   anchorCurrency: string
+  rates: AnchorRates
 }
 
 function isCompletedInstallment(r: SerialisedRule) {
   return r.installmentTotal != null && (r.installmentPaid ?? 0) >= r.installmentTotal
 }
-
-const formSchema = z.object({
-  name: z.string().min(1),
-  amount: z.coerce.number().positive(),
-  currency: z.enum(['HUF', 'USD', 'EUR', 'GBP']),
-  cycle: recurringCycleSchema,
-  cycleInterval: z.coerce.number().int().min(1),
-  nextDue: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  anchorDay: z.coerce.number().int().min(1).max(31).optional(),
-  kind: z.enum(['INCOME', 'EXPENSE', 'SAVINGS']),
-  categoryId: z.string().min(1, 'Please select a category'),
-  hasInstallment: z.boolean(),
-  installmentPaid: z.coerce.number().int().min(0).optional(),
-  installmentTotal: z.coerce.number().int().min(1).optional(),
-  installmentEndsOn: z.string().optional(),
-  backfill: z.boolean(),
-  backfillMonths: z.coerce.number().int().min(1).max(MAX_BACKFILL_MONTHS),
-}).refine(({ cycle, cycleInterval }) => isValidCadenceInterval(cycle, cycleInterval), {
-  path: ['cycleInterval'],
-  message: 'Enter a valid interval for this unit.',
-})
-
-type FormInput = z.input<typeof formSchema>
-type FormValues = z.output<typeof formSchema>
-
-const CADENCE_PRESETS = [
-  { label: 'Weekly', cycle: 'WEEKLY', cycleInterval: 1 },
-  { label: 'Fortnightly', cycle: 'WEEKLY', cycleInterval: 2 },
-  { label: 'Monthly', cycle: 'MONTHLY', cycleInterval: 1 },
-  { label: 'Quarterly', cycle: 'MONTHLY', cycleInterval: 3 },
-  { label: 'Yearly', cycle: 'ANNUAL', cycleInterval: 1 },
-] as const
-
-function cadencePreset(cycle: Cadence['cycle'], interval: number) {
-  return CADENCE_PRESETS.find(preset => preset.cycle === cycle && preset.cycleInterval === interval)
-}
-
-const cadenceUnits = { WEEKLY: 'Weeks', MONTHLY: 'Months', ANNUAL: 'Years' } as const
-const weekdayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' })
 
 // Both sides are UTC midnights (the due date as stored, today as the viewer's
 // calendar day), so the difference is a whole number of days. Comparing local
@@ -130,51 +73,6 @@ function dayText(daysAway: number) {
 
 function ruleKindName(kind: 'INCOME' | 'EXPENSE' | 'SAVINGS') {
   return kind === 'INCOME' ? 'income' : kind === 'SAVINGS' ? 'savings' : 'expense'
-}
-
-function renderSegmentedField({
-  labelId,
-  label,
-  value,
-  options,
-  onChange,
-  columns,
-}: {
-  labelId: string
-  label: string
-  value: string
-  options: Array<{ label: string; value: string }>
-  onChange: (value: string) => void
-  columns?: number
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label id={labelId}>{label}</Label>
-      <div
-        role="group"
-        aria-labelledby={labelId}
-        className="grid gap-1 bg-secondary/70 rounded-[10px] p-[3px]"
-        style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}
-      >
-        {options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={value === option.value}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              'h-9 min-[1025px]:h-[30px] rounded-[8px] text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-              value === option.value
-                ? 'bg-card text-foreground font-medium shadow-pb-1'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
 }
 
 function CompactRuleRow({
@@ -295,16 +193,14 @@ function ArchivedCompactRow({
   )
 }
 
-export function RecurringView({ rules, archivedRules, categories, budget, anchorCurrency }: Props) {
+export function RecurringView({ rules, archivedRules, categories, budget, anchorCurrency, rates }: Props) {
   type SortKey = 'nextDue' | 'amountDesc' | 'amountAsc' | 'name'
   const [tab, setTab] = useState<'EXPENSE' | 'INCOME' | 'SAVINGS'>('EXPENSE')
   const [sortKey, setSortKey] = useState<SortKey>('nextDue')
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [editing, setEditing] = useState<SerialisedRule | null>(null)
+  const [target, setTarget] = useState<RecurringFormTarget | null>(null)
   const [showArchived, setShowArchived] = useState(false)
-  const [customCadence, setCustomCadence] = useState(false)
   const [isPending, startTransition] = useTransition()
-  const useBottomSheet = useIsMobile('(max-width: 1024px)', true)
 
   const restorable = archivedRules.filter((r) => !isCompletedInstallment(r))
   const completed  = archivedRules.filter(isCompletedInstallment)
@@ -341,81 +237,10 @@ export function RecurringView({ rules, archivedRules, categories, budget, anchor
   const savingsRules = rules.filter((r) => r.kind === 'SAVINGS')
   const ruleCountLabel = `${list.length} ${ruleKindName(tab)} rule${list.length === 1 ? '' : 's'}`
 
-  const { register, handleSubmit, watch, setValue, reset, formState: { errors } } = useForm<FormInput, unknown, FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      currency: 'HUF',
-      cycle: 'MONTHLY',
-      cycleInterval: 1,
-      kind: 'EXPENSE' as 'INCOME' | 'EXPENSE' | 'SAVINGS',
-      hasInstallment: false,
-      backfill: true,
-      backfillMonths: DEFAULT_BACKFILL_MONTHS,
-    },
-  })
-
-  const hasInstallment = watch('hasInstallment')
-  const watchInstallmentPaid = watch('installmentPaid')
-  const watchInstallmentTotal = watch('installmentTotal')
-  const currency      = watch('currency')
-  const cycle         = watch('cycle')
-  const interval      = Number(watch('cycleInterval'))
-  const kind          = watch('kind')
-  const categoryId    = watch('categoryId')
-  const nextDue       = watch('nextDue')
-  const installmentEndsOn = watch('installmentEndsOn')
-  const backfill      = watch('backfill')
-  const backfillMonths = watch('backfillMonths')
-  const amountValue   = watch('amount')
-  const ruleName      = watch('name')
-
-  // Catch-up only happens when a rule is created, and the planner is pure, so the
-  // sheet can show exactly what saving would log before anything is written.
-  const backfillPreview = useMemo(() => {
-    if (editing || !nextDue || !/^\d{4}-\d{2}-\d{2}$/.test(nextDue)) return null
-    const months = Number(backfillMonths)
-    if (!isValidCadenceInterval(cycle, interval)) return null
-    if (backfill && (!Number.isInteger(months) || months < 1 || months > MAX_BACKFILL_MONTHS)) return null
-    const paid = Number(watchInstallmentPaid) || 0
-    const installments = Number(watchInstallmentTotal) || null
-    if (hasInstallment && (!installments || paid > installments)) return null
-    const plan = planRecurringCatchUp({
-      name: ruleName || 'Rule',
-      amount: Number(amountValue) || 0,
-      currency: currency as 'HUF' | 'USD' | 'EUR' | 'GBP',
-      cycle,
-      cycleInterval: interval,
-      nextDue,
-      kind: kind as 'INCOME' | 'EXPENSE' | 'SAVINGS',
-      categoryId: categoryId || 'preview',
-      installmentPaid: hasInstallment ? paid : null,
-      installmentTotal: hasInstallment ? installments : null,
-      backfill,
-      backfillMonths: months,
-    })
-    return { count: plan.transactions.length, from: plan.transactions[0]?.date ?? null, to: plan.transactions.at(-1)?.date ?? null, nextDue: plan.nextDue }
-  }, [editing, nextDue, backfill, backfillMonths, cycle, interval, kind, currency, categoryId, ruleName, amountValue, hasInstallment, watchInstallmentPaid, watchInstallmentTotal])
-  const eligibleRuleCategories = useMemo(
-    () => categories.filter((c) => c.kind === kind),
-    [categories, kind],
-  )
-
-  useEffect(() => {
-    if (!eligibleRuleCategories.some((c) => c.id === categoryId)) {
-      setValue('categoryId', eligibleRuleCategories[0]?.id ?? '')
-    }
-  }, [categoryId, eligibleRuleCategories, setValue])
-
   const openNew = useCallback(() => {
-    setEditing(null)
-    setCustomCadence(false)
-    reset({
-      currency: 'HUF', cycle: 'MONTHLY', cycleInterval: 1, kind: tab as 'INCOME' | 'EXPENSE' | 'SAVINGS',
-      hasInstallment: false, nextDue: todayIso(),
-      backfill: true, backfillMonths: DEFAULT_BACKFILL_MONTHS,
-    })
+    setTarget((t) => ({ key: (t?.key ?? 0) + 1, kind: tab, rule: null }))
     setSheetOpen(true)
-  }, [tab, reset])
+  }, [tab])
 
   const { registerFabAction, clearFabAction } = useFabContext()
   useEffect(() => {
@@ -424,99 +249,28 @@ export function RecurringView({ rules, archivedRules, categories, budget, anchor
   }, [registerFabAction, clearFabAction, openNew])
 
   function openEdit(rule: SerialisedRule) {
-    setEditing(rule)
-    setCustomCadence(!cadencePreset(rule.cycle, rule.cycleInterval))
-    reset({
-      name: rule.name,
-      amount: rule.amount,
-      currency: rule.currency as 'HUF' | 'USD' | 'EUR' | 'GBP',
-      cycle: rule.cycle,
-      cycleInterval: rule.cycleInterval,
-      nextDue: rule.nextDue,
-      anchorDay: rule.cycle === 'WEEKLY' ? undefined : rule.anchorDay ?? parseDateOnly(rule.nextDue).getUTCDate(),
-      kind: rule.kind as 'INCOME' | 'EXPENSE' | 'SAVINGS',
-      categoryId: rule.categoryId,
-      hasInstallment: rule.installmentTotal != null,
-      installmentPaid: rule.installmentPaid ?? 0,
-      installmentTotal: rule.installmentTotal ?? undefined,
-      installmentEndsOn: rule.installmentEndsOn ?? undefined,
-      backfill: true, backfillMonths: DEFAULT_BACKFILL_MONTHS,
-    })
+    setTarget((t) => ({ key: (t?.key ?? 0) + 1, kind: rule.kind as CategoryKindName, rule }))
     setSheetOpen(true)
   }
 
-  function setCadence(newCycle: Cadence['cycle'], newInterval: number) {
-    if (newCycle === 'WEEKLY') setValue('anchorDay', undefined)
-    else if (editing && cycle === 'WEEKLY' && nextDue) {
-      const restoredDay = editing.cycle !== 'WEEKLY' && nextDue === editing.nextDue ? editing.anchorDay : null
-      setValue('anchorDay', restoredDay ?? parseDateOnly(nextDue).getUTCDate())
-    }
-    setValue('cycle', newCycle)
-    setValue('cycleInterval', newInterval)
+  async function onArchive(rule: { id: string; name: string }) {
+    await archiveRecurringRule(rule.id)
+    notify.success(`Archived ${rule.name}`)
+    setSheetOpen(false)
   }
 
-  function onSubmit(values: FormValues) {
-    const unchangedDerivedAnchor = editing?.anchorDay === null && editing.cycle === values.cycle
-      && editing.nextDue === values.nextDue && values.anchorDay === parseDateOnly(values.nextDue).getUTCDate()
-    const input: RecurringRuleInput = {
-      ...values,
-      id: editing?.id,
-      anchorDay: values.cycle === 'WEEKLY' || unchangedDerivedAnchor ? undefined : values.anchorDay,
-      scheduleSnapshot: editing ? {
-        cycle: editing.cycle,
-        cycleInterval: editing.cycleInterval,
-        nextDue: editing.nextDue,
-        anchorDay: editing.anchorDay,
-      } : undefined,
-      installmentSnapshot: editing ? {
-        installmentPaid: editing.installmentPaid,
-        installmentTotal: editing.installmentTotal,
-        installmentEndsOn: editing.installmentEndsOn,
-      } : undefined,
-      installmentPaid: values.hasInstallment ? values.installmentPaid : null,
-      installmentTotal: values.hasInstallment ? values.installmentTotal : null,
-      installmentEndsOn: values.hasInstallment && values.installmentEndsOn ? values.installmentEndsOn : null,
-      backfill: values.backfill,
-      backfillMonths: values.backfillMonths,
+  async function deleteRule(id: string, name: string) {
+    const result = await deleteRecurringRule(id)
+    if (result && 'error' in result) {
+      toast.error(result.error)
+      return
     }
-    startTransition(async () => {
-      const result = await upsertRecurringRule(input)
-      if ('error' in result) {
-        toast.error(result.error)
-        return
-      }
-      if (result.backfilledCount && result.backfilledFrom && result.backfilledTo) {
-        const range = result.backfilledFrom === result.backfilledTo
-          ? fmtDate(result.backfilledFrom, { short: true })
-          : `${fmtDate(result.backfilledFrom, { short: true })}–${fmtDate(result.backfilledTo, { short: true })}`
-        notify.success(`Added ${result.backfilledCount} catch-up transaction${result.backfilledCount === 1 ? '' : 's'} for ${range}.`)
-      } else {
-        notify.success(editing ? `Saved ${values.name}` : `Created ${values.name}`)
-      }
-      setSheetOpen(false)
-    })
-  }
-
-  function onArchive() {
-    if (!editing) return
-    const name = editing.name
-    startTransition(async () => {
-      await archiveRecurringRule(editing.id)
-      notify.success(`Archived ${name}`)
-      setSheetOpen(false)
-    })
+    notify.success(`Deleted ${name}`)
+    setSheetOpen(false) // no-op when invoked from the archived list
   }
 
   function onDelete(id: string, name: string) {
-    startTransition(async () => {
-      const result = await deleteRecurringRule(id)
-      if (result && 'error' in result) {
-        toast.error(result.error)
-        return
-      }
-      notify.success(`Deleted ${name}`)
-      setSheetOpen(false) // no-op when invoked from the archived list
-    })
+    startTransition(() => deleteRule(id, name))
   }
 
   function onRestore(id: string) {
@@ -707,241 +461,16 @@ export function RecurringView({ rules, archivedRules, categories, budget, anchor
         </div>
       )}
 
-      {/* Rule sheet */}
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent
-          side={useBottomSheet ? 'bottom' : 'right'}
-          className={cn(
-            'w-full mx-auto flex flex-col gap-0 p-0',
-            'max-h-[92dvh] max-w-[560px] !rounded-t-[24px]',
-            'min-[1025px]:mx-0 min-[1025px]:h-full min-[1025px]:max-h-none min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px] min-[1025px]:!rounded-none',
-          )}
-        >
-          <div className="flex justify-center pt-2.5 pb-1 min-[1025px]:hidden">
-            <div className="h-1.5 w-10 rounded-full bg-border" />
-          </div>
-          <SheetHeader className="px-5 pt-5 pb-4 border-b border-border shrink-0">
-            <SheetTitle>{editing ? 'Edit rule' : 'New recurring rule'}</SheetTitle>
-            <SheetDescription className="text-[11.5px]">
-              {editing ? editing.name : 'Subscriptions, installments and recurring income'}
-            </SheetDescription>
-          </SheetHeader>
-
-          <form onSubmit={handleSubmit(onSubmit)} className="px-5 space-y-4 py-5 flex-1 overflow-y-auto">
-            <div className="space-y-1.5">
-              <Label htmlFor="rule-name">Name</Label>
-              <Input id="rule-name" {...register('name')} placeholder="e.g. Spotify Family" aria-invalid={!!errors.name} aria-describedby={errors.name ? 'rule-name-error' : undefined} />
-              {errors.name && <p id="rule-name-error" className="text-[11px] text-destructive">{errors.name.message}</p>}
-            </div>
-
-            <div className="grid grid-cols-[1fr_116px] min-[1025px]:grid-cols-[1fr_110px] gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="rule-amount">Amount</Label>
-                <Input id="rule-amount" type="number" step="0.01" {...register('amount')} placeholder="0" />
-              </div>
-              <div className="space-y-1.5">
-                <Label id="rule-currency-label">Currency</Label>
-                <Select value={currency} onValueChange={(v) => v && setValue('currency', v as 'HUF' | 'USD' | 'EUR' | 'GBP')}>
-                  <SelectTrigger aria-labelledby="rule-currency-label" className="h-9! w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {['HUF', 'USD', 'EUR', 'GBP'].map((c) => (
-                      <SelectItem key={c} value={c}>{c}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {renderSegmentedField({
-              labelId: 'rule-cycle-label',
-              label: 'Cadence',
-              value: customCadence ? 'Custom' : cadencePreset(cycle, interval)?.label ?? 'Custom',
-              options: [...CADENCE_PRESETS.map(({ label }) => ({ label, value: label })), { label: 'Custom', value: 'Custom' }],
-              columns: 3,
-              onChange: (label) => {
-                const preset = CADENCE_PRESETS.find(option => option.label === label)
-                setCustomCadence(!preset)
-                if (preset) setCadence(preset.cycle, preset.cycleInterval)
-              },
-            })}
-            {customCadence && (
-              <div className="space-y-1.5">
-                <div className="grid grid-cols-[auto_5rem_minmax(0,1fr)] items-center gap-2">
-                  <Label htmlFor="rule-interval">Every</Label>
-                  <Input id="rule-interval" type="number" min={1} max={cadenceLimits[cycle]} step={1}
-                    className="h-9! tabular" aria-invalid={!!errors.cycleInterval}
-                    aria-describedby={errors.cycleInterval ? 'rule-interval-error' : undefined}
-                    {...register('cycleInterval')} />
-                  <Select value={cycle} onValueChange={(unit) => {
-                    if (unit) setCadence(unit, isValidCadenceInterval(unit, interval) ? interval : 1)
-                  }}>
-                    <SelectTrigger aria-label="Interval unit" className="h-9! w-full"><SelectValue>{cadenceUnits[cycle]}</SelectValue></SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(cadenceUnits).map(([unit, label]) => (
-                        <SelectItem key={unit} value={unit}>{label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                {errors.cycleInterval && (
-                  <p id="rule-interval-error" className="text-xs text-destructive">
-                    Enter a whole number from 1 to {cadenceLimits[cycle]}.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {renderSegmentedField({
-              labelId: 'rule-kind-label',
-              label: 'Kind',
-              value: kind,
-              options: [
-                { label: 'Expense', value: 'EXPENSE' },
-                { label: 'Income', value: 'INCOME' },
-                { label: 'Savings', value: 'SAVINGS' },
-              ],
-              onChange: (v) => setValue('kind', v as 'INCOME' | 'EXPENSE' | 'SAVINGS'),
-            })}
-
-            <div className="space-y-1.5">
-              <Label htmlFor="rule-nextdue">Next due</Label>
-              <DatePicker id="rule-nextdue" value={nextDue} onChange={(v) => {
-                if (editing && cycle !== 'WEEKLY' && v && v !== nextDue) {
-                  const defaultDay = parseDateOnly(v).getUTCDate()
-                  setValue('anchorDay', v === editing.nextDue ? editing.anchorDay ?? defaultDay : defaultDay)
-                }
-                setValue('nextDue', v)
-              }} />
-              {cycle === 'WEEKLY' && nextDue && (
-                <p className="text-xs text-muted-foreground">
-                  Charges land on {weekdayFormat.format(parseDateOnly(nextDue))}.
-                </p>
-              )}
-            </div>
-
-            {editing && cycle !== 'WEEKLY' && (
-              <div className="space-y-1.5">
-                <Label htmlFor="rule-anchor-day">Billing day</Label>
-                <Input id="rule-anchor-day" type="number" min={1} max={31} step={1}
-                  required aria-describedby="rule-anchor-day-help" aria-invalid={!!errors.anchorDay} {...register('anchorDay')} />
-                <p id="rule-anchor-day-help" className={cn('text-xs', errors.anchorDay ? 'text-destructive' : 'text-muted-foreground')}>
-                  {errors.anchorDay ? 'Enter a whole number from 1 to 31.' : 'Used after the next due date. Shorter months use their last day.'}
-                </p>
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label id="rule-category-label">Category</Label>
-              <Select value={categoryId} onValueChange={(v: string | null) => { if (v) setValue('categoryId', v) }}>
-                <SelectTrigger aria-labelledby="rule-category-label" aria-describedby={errors.categoryId ? 'rule-category-error' : undefined} className="h-9! w-full">
-                  <SelectValue placeholder="Select category">
-                    {categoryId
-                      ? (categories.find(c => c.id === categoryId)?.name ?? undefined)
-                      : undefined}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {eligibleRuleCategories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errors.categoryId && (
-                <p id="rule-category-error" className="text-[11px] text-destructive">{errors.categoryId.message}</p>
-              )}
-            </div>
-
-            {!editing && !hasInstallment && (
-              <div className="space-y-2 pt-1">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <Label htmlFor="rule-backfill" className="text-[13px] font-medium text-foreground">Log past charges</Label>
-                    <div className="text-[11px] text-muted-foreground mt-0.5">Add the payments this rule has already made</div>
-                  </div>
-                  <Switch
-                    id="rule-backfill"
-                    checked={backfill}
-                    onCheckedChange={(v) => setValue('backfill', v)}
-                  />
-                </div>
-                {backfill && (cycle !== 'ANNUAL' || interval !== 1) && (
-                  <div className="flex items-center justify-between gap-4">
-                    <Label htmlFor="rule-backfill-months" className="text-[12px] text-muted-foreground font-normal">
-                      How many months back
-                    </Label>
-                    <Input
-                      id="rule-backfill-months"
-                      type="number"
-                      min={1}
-                      max={MAX_BACKFILL_MONTHS}
-                      className="h-9! w-20 tabular"
-                      {...register('backfillMonths')}
-                    />
-                  </div>
-                )}
-                {backfillPreview && (
-                  <p className="text-[11.5px] text-muted-foreground tabular">
-                    {backfillPreview.count === 0
-                      ? `No past charges · first due ${fmtDate(backfillPreview.nextDue, { short: true })}`
-                      : `Logs ${backfillPreview.count} charge${backfillPreview.count === 1 ? '' : 's'} (${fmtDate(backfillPreview.from!, { short: true })}${backfillPreview.count > 1 ? ` – ${fmtDate(backfillPreview.to!, { short: true })}` : ''}) · next due ${fmtDate(backfillPreview.nextDue, { short: true })}`}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="flex items-center justify-between gap-4 pt-1">
-              <div>
-                <Label htmlFor="rule-installment" className="text-[13px] font-medium text-foreground">Installment plan</Label>
-                <div className="text-[11px] text-muted-foreground mt-0.5">Track a fixed number of payments</div>
-              </div>
-              <Switch
-                id="rule-installment"
-                checked={hasInstallment}
-                onCheckedChange={(v) => setValue('hasInstallment', v)}
-              />
-            </div>
-
-            {hasInstallment && (
-              <div className="space-y-3 p-3.5 rounded-[12px] bg-secondary/50 border border-border/60">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="rule-paid">Paid</Label>
-                    <Input id="rule-paid" type="number" {...register('installmentPaid')} placeholder="0" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="rule-total">Total</Label>
-                    <Input id="rule-total" type="number" {...register('installmentTotal')} placeholder="12" />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="rule-endson">Ends on</Label>
-                  <DatePicker id="rule-endson" value={installmentEndsOn ?? ''} onChange={(v) => setValue('installmentEndsOn', v)} />
-                </div>
-              </div>
-            )}
-          </form>
-
-          <SheetFooter className="flex flex-row gap-2 pl-[max(env(safe-area-inset-left),1.5rem)] pr-[max(env(safe-area-inset-right),1.5rem)] pt-4 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] border-t border-border shrink-0">
-            {editing && (
-              editing.hasTransactions ? (
-                <Button variant="destructive" size="sm" onClick={onArchive} type="button" disabled={isPending}>
-                  Archive
-                </Button>
-              ) : (
-                <Button variant="destructive" size="sm" onClick={() => onDelete(editing.id, editing.name)} type="button" disabled={isPending}>
-                  Delete
-                </Button>
-              )
-            )}
-            <Button variant="outline" size="sm" onClick={() => setSheetOpen(false)} type="button" className="ml-auto" disabled={isPending}>
-              Cancel
-            </Button>
-            <Button size="sm" onClick={handleSubmit(onSubmit)} type="button" disabled={isPending}>
-              {editing ? 'Save changes' : 'Create rule'}
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+      <RecurringForm
+        open={sheetOpen}
+        target={target}
+        categories={categories}
+        anchorCurrency={anchorCurrency}
+        rates={rates}
+        onClose={() => setSheetOpen(false)}
+        onArchive={onArchive}
+        onDelete={(rule) => deleteRule(rule.id, rule.name)}
+      />
     </div>
   )
 }
