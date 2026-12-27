@@ -51,10 +51,9 @@ CLAUDE.md
 /prisma/seed-dev.ts
 
 # self files
-/design-system/
 /PRODUCT.md
 /DESIGN.md
-/other
+/docs/other/
 
 # branding exports
 /docs/assets/branding/generated/
