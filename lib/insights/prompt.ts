@@ -86,7 +86,7 @@ Do not narrate the absence of data as if it were an event: there was no collapse
  *
  * Each one exists because every model tested on the August 2026 prompt — qwen3.5:4b,
  * granite4.2:3b and a third model under two runtimes — failed in the same two ways,
- * which points at the prompt rather than the model. See `other/docs/memory.md`.
+ * which points at the prompt rather than the model. See `docs/other/docs/memory.md`.
  */
 export type PromptVariants = {
   /**

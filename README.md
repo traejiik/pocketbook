@@ -324,7 +324,7 @@ prisma/               Schema, migrations, seed
 prisma.config.ts      Prisma 7 CLI config; required by runtime migrations
 seed/                 CSV bootstrap data (optional)
 scripts/              Ad-hoc import and maintenance scripts
-other/                Design reference, mockups, handoff notes
+docs/                 Releasing guide, screenshots and branding
 ```
 
 Deployment specifics live in [`DEPLOY.md`](DEPLOY.md).
