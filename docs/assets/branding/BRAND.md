@@ -86,5 +86,5 @@ The app UI stays on **Geist Sans** and Geist Mono (OFL). The wordmark is not set
 
 - **Tests run:** `svg_audit.py` scored 98–100/100 on every master, with no live text, rasters, filters or near-miss angles. I checked renders at 256, 64, 32 and 16 px on light and dark, and reviewed the favicons at 16, 32 and 48 px. The presentation board is at `generated/brand-presentation.html`; open it in a browser.
 - **Overlaps aren't merged.** In the wordmark, the stems, rings and diagonals are separate overlapping shapes in one colour. They render cleanly. Run a boolean union in Figma or Inkscape if a printer or embroiderer needs single outlines. No PDF, AI or EPS masters exist yet, for the same reason.
-- **Not yet applied to the app.** `components/shell/LogoMark.tsx` (it has 16/24/32/64 sizes, so use the small-cut path at 32 and below), `public/wordmark-{light,dark}.svg`, and the PWA icons and manifest in `public/` still carry the old gauge mark. The README `<picture>` points at those wordmark files.
+- **Applied to the app.** `components/shell/LogoMark.tsx` draws the symbol, using the small cut at 32 px and below. The favicons and PWA icons in `app/` and `public/icons/` and the README wordmarks (`public/wordmark-{light,dark}.svg`) carry this mark.
 - **Trademark:** no clearance search has been done. Get a professional search done before public or commercial use.
