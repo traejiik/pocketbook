@@ -132,8 +132,7 @@ cp .env.example .env
 # 2. Fill in .env (see the table below). Generate secrets with:
 #    openssl rand -base64 32   # PB_AUTH_SECRET
 
-# 3. Start the beta channel
-export PB_IMAGE_TAG=beta
+# 3. Start the latest stable release
 docker compose up -d
 
 # 4. On a fresh instance, find the [setup] block in the startup logs
@@ -332,11 +331,10 @@ Deployment specifics live in [`DEPLOY.md`](DEPLOY.md).
 
 ### Releases
 
-`main` is always deployable and protected — work happens on short-lived `feat/`·`fix/`·`chore/`
-branches that PR into `main` (PR checks must pass to merge). To ship, **bump the version in
-`package.json`** as part of the PR. On merge, CI tags `vX.Y.Z`, publishes a GitHub release, and
-builds + pushes the `ghcr.io/traejiik/pocketbook-web` image automatically — no manual tagging or
-releasing. PRs that don't change the version merge without cutting a release.
+Work happens on short-lived `feat/`, `fix/`, `docs/`, `test/` and `chore/` branches that PR into
+`development`, which is protected: the **Build and test** check must pass. Every merge rebuilds
+the rolling `beta` image. Pushing a `vX.Y.Z` tag on `development` publishes the stable image and
+the GitHub release. See [`docs/releasing.md`](docs/releasing.md).
 
 ---
 
