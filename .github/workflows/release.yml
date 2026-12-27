@@ -1,101 +1,96 @@
 name: Release
 
-# Two channels share this workflow:
-#
-#   main  → stable releases. A new package.json version cuts `vX.Y.Z`: the image
-#           is built and pushed first, and only then is the tag + GitHub release
-#           created, so a failed build never leaves a release without an image.
-#           Every push to main also opens (or refreshes) the sync PR into beta.
-#   beta  → rolling pre-release image. Every push rebuilds `:beta` and
-#           `:beta-<sha>`. No version bump, no tag, no GitHub release.
+# Pushing a `vX.Y.Z` tag on development cuts a release; see docs/releasing.md.
+# The image is pushed before the GitHub release is created, so a failed build
+# never leaves a release without an image.
 on:
   push:
-    branches: [main, beta]
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to rebuild the Docker image for, e.g. v3.1.0"
+        description: Existing release tag whose image should be rebuilt, e.g. v3.5.0
         required: true
         type: string
 
+permissions:
+  contents: read
+
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
-  plan:
+  verify:
+    name: Verify tag
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    timeout-minutes: 5
     outputs:
-      channel: ${{ steps.plan.outputs.channel }}
       version: ${{ steps.plan.outputs.version }}
-      tag: ${{ steps.plan.outputs.tag }}
-      major_minor: ${{ steps.plan.outputs.major_minor }}
-      ref: ${{ steps.plan.outputs.ref }}
-      build: ${{ steps.plan.outputs.build }}
-      release: ${{ steps.plan.outputs.release }}
-
+      minor: ${{ steps.plan.outputs.minor }}
+      latest: ${{ steps.plan.outputs.latest }}
     steps:
-      - name: Checkout
+      - name: Check out tagged source
         uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 0
 
-      - name: Decide what to build
-        id: plan
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify tag belongs to development history
         run: |
-          out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
+          git fetch origin development
+          git merge-base --is-ancestor HEAD origin/development
 
-          # Manual rebuild of an existing stable release's image.
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            TAG="${{ inputs.tag }}"
-            if ! gh release view "$TAG" >/dev/null 2>&1; then
-              echo "::error::Release $TAG does not exist — nothing to rebuild."
-              exit 1
-            fi
-            VERSION="${TAG#v}"
-            out channel stable; out version "$VERSION"; out tag "$TAG"
-            out major_minor "$(echo "$VERSION" | cut -d. -f1-2)"
-            out ref "$TAG"; out build true; out release false
-            exit 0
-          fi
+      - name: Require an existing release for a rebuild
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$RELEASE_TAG" --json tagName
 
-          # Rolling beta: always build, never release.
-          if [[ "${{ github.ref_name }}" == "beta" ]]; then
-            out channel beta; out ref "$GITHUB_SHA"; out build true; out release false
-            exit 0
-          fi
-
-          # main: release only when package.json names a version not yet released.
-          VERSION="$(jq -r .version package.json)"
-          TAG="v$VERSION"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "$TAG already released — nothing to build."
-            out channel stable; out build false; out release false
-            exit 0
-          fi
-          if [[ "$VERSION" == *-* ]]; then
-            echo "::error::main only releases stable versions; package.json is $VERSION. Set the final version before merging beta into main."
+      # `X.Y` and `latest` follow the newest stable release, so neither a
+      # prerelease nor a rebuild of an older version can move them.
+      - name: Choose the image tags
+        id: plan
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$RELEASE_TAG is not a vMAJOR.MINOR.PATCH tag."
             exit 1
           fi
-          out channel stable; out version "$VERSION"; out tag "$TAG"
-          out major_minor "$(echo "$VERSION" | cut -d. -f1-2)"
-          out ref "$GITHUB_SHA"; out build true; out release true
+          version="${RELEASE_TAG#v}"
+          minor="$(cut -d. -f1-2 <<< "$version")"
+          stable="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)"
+          newest="$(sed -n 1p <<< "$stable")"
+          newest_minor="$(awk -v prefix="v$minor." 'index($0, prefix) == 1 && !found { print; found = 1 }' <<< "$stable")"
+          {
+            echo "version=$version"
+            if [[ "$RELEASE_TAG" == "$newest_minor" ]]; then echo "minor=$minor"; else echo "minor="; fi
+            if [[ "$RELEASE_TAG" == "$newest" ]]; then echo "latest=true"; else echo "latest=false"; fi
+          } | tee -a "$GITHUB_OUTPUT"
 
-  docker:
-    needs: plan
-    if: needs.plan.outputs.build == 'true'
+  test:
+    name: Test
+    needs: verify
+    if: ${{ github.event_name == 'push' }}
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    name: Build and push image
+    needs: [verify, test]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.test.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
-
     steps:
-      - name: Checkout
+      - name: Check out tagged source
         uses: actions/checkout@v6
         with:
-          ref: ${{ needs.plan.outputs.ref }}
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Log in to GHCR
         uses: docker/login-action@v4
@@ -112,99 +107,50 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/traejiik/pocketbook-web
+          flavor: latest=false
           tags: |
-            type=raw,value=${{ needs.plan.outputs.version }},enable=${{ needs.plan.outputs.channel == 'stable' }}
-            type=raw,value=${{ needs.plan.outputs.major_minor }},enable=${{ needs.plan.outputs.channel == 'stable' }}
-            type=raw,value=latest,enable=${{ needs.plan.outputs.channel == 'stable' }}
-            type=raw,value=beta,enable=${{ needs.plan.outputs.channel == 'beta' }}
-            type=sha,prefix=beta-,enable=${{ needs.plan.outputs.channel == 'beta' }}
+            type=raw,value=${{ needs.verify.outputs.version }}
+            type=raw,value=${{ needs.verify.outputs.minor }},enable=${{ needs.verify.outputs.minor != '' }}
+            type=raw,value=latest,enable=${{ needs.verify.outputs.latest == 'true' }}
 
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
           context: .
           push: true
+          build-args: PB_VERSION=${{ needs.verify.outputs.version }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
 
   release:
-    needs: [plan, docker]
-    if: needs.plan.outputs.release == 'true'
+    name: Publish GitHub release
+    needs: [verify, image]
+    if: ${{ !cancelled() && needs.image.result == 'success' && github.event_name == 'push' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
-
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.verify.outputs.version }}
     steps:
-      - name: Create tag and GitHub release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+      - name: Generate changelog from merged pull requests
+        run: >-
+          gh api --method POST "repos/$GH_REPO/releases/generate-notes"
+          -f tag_name="$RELEASE_TAG" --jq '.body | sub("^\\s*(<!--.*?-->\\s*)+"; "")'
+          > "$RUNNER_TEMP/changelog.md"
+
+      - name: Publish GitHub release
         run: |
-          TAG="${{ needs.plan.outputs.tag }}"
-          gh release create "$TAG" --title "$TAG" --generate-notes --target "$GITHUB_SHA"
-
-  sync-beta:
-    # After every push to main, carry main into beta through a PR so the two never
-    # drift. Its `check` run starts as "action_required" because a bot opened the
-    # PR: approve it once on the PR (or `gh api -X POST …/actions/runs/<id>/approve`).
-    needs: [plan, release]
-    if: >-
-      always() && github.event_name == 'push' && github.ref_name == 'main' &&
-      needs.plan.result == 'success' && needs.release.result != 'failure'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Open or refresh the sync PR
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BRANCH: chore/sync-main-into-beta
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin beta
-
-          if git merge-base --is-ancestor origin/main origin/beta; then
-            echo "beta already contains main — nothing to sync."
-            exit 0
-          fi
-
-          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
-            git fetch origin "$BRANCH"
-            git switch -c "$BRANCH" "origin/$BRANCH"
-          else
-            git switch -c "$BRANCH" origin/beta
-          fi
-
-          CONFLICT=false
-          if ! git merge --no-ff --no-edit origin/main -m "Merge main into beta"; then
-            git merge --abort
-            CONFLICT=true
-          fi
-
-          if [[ "$CONFLICT" == "true" ]] && ! git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
-            # Publish main's tip so the PR exists; the conflict is resolved by hand
-            # by merging beta into this branch.
-            git switch -C "$BRANCH" origin/main
-          fi
-          git push origin "$BRANCH"
-
-          BODY="Brings the latest \`main\` into \`beta\` so the beta cycle builds on every stable fix and the next graduation PR doesn't conflict."$'\n\n'"Opened by a bot, so the PR check waits for approval: **Approve and run** under Checks, then merge."
-          if [[ "$CONFLICT" == "true" ]]; then
-            BODY="$BODY"$'\n\n'"**Conflicts with beta.** Check out \`$BRANCH\`, run \`git merge origin/beta\`, resolve, and push."
-          fi
-
-          if [[ -z "$(gh pr list --head "$BRANCH" --base beta --state open --json number --jq '.[].number')" ]]; then
-            gh pr create --base beta --head "$BRANCH" --title "chore: sync main into beta" --body "$BODY"
-          elif [[ "$CONFLICT" == "true" ]]; then
-            gh pr comment "$BRANCH" --body "New commits on main conflict with beta — merge \`origin/beta\` into \`$BRANCH\` and resolve."
-          fi
+          flags=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
+          {
+            cat "$RUNNER_TEMP/changelog.md"
+            printf '\n\n---\n\n**Image** `ghcr.io/traejiik/pocketbook-web:%s`.\n\n' "$VERSION"
+            printf '**Upgrade** after a backup; [DEPLOY.md](%s/%s/blob/%s/DEPLOY.md) has the steps.\n' \
+              "$GITHUB_SERVER_URL" "$GH_REPO" "$RELEASE_TAG"
+          } > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$RELEASE_TAG" --verify-tag --title "Pocketbook $RELEASE_TAG" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" "${flags[@]}"
