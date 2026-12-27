@@ -1,0 +1,46 @@
+name: PR policy
+
+on:
+  pull_request:
+    branches: [development, 'feat/phase-*']
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check branch name, title and changelog label
+        env:
+          BRANCH: ${{ github.head_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+
+          branch = os.environ['BRANCH']
+          title = os.environ['TITLE']
+          labels = set(json.loads(os.environ['LABELS']))
+          problems = []
+          if not re.fullmatch(r'(feat|fix|docs|test|chore)/[a-z0-9]+(?:[/-][a-z0-9]+)*', branch):
+              problems.append(
+                  f'Branch {branch!r} must be <type>/<topic>, with type feat, fix, docs, test or chore '
+                  'and a lowercase, hyphenated topic.')
+          if re.match(r'[A-Za-z]+(\([^)]*\))?!?:\s', title):
+              problems.append(
+                  'The title is a changelog entry: write it as a plain sentence, without a feat:-style prefix.')
+          elif not title or title[0].islower():
+              problems.append('Start the title with a capital letter, as a changelog entry.')
+          if not labels & {'enhancement', 'bug', 'documentation', 'skip-changelog'}:
+              problems.append('Add an enhancement, bug, documentation or skip-changelog label.')
+          if 'breaking' in labels and not labels & {'enhancement', 'bug'}:
+              problems.append('A breaking PR also needs an enhancement or bug label.')
+          if problems:
+              raise SystemExit('\n'.join(problems))
+          PY
