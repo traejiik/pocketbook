@@ -24,6 +24,10 @@ RUN esbuild scripts/owner.ts --bundle --platform=node --target=node24 --outfile=
 RUN esbuild runtime/supervisor.ts --bundle --platform=node --target=node24 --format=cjs --outfile=runtime/supervisor.js --external:@prisma/client && \
     esbuild runtime/scheduler.ts --bundle --platform=node --target=node24 --format=cjs --outfile=runtime/scheduler.js --external:@prisma/client && \
     esbuild runtime/notify-cli.ts --bundle --platform=node --target=node24 --format=cjs --outfile=runtime/notify-cli.js
+# The release tag is the only place a version is set; package.json stays at 0.0.0.
+# Late in the stage, so a new version does not invalidate the layers above.
+ARG PB_VERSION=0.0.0
+RUN PB_VERSION="$PB_VERSION" node -e "const fs = require('fs'); const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')); pkg.version = process.env.PB_VERSION; fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n')"
 RUN pnpm build
 
 # --- runner stage (final) ---
