@@ -1,8 +1,9 @@
 'use client'
 
-import { useId, useRef, useState, useTransition, type ReactNode, type RefObject } from 'react'
+import { useId, useRef, useState, useTransition, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import dynamic from 'next/dynamic'
-import { Pipette, Trash2, XIcon } from 'lucide-react'
+import { Grip, Pipette, Trash2, XIcon } from 'lucide-react'
 import { upsertCategory } from '@/server-actions/categories'
 import { AutoFileRules, type AutoFileRule } from '@/components/categories/AutoFileRules'
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
@@ -19,7 +20,7 @@ import { fmtAnchor } from '@/lib/format'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { cn } from '@/lib/utils'
 
-/** Only needed once the custom colour is opened, so it stays off the page's initial JS. */
+/** Only needed once a category sheet opens, so it stays off the page's initial JS. */
 const HexColorPicker = dynamic(
   () => import('react-colorful').then((m) => m.HexColorPicker),
   { ssr: false, loading: () => <Skeleton className="h-[176px] w-full rounded-md xl:h-[168px]" /> },
@@ -97,6 +98,8 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
   const saved = target.category
   const id = useId()
   const hexRef = useRef<HTMLInputElement>(null)
+  const pickerButtonRef = useRef<HTMLButtonElement>(null)
+  const swatchesButtonRef = useRef<HTMLButtonElement>(null)
   const [isPending, startTransition] = useTransition()
 
   /** Colours other categories of `kind` use, and who uses them. */
@@ -152,6 +155,16 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
     }
   }
 
+  /** Swap the swatches for the picker or back. Focus follows, since the side it was on goes inert. */
+  function swapColours(open: boolean) {
+    flushSync(() => {
+      setCustomOpen(open)
+      // A half-typed hex would otherwise stay wrong out of sight.
+      if (!open) setHexText(color)
+    })
+    ;(open ? swatchesButtonRef : pickerButtonRef).current?.focus({ preventScroll: true })
+  }
+
   function changeKind(next: CategoryKindName) {
     if (next === kind) return
     setKind(next)
@@ -169,7 +182,6 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
       return
     }
     if (hexInvalid) {
-      setCustomOpen(true)
       hexRef.current?.focus()
       return
     }
@@ -183,10 +195,6 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
       onClose()
     })
   }
-
-  const clashLine = clash && (
-    <p role="status" className="text-[12px] leading-[17px] text-warning">Also used by {clash}</p>
-  )
 
   return (
     <form
@@ -234,36 +242,52 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
           {nameError && <p id={`${id}-name-error`} role="alert" className="mt-1 text-[12px] text-destructive">{nameError}</p>}
         </div>
 
-        {/* Colour: the free swatches, then your own */}
+        {/* Colour: the free swatches, or the picker in their place (`.colour-swap` in globals.css) */}
         <div className="space-y-1">
-          <div role="group" aria-label="Colour" className="-mx-2 grid grid-cols-8">
-            {swatches.map((c) => (
-              <SwatchButton key={c.hex} label={c.name} pressed={color === c.hex} onClick={() => chooseColor(c.hex)}>
-                <span
-                  className="size-7 rounded-full xl:size-[26px]"
-                  style={{ background: c.hex, boxShadow: color === c.hex ? selectedRing(c.hex) : undefined }}
-                />
-              </SwatchButton>
-            ))}
-            <SwatchButton label="Pick your own colour" expanded={customOpen} onClick={() => setCustomOpen((o) => !o)}>
-              <span
-                className={cn(
-                  'grid size-7 place-items-center rounded-full xl:size-[26px]',
-                  // The icon sits on the colour itself, which is light or mid-tone in both themes.
-                  onSwatch ? 'border border-dashed border-muted-foreground/60 text-muted-foreground' : 'text-black/80',
-                )}
-                style={onSwatch ? undefined : { background: color, boxShadow: selectedRing(color) }}
+          <div
+            className="colour-swap"
+            data-open={customOpen || undefined}
+            style={{ '--rows': Math.floor(swatches.length / 8) + 1, '--dropper': swatches.length % 8 } as CSSProperties}
+          >
+            <div role="group" aria-label="Colour" inert={customOpen} className="colour-swap-grid -inset-x-2 grid grid-cols-8">
+              {swatches.map((c, i) => (
+                <SwatchButton
+                  key={c.hex}
+                  label={c.name}
+                  pressed={color === c.hex}
+                  onClick={() => chooseColor(c.hex)}
+                  className="colour-swap-swatch"
+                  style={towardDropper(i, swatches.length)}
+                >
+                  <span
+                    className="size-7 rounded-full xl:size-[26px]"
+                    style={{ background: c.hex, boxShadow: color === c.hex ? selectedRing(c.hex) : undefined }}
+                  />
+                </SwatchButton>
+              ))}
+              <SwatchButton
+                ref={pickerButtonRef}
+                label="Pick your own colour"
+                expanded={customOpen}
+                onClick={() => swapColours(true)}
+                className="colour-swap-dropper"
               >
-                <Pipette className="size-[13px]" aria-hidden />
-              </span>
-            </SwatchButton>
-          </div>
+                <span
+                  className={cn(
+                    'grid size-7 place-items-center rounded-full xl:size-[26px]',
+                    // The icon sits on the colour itself, which is light or mid-tone in both themes.
+                    onSwatch ? 'border border-dashed border-muted-foreground/60 text-muted-foreground' : 'text-black/80',
+                  )}
+                  style={onSwatch ? undefined : { background: color, boxShadow: selectedRing(color) }}
+                >
+                  <Pipette className="size-[13px]" aria-hidden />
+                </span>
+              </SwatchButton>
+            </div>
 
-          {customOpen && (
-            <div className="!mt-2 mb-2 space-y-2 rounded-[12px] border border-border p-3">
-              {/* `.category-picker` (globals.css) lays the hue bar beside the hex field. */}
-              <div className="category-picker relative">
-                <HexColorPicker color={color} onChange={(hex) => chooseColor(hex.toUpperCase())} />
+            <div inert={!customOpen} className="category-picker inset-x-0">
+              <HexColorPicker color={color} onChange={(hex) => chooseColor(hex.toUpperCase())} />
+              <div className="absolute right-0 bottom-0 flex gap-3">
                 <Input
                   ref={hexRef}
                   aria-label="Hex colour"
@@ -275,16 +299,28 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
                   autoComplete="off"
                   aria-invalid={hexInvalid}
                   aria-describedby={hexInvalid ? `${id}-hex-error` : undefined}
-                  className="absolute right-0 bottom-0 h-11 w-[104px] rounded-[12px] px-3 font-mono sm:text-[13px] xl:h-9"
+                  className="category-picker-hex h-11 w-[104px] px-3 font-mono sm:text-[13px] xl:h-9"
                 />
+                <button
+                  ref={swatchesButtonRef}
+                  type="button"
+                  aria-label="Back to swatches"
+                  title="Back to swatches"
+                  onClick={() => swapColours(false)}
+                  className="category-picker-back grid size-11 place-items-center rounded-[10px] bg-secondary text-secondary-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 xl:size-9"
+                >
+                  <Grip className="size-[18px]" aria-hidden />
+                </button>
               </div>
-              {clashLine}
-              {hexInvalid && (
-                <p id={`${id}-hex-error`} role="alert" className="text-[12px] leading-[17px] text-destructive">Use six digits, like #3FBF7F</p>
-              )}
             </div>
+          </div>
+
+          {clash && (
+            <p role="status" className="text-[12px] leading-[17px] text-warning">Also used by {clash}</p>
           )}
-          {!customOpen && clashLine}
+          {hexInvalid && (
+            <p id={`${id}-hex-error`} role="alert" className="text-[12px] leading-[17px] text-destructive">Use six digits, like #3FBF7F</p>
+          )}
           {hiddenCount > 0 && (
             <p className="tabular text-[12px] leading-[17px] text-muted-foreground">
               {swatches.length === 0
@@ -347,23 +383,35 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
 
 const selectedRing = (hex: string) => `0 0 0 2.5px hsl(var(--card)), 0 0 0 4.5px ${hex}`
 
+/** How far a swatch sits from the dropper, in cells: it leaves toward it and the nearest go first. */
+function towardDropper(index: number, dropper: number): CSSProperties {
+  const x = (dropper % 8) - (index % 8)
+  const y = Math.floor(dropper / 8) - Math.floor(index / 8)
+  return { '--x': x, '--y': y, '--far': Math.hypot(x, y).toFixed(2) } as CSSProperties
+}
+
 /** One 44px cell of the colour grid (40px from `xl`), around a smaller swatch. */
-function SwatchButton({ label, pressed, expanded, onClick, children }: {
+function SwatchButton({ ref, label, pressed, expanded, onClick, className, style, children }: {
+  ref?: Ref<HTMLButtonElement>
   label: string
   pressed?: boolean
   expanded?: boolean
   onClick: () => void
+  className?: string
+  style?: CSSProperties
   children: ReactNode
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-label={label}
       title={label}
       aria-pressed={pressed}
       aria-expanded={expanded}
       onClick={onClick}
-      className="grid h-11 place-items-center rounded-[10px] xl:h-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
+      style={style}
+      className={cn('grid h-11 place-items-center rounded-[10px] xl:h-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60', className)}
     >
       {children}
     </button>
