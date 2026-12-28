@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const entrypoint = readFileSync('entrypoint.sh', 'utf8')
@@ -70,5 +73,23 @@ describe('container entrypoint', () => {
 
   it('does not cache or read notification webhooks or an external sync secret', () => {
     expect(entrypoint).not.toMatch(/PB_DISCORD_WEBHOOK|PB_ALERT_WEBHOOK|PB_FX_SYNC_SECRET|FX_SYNC_SECRET/)
+  })
+
+  it('restores required values from the cache but forgets the retired name variables', () => {
+    const restore = entrypoint.slice(commandPosition('ENV_CACHE="'), commandPosition('if [ "${1:-}" = owner ]; then'))
+    const write = entrypoint.slice(commandPosition('write_env_cache() {'), commandPosition('if ! write_env_cache; then'))
+    const dir = mkdtempSync(join(tmpdir(), 'pb-env-cache-'))
+    const cache = join(dir, '.env-cache')
+    try {
+      writeFileSync(cache, 'AUTH_SECRET=cached\nPB_USER_DISPLAY_NAME=Owner\nPB_INSTANCE_NAME=Home\n')
+      const script = `say() { :; }\n${restore}\n${write}\nwrite_env_cache\nprintf '%s' "$restored"`
+      const env = { PATH: process.env.PATH ?? '', PB_ENV_CACHE: cache, AUTH_URL: 'https://pb.test' }
+      const restored = execFileSync('sh', ['-c', script], { env: env as unknown as NodeJS.ProcessEnv, encoding: 'utf8' })
+
+      expect(restored.trim()).toBe('AUTH_SECRET')
+      expect(readFileSync(cache, 'utf8')).toBe('AUTH_URL=https://pb.test\nAUTH_SECRET=cached\n')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
