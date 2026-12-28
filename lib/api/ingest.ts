@@ -3,7 +3,7 @@
 // whether the payment is a recurring charge; the route loads their inputs and
 // hands the result to the shared create core (`lib/transactions/create.ts`).
 
-import { z } from 'zod'
+import * as z from 'zod'
 import type { PrismaClient } from '@prisma/client'
 import { normaliseMerchant } from '@/lib/merchant'
 import { resolveCategory, ruleMatches, type ResolverContext } from '@/lib/categorise/resolve'

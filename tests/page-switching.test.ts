@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { renderToReadableStream } from 'react-dom/server.edge';
 import { createElement, Suspense } from 'react';
@@ -78,5 +78,17 @@ describe('AI card on the dashboard', () => {
     const reads = page.slice(page.indexOf('await Promise.all(['), page.indexOf('const anchor ='));
     expect(reads).not.toContain('pingPromise');
     expect(page).toContain('reachable={pingPromise}');
+  });
+});
+
+describe('browser bundle', () => {
+  it('imports zod as a namespace, since `{ z }` also ships every language of its messages', () => {
+    const files = ['app', 'components', 'lib', 'server-actions'].flatMap((dir) =>
+      readdirSync(path.join(process.cwd(), dir), { recursive: true, encoding: 'utf8' })
+        .filter((file) => /\.tsx?$/.test(file))
+        .map((file) => path.join(dir, file)),
+    );
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((file) => /import \{[^}]*\bz\b[^}]*\} from ['"]zod['"]/.test(source(file)))).toEqual([]);
   });
 });

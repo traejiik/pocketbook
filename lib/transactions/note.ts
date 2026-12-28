@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 
 /** Long enough for a short breakdown, short enough to stay a note. */
 export const NOTE_MAX = 500

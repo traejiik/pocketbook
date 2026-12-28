@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 
 export const JOB_IDS = ['backup', 'fx-sync', 'monthly-insight', 'recurring-sync'] as const
 export type JobId = (typeof JOB_IDS)[number]

@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 import { prisma } from '../prisma'
 import { lockRate, type FxLock } from '../fx'
 import { noteSchema } from '../transactions/note'
