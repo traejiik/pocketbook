@@ -11,7 +11,7 @@ import { SETTINGS_SECTIONS, siblingTransitionTypes, subNavIdForPath } from '@/co
  * above that, and the collapsed tablet rail has no room for a tree. One row
  * that scrolls sideways (same pattern as the transaction form's category
  * chips), so every tier switches sections the same way and nothing is hidden
- * behind the dock's More panel.
+ * behind the tab bar's More list.
  */
 export function SettingsSectionNav() {
   const pathname = usePathname();

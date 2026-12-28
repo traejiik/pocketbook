@@ -61,6 +61,8 @@
   /* Motion easings — theme-independent, so they live only here. */
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  /* A damped spring with a slight overshoot, for things that follow a finger. */
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.5, 1);
   --background: 240 12% 97%;
   --foreground: 240 9% 12%;
   --card: 0 0% 100%;
@@ -104,6 +106,13 @@
   --shadow-1: 0 1px 2px rgba(20, 22, 28, 0.06);
   --shadow-2: 0 8px 28px rgba(20, 22, 28, 0.14);
   --shadow-3: 0 18px 50px rgba(20, 22, 28, 0.16);
+}
+
+/* The same spring sampled properly, where the browser can take the samples. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(0, 0.033, 0.116, 0.226, 0.348, 0.469, 0.583, 0.684, 0.771, 0.844, 0.901, 0.946, 0.979, 1.002, 1.017, 1.026, 1.031, 1.032, 1.03, 1.027, 1.024, 1.02, 1.016, 1.013, 1.01, 1.007, 1);
+  }
 }
 
 /* ── Dark theme (v5, default) ── */
@@ -267,51 +276,6 @@
     color: hsl(var(--warning));
   }
 
-  /* Mobile dock: the arriving tab label expands the pill open. The animated
-     property is a grid track, not width — `width: auto` is not interpolatable,
-     so 0fr → 1fr is what lets a label of unknown width tween at all. The gap
-     lives on the inner span so the pill starts at icon width with no jump.
-     Remounting the element (keyed on the active id) is what replays this; the
-     outgoing label still goes on the tap, so a press never waits. */
-  @keyframes dock-label-in {
-    from {
-      grid-template-columns: 0fr;
-      opacity: 0;
-    }
-    to {
-      grid-template-columns: 1fr;
-      opacity: 1;
-    }
-  }
-
-  .dock-label {
-    display: grid;
-    grid-template-columns: 1fr;
-    animation: dock-label-in 200ms cubic-bezier(0.165, 0.84, 0.44, 1);
-  }
-
-  /* Two spans, not one: the clipper has to reach zero width, and padding on it
-     would floor the track at 8px and pop the pill open before it animates. The
-     gap therefore sits on the text inside the clipper, where it gets clipped. */
-  .dock-label > span {
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .dock-label > span > span {
-    display: block;
-    padding-left: 8px;
-    white-space: nowrap;
-  }
-
-  /* Under 375px the expanded pill cannot hold the longest label beside three
-     icon slots and Add, so the tinted pill alone marks the page. */
-  @media (max-width: 374px) {
-    .dock-label {
-      display: none;
-    }
-  }
-
   /* ── Motion ──
      Calm by design: one short settle as a page arrives, then the data draws
      itself from its baseline. Figures are never animated — a number that counts
@@ -458,6 +422,8 @@
 ::view-transition-group(shell-header),
 ::view-transition-group(shell-top-bar),
 ::view-transition-group(shell-dock-fade),
+::view-transition-group(shell-dock-list),
+::view-transition-group(shell-dock-add),
 ::view-transition-group(shell-dock) {
   animation: none;
   z-index: 100;
@@ -466,6 +432,8 @@
 ::view-transition-old(shell-header),
 ::view-transition-old(shell-top-bar),
 ::view-transition-old(shell-dock-fade),
+::view-transition-old(shell-dock-list),
+::view-transition-old(shell-dock-add),
 ::view-transition-old(shell-dock) {
   display: none;
 }
@@ -473,6 +441,8 @@
 ::view-transition-new(shell-header),
 ::view-transition-new(shell-top-bar),
 ::view-transition-new(shell-dock-fade),
+::view-transition-new(shell-dock-list),
+::view-transition-new(shell-dock-add),
 ::view-transition-new(shell-dock) {
   animation: none;
 }
@@ -533,6 +503,7 @@ html[data-drawn] .motion-pop {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 
@@ -607,8 +578,8 @@ html[data-drawn] .motion-pop {
   justify-content: center;
 }
 
-/* Phones carry the floating dock (MobileNav, below md): lift bottom toasts to
-   where the dock's More panel opens, just above the dock, instead of Sonner's
+/* Phones carry the floating tab bar (MobileNav, below md): lift bottom toasts to
+   where the tab bar's lists open, just above it, instead of Sonner's
    16px/24px offsets, which put them over it. Sonner sets `bottom` inline from
    its own offset variables, hence !important, as above. */
 @media (max-width: 767px) {
@@ -617,33 +588,172 @@ html[data-drawn] .motion-pop {
   }
 }
 
-/* The category form's colour picker (react-colorful). Its class names hold double
-   underscores, which Tailwind's arbitrary variants read as spaces, so it is styled
-   here. The hue bar shares the bottom row with the hex field: 44px tall on touch,
-   36px from xl, 104px wide, 12px away. */
-.category-picker {
+/* The category form's colours. The picker takes the swatches' place: they gather into
+   the dropper, which opens as the shade square, and come back the same way. Both
+   sides sit on the bottom edge of a box that eases between their heights, so the
+   sheet barely moves. */
+.colour-swap {
+  --cell: 44px;
   --hex-height: 44px;
+  --picker-height: calc(120px + 12px + var(--hex-height));
+  position: relative;
+  height: calc(var(--rows) * var(--cell));
+  transition: height 340ms var(--ease-out-quint);
+}
+.colour-swap[data-open] {
+  height: calc(var(--picker-height) + 12px);
+}
+.colour-swap-grid {
+  position: absolute;
+  bottom: 0;
+}
+.colour-swap[data-open] .colour-swap-grid {
+  visibility: hidden;
+  transition: visibility 0s 340ms;
+}
+.colour-swap-swatch {
+  transition:
+    opacity 180ms ease calc(60ms + var(--far) * 22ms),
+    transform 420ms var(--ease-spring) calc(40ms + var(--far) * 22ms);
+}
+.colour-swap[data-open] .colour-swap-swatch {
+  opacity: 0;
+  transform: translate(calc(var(--x) * 14px), calc(var(--y) * 14px)) scale(0.4);
+  transition:
+    opacity 140ms ease calc(var(--far) * 14ms),
+    transform 240ms cubic-bezier(0.4, 0, 0.7, 0.2) calc(var(--far) * 14ms);
+}
+.colour-swap-dropper {
+  transition:
+    opacity 160ms ease 40ms,
+    transform 320ms var(--ease-spring) 40ms;
+}
+.colour-swap[data-open] .colour-swap-dropper {
+  opacity: 0;
+  transform: scale(1.5);
+  transition:
+    opacity 160ms ease 90ms,
+    transform 260ms ease;
+}
+
+/* The picker itself (react-colorful). Its class names hold double underscores, which
+   Tailwind's arbitrary variants read as spaces, so it is styled here. The hue bar
+   shares the bottom row with the hex field and the way back, all on one centre line:
+   44px tall on touch, 36px from xl. */
+.category-picker {
+  position: absolute;
+  bottom: 8px;
+  visibility: hidden;
+  transition: visibility 0s 200ms;
+}
+.colour-swap[data-open] .category-picker {
+  visibility: visible;
+  transition: visibility 0s;
 }
 .category-picker .react-colorful {
   width: 100%;
-  height: calc(120px + 12px + var(--hex-height));
+  height: var(--picker-height);
 }
 .category-picker .react-colorful__saturation {
   border-bottom: 0;
   border-radius: 8px;
+  /* The dropper's centre, measured from the square: its column, on the grid's last row. */
+  transform-origin:
+    calc((100% + 16px) * (var(--dropper) + 0.5) / 8 - 8px)
+    calc(var(--picker-height) + 8px - var(--cell) / 2);
+  opacity: 0;
+  transform: scale(0.2);
+  transition:
+    opacity 130ms ease,
+    transform 200ms ease;
 }
+.colour-swap[data-open] .react-colorful__saturation {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 180ms ease 90ms,
+    transform 460ms var(--ease-spring) 90ms;
+}
+/* The handle keeps inside the bar, so the ends of the hue scale sit half a handle in. */
 .category-picker .react-colorful__hue {
   height: 12px;
-  margin: calc(12px + (var(--hex-height) - 12px) / 2) 116px calc((var(--hex-height) - 12px) / 2) 0;
+  margin: calc(12px + (var(--hex-height) - 12px) / 2) calc(104px + var(--hex-height) + 24px) calc((var(--hex-height) - 12px) / 2) 0;
+  background: none;
+}
+.category-picker .react-colorful__hue::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    hsl(0 100% 50%) 9px,
+    hsl(60 100% 50%) calc(9px + (100% - 18px) / 6),
+    hsl(120 100% 50%) calc(9px + (100% - 18px) / 3),
+    hsl(180 100% 50%) 50%,
+    hsl(240 100% 50%) calc(9px + (100% - 18px) * 2 / 3),
+    hsl(300 100% 50%) calc(9px + (100% - 18px) * 5 / 6),
+    hsl(360 100% 50%) calc(100% - 9px)
+  );
+  clip-path: inset(0 100% 0 0 round 999px);
+  transition: clip-path 0s 220ms;
+}
+.colour-swap[data-open] .react-colorful__hue::before {
+  clip-path: inset(0 round 999px);
+  transition: clip-path 420ms var(--ease-out-quint) 120ms;
+}
+.category-picker .react-colorful__hue .react-colorful__interactive {
+  inset: 0 9px;
+}
+/* A 12px bar is too thin to grab, so the whole row height takes the finger. */
+.category-picker .react-colorful__hue .react-colorful__interactive::before {
+  content: '';
+  position: absolute;
+  inset: calc((12px - var(--hex-height)) / 2) -9px;
 }
 .category-picker .react-colorful__pointer {
   width: 18px;
   height: 18px;
   border-width: 2px;
+  /* One `transform`, with the library's centring first, so the handle grows in
+     place. A separate `scale` is folded into this rule's transform by the build,
+     and the open state could then never undo it. */
+  transform: translate(-50%, -50%) scale(0);
+  transition: transform 120ms ease;
+}
+.colour-swap[data-open] .react-colorful__pointer {
+  transform: translate(-50%, -50%) scale(1);
+  transition: transform 360ms var(--ease-spring) 200ms;
+}
+.colour-swap[data-open] .react-colorful__interactive:focus .react-colorful__pointer {
+  transform: translate(-50%, -50%) scale(1.1);
+  transition: transform 120ms ease;
+}
+.category-picker-hex,
+.category-picker-back {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 110ms ease,
+    transform 0s 220ms;
+}
+.colour-swap[data-open] :is(.category-picker-hex, .category-picker-back) {
+  --after: 170ms;
+  opacity: 1;
+  transform: none;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease,
+    opacity 220ms ease var(--after),
+    transform 340ms var(--ease-out-quint) var(--after);
+}
+.colour-swap[data-open] .category-picker-back {
+  --after: 230ms;
 }
 @media (min-width: 1280px) {
-  .category-picker {
+  .colour-swap {
+    --cell: 40px;
     --hex-height: 36px;
   }
 }

@@ -6,12 +6,18 @@ type FabContextValue = {
   fabAction: (() => void) | null;
   registerFabAction: (fn: () => void) => void;
   clearFabAction: () => void;
+  /** A rule the Recurring page should open its sheet for: an id, or `new`. */
+  ruleRequest: string | null;
+  requestRule: (id: string | null) => void;
 };
 
 const FabContext = createContext<FabContextValue | null>(null);
 
 export function FabProvider({ children }: { children: ReactNode }) {
   const [fabAction, setFabAction] = useState<(() => void) | null>(null);
+
+  // Held here because the asker (the tab bar) is on another page when it asks.
+  const [ruleRequest, requestRule] = useState<string | null>(null);
 
   const registerFabAction = useCallback((fn: () => void) => {
     setFabAction(() => fn);
@@ -22,7 +28,7 @@ export function FabProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <FabContext.Provider value={{ fabAction, registerFabAction, clearFabAction }}>
+    <FabContext.Provider value={{ fabAction, registerFabAction, clearFabAction, ruleRequest, requestRule }}>
       {children}
     </FabContext.Provider>
   );

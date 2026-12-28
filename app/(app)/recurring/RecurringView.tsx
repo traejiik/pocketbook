@@ -242,16 +242,27 @@ export function RecurringView({ rules, archivedRules, categories, budget, anchor
     setSheetOpen(true)
   }, [tab])
 
-  const { registerFabAction, clearFabAction } = useFabContext()
+  const { registerFabAction, clearFabAction, ruleRequest, requestRule } = useFabContext()
   useEffect(() => {
     registerFabAction(openNew)
     return () => clearFabAction()
   }, [registerFabAction, clearFabAction, openNew])
 
-  function openEdit(rule: SerialisedRule) {
+  const openEdit = useCallback((rule: SerialisedRule) => {
     setTarget((t) => ({ key: (t?.key ?? 0) + 1, kind: rule.kind as CategoryKindName, rule }))
     setSheetOpen(true)
-  }
+  }, [])
+
+  // The phone tab bar can ask for a rule, or a new one, from any page.
+  useEffect(() => {
+    if (!ruleRequest) return
+    requestRule(null)
+    if (ruleRequest === 'new') return openNew()
+    const rule = rules.find((r) => r.id === ruleRequest)
+    if (!rule) return
+    setTab(rule.kind as CategoryKindName)
+    openEdit(rule)
+  }, [ruleRequest, requestRule, rules, openNew, openEdit])
 
   async function onArchive(rule: { id: string; name: string }) {
     await archiveRecurringRule(rule.id)
