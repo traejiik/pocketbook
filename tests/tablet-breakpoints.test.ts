@@ -64,7 +64,9 @@ describe('tablet breakpoint contract', () => {
     for (const label of ['Home', 'Transactions', 'Recurring', 'Savings']) {
       expect(mobileNav).toContain(`label: '${label}'`);
     }
-    expect(mobileNav).toContain('aria-label="Add transaction"');
+    // Add stays in its corner while a list is open, as that list's Close.
+    expect(mobileNav).toContain("aria-label={touch.open ? 'Close list' : 'Add transaction'}");
+    expect(mobileNav).not.toContain('inert={touch.open}');
     // Icons only, so every tab is named for screen readers, folded or not.
     expect(mobileNav).toContain("'aria-label': folded && on ? `Show navigation, ${label}` : label");
     // A folded bar must not take taps meant for the page beside the plate.

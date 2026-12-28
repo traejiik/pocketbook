@@ -36,6 +36,8 @@ const HOLD_MS = 340;
 /** How far off the bar a finger can stray before letting go does nothing. */
 const STRAY = 48;
 const LIST_ID = 'mobile-nav-list';
+/** `Touch.press` while a held finger is over Close, right of the last tab. */
+const ON_CLOSE = -2;
 
 type Category = { name: string; color: string };
 
@@ -54,7 +56,7 @@ interface MobileNavProps {
 }
 
 interface Touch {
-  /** Tab under the finger, or -1. */
+  /** Tab under the finger, `ON_CLOSE`, or -1. */
   press: number;
   /** The hold list, the tab it belongs to, and the row the finger is over. */
   open: boolean;
@@ -68,8 +70,8 @@ const AT_REST: Touch = { press: -1, open: false, tab: 1, hover: -1, slide: false
 
 /**
  * The phone's tab bar: icons in one row beside a round Add. Slide along it to
- * switch, hold a tab for what is recent there, and scroll down to fold it into
- * the current tab, so the page keeps the room.
+ * switch, hold a tab for what is recent there (Add is then its Close), and
+ * scroll down to fold it into the current tab, so the page keeps the room.
  */
 export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: MobileNavProps) {
   const pathname = usePathname();
@@ -154,6 +156,10 @@ export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: Mobil
     update({ open: false, press: -1, hover: -1, slide: false });
   }
 
+  function focusTab() {
+    nav.current?.querySelector<HTMLElement>(`[data-tab="${live.current.tab}"]`)?.focus({ preventScroll: true });
+  }
+
   function unfold() {
     fold.current = unfoldHere(fold.current);
     setFolded(false);
@@ -185,7 +191,7 @@ export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: Mobil
       if (e.key !== 'Escape') return;
       live.current = { ...live.current, open: false, press: -1, hover: -1, slide: false };
       setTouch(live.current);
-      nav.current?.querySelector<HTMLElement>(`[data-tab="${live.current.tab}"]`)?.focus({ preventScroll: true });
+      focusTab();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -231,10 +237,11 @@ export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: Mobil
     holdTimer.current = setTimeout(() => reveal(tab), HOLD_MS);
   }
 
-  /** The tab at a point, or -1 once the finger has clearly left the bar. */
+  /** The tab at a point, Close beside an open list, or -1 once the finger has clearly left the bar. */
   function tabAt(e: PointerEvent): number {
     const box = nav.current!.getBoundingClientRect();
     if (e.clientY < box.top - STRAY || e.clientY > box.bottom + STRAY) return -1;
+    if (live.current.open && e.clientX > box.right) return ON_CLOSE;
     if (folded) return active;
     return Math.max(0, Math.min(MORE_TAB, Math.floor(((e.clientX - box.left) / box.width) * (MORE_TAB + 1))));
   }
@@ -257,13 +264,16 @@ export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: Mobil
       const hover = row ? Number(row.dataset.holdItem) : -1;
       if (hover !== now.hover) update({ hover });
       // On the list, or in the gap on the way to it.
-      if (hover >= 0 || e.clientY < e.currentTarget.getBoundingClientRect().top) return;
+      if (hover >= 0 || e.clientY < e.currentTarget.getBoundingClientRect().top) {
+        if (now.press === ON_CLOSE) update({ press: -1 });
+        return;
+      }
     }
     const tab = tabAt(e);
     if (tab === live.current.press) return;
     if (tab < 0) {
       clearTimeout(holdTimer.current);
-      update({ press: -1 });
+      update({ press: tab });
     } else if (now.open && lists[tab].length > 0) {
       reveal(tab);
     } else {
@@ -279,8 +289,9 @@ export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: Mobil
     clearTimeout(holdTimer.current);
     const now = live.current;
     if (now.open) {
-      // Letting go on a row picks it; letting go anywhere else leaves the list up.
-      if (now.hover >= 0) pick(lists[now.tab][now.hover]);
+      // Letting go on a row picks it and on Close shuts it; anywhere else leaves the list up.
+      if (now.press === ON_CLOSE) shut();
+      else if (now.hover >= 0) pick(lists[now.tab][now.hover]);
     } else if (now.press < 0) {
       shut();
     } else if (folded) {
@@ -452,21 +463,51 @@ export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: Mobil
         onPick={pick}
       />
 
-      {/* Steps aside for the list, which opens over its corner. */}
-      <div
-        inert={touch.open}
-        className={cn(
-          'md:hidden fixed z-40 right-[max(env(safe-area-inset-right),0.875rem)] bottom-[calc(env(safe-area-inset-bottom)+1.125rem)] transition-opacity duration-[180ms] [view-transition-name:shell-dock-add]',
-          touch.open && 'pointer-events-none opacity-0',
-        )}
-      >
+      {/* While a list is open the plus turns into its Close, so the corner is never empty. */}
+      <div className="md:hidden fixed z-40 right-[max(env(safe-area-inset-right),0.875rem)] bottom-[calc(env(safe-area-inset-bottom)+1.125rem)] [view-transition-name:shell-dock-add]">
         <button
           type="button"
-          onClick={fabAction ?? onAdd}
-          aria-label="Add transaction"
-          className="motion-press grid size-14 place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          onClick={(e) => {
+            if (!touch.open) return (fabAction ?? onAdd)();
+            shut();
+            // From the keyboard, a second Enter should not land on Add.
+            if (e.detail === 0) focusTab();
+          }}
+          aria-label={touch.open ? 'Close list' : 'Add transaction'}
+          className={cn(
+            'motion-press relative grid size-14 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+            touch.open ? 'text-foreground' : 'text-primary-foreground',
+          )}
         >
-          <Plus className="size-6" />
+          <span
+            aria-hidden
+            className={cn(
+              'absolute inset-0 rounded-full border border-border shadow-pb-3',
+              touch.press === ON_CLOSE ? 'bg-accent' : 'bg-card',
+            )}
+            style={{
+              opacity: touch.open ? 1 : 0,
+              transform: `scale(${touch.press === ON_CLOSE ? 1.1 : 1})`,
+              transition: 'opacity 160ms ease, background-color 120ms ease, transform 420ms var(--ease-spring)',
+            }}
+          />
+          <span
+            aria-hidden
+            className="absolute inset-0 rounded-full bg-primary"
+            style={{
+              opacity: touch.open ? 0 : 1,
+              transform: `scale(${touch.open ? 0.72 : 1})`,
+              transition: 'opacity 180ms ease, transform 320ms var(--ease-out-quint)',
+            }}
+          />
+          <Plus
+            aria-hidden
+            className="relative size-6"
+            style={{
+              transform: `rotate(${touch.open ? 135 : 0}deg)`,
+              transition: 'transform 460ms var(--ease-spring), color 180ms ease',
+            }}
+          />
         </button>
       </div>
     </>
