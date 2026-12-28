@@ -74,7 +74,7 @@ docker compose logs -f pocketbook-web
 
 On each boot, `pocketbook-web` waits for PostgreSQL, then runs `prisma migrate deploy`, the idempotent seed, and the FX-lock backfill **only when needed**. `prisma/bootstrap-check.js` decides each step: migrations run when a migration folder has no finished row in `_prisma_migrations` (or one is stuck unfinished, so Prisma reports it); the seed runs when settings, a default FX pair or the Savings category is missing, or when `seed/transactions.csv` is present; the backfill runs when any transaction lacks a locked FX rate. Each skipped step logs `… up to date — skipping.`, and a failing check aborts startup under its usual stage name. Set `PB_FORCE_BOOTSTRAP=1` to run all three regardless. It then starts the supervisor, which places a blank line above and below the Next.js startup banner. If Next.js exits, the worker exits, or worker heartbeats stop, the supervisor terminates its sibling and exits so Docker restarts the service.
 
-After one successful boot, missing allowlisted configuration can be filled from `/data/.env-cache`; live environment values always win. Discord is never read from or copied into this cache.
+After one successful boot, missing allowlisted configuration can be filled from `/data/.env-cache`; live environment values always win. Discord is never read from or copied into this cache, and neither are the display and instance names, which are saved in Settings.
 
 ### First-run owner setup
 

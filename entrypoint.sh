@@ -139,9 +139,14 @@ export PB_POSTGRES_PASSWORD="${PB_POSTGRES_PASSWORD:-$POSTGRES_PASSWORD}"
 # environment is missing values restores them from there. A value delivered
 # by the environment always wins; the cache only fills gaps.
 # Delete the file on the host to invalidate it (rewritten on next good boot).
+#
+# Only list values the app still needs from the environment on every boot. A
+# restored value is written back below, so a retired key would be restored, and
+# reported as missing, forever. Keys dropped from this list are ignored here and
+# disappear from the file on the next boot.
 # ---------------------------------------------------------------------------
 ENV_CACHE="${PB_ENV_CACHE:-/data/.env-cache}"
-CACHE_KEYS="AUTH_URL AUTH_SECRET OLLAMA_BASE_URL PB_POSTGRES_PASSWORD PB_USER_DISPLAY_NAME PB_INSTANCE_NAME"
+CACHE_KEYS="AUTH_URL AUTH_SECRET OLLAMA_BASE_URL PB_POSTGRES_PASSWORD"
 
 STAGE="restore-env-cache"
 restored=""
