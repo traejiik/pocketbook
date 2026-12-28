@@ -1,8 +1,9 @@
 export const dynamic = 'force-dynamic'
 
+import { Suspense } from 'react'
 import Link from 'next/link'
 import { cookies } from 'next/headers'
-import { ChevronRight, Sparkles, ArrowRight, TriangleAlert } from 'lucide-react'
+import { ChevronRight, Sparkles, TriangleAlert } from 'lucide-react'
 import {
   getCurrentMonthKpis,
   getLastMonthKpis,
@@ -30,6 +31,7 @@ import { CalmCard, CalmCardHead } from '@/components/finance/CalmCard'
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
 import { ReviewDot } from '@/components/transactions/ReviewBar'
 import { paidAmountText } from '@/components/transactions/rows'
+import { AiCardStatus, AiCardStatusSkeleton } from '@/components/dashboard/AiCardStatus'
 import { SavingsCard } from '@/components/dashboard/SavingsCard'
 import { isSavingsType, typeGlyph } from '@/lib/transactions/type'
 import { DashboardChartSection } from './DashboardChartSection'
@@ -39,15 +41,16 @@ import { dismissOwnerNamesPrompt } from '@/server-actions/owner-names'
 import { ownerOrder } from '@/lib/owner/order'
 
 export default async function DashboardPage() {
-  // Fetch settings first so pingOllama can start as soon as the URL is known,
-  // overlapping with the remaining DB queries rather than running serially after them.
+  // The ping starts as soon as the URL is known and runs beside the queries, but
+  // nothing here awaits it: a host that is off takes 3s to give up, and only the
+  // AI card needs the answer. Settings failing is reported by the reads below.
   const settingsPromise = prisma.appSettings.findUnique({ where: { id: 'singleton' } })
-  const pingPromise = settingsPromise.then(s => pingOllama(s?.ollamaUrl ?? 'http://ollama:11434'))
+  const pingPromise = settingsPromise.then(s => pingOllama(s?.ollamaUrl ?? 'http://ollama:11434')).catch(() => false)
   const ownerNames = cookies().then(store => store.has(ownerNamesDismissalCookie)
     ? null
     : prisma.user.findFirst({ orderBy: ownerOrder, select: { displayName: true } }))
 
-  const [kpis, lastKpis, opening, balanceNet, balanceTrend, byCategory, lastMonthByCategory, upcoming, recentTx, trend6mo, lastInsight, insightCount, savings, settings, ollamaReachable, owner] = await Promise.all([
+  const [kpis, lastKpis, opening, balanceNet, balanceTrend, byCategory, lastMonthByCategory, upcoming, recentTx, trend6mo, lastInsight, insightCount, savings, settings, owner] = await Promise.all([
     getCurrentMonthKpis(),
     getLastMonthKpis(),
     getCurrentMonthOpeningBalance(),
@@ -62,7 +65,6 @@ export default async function DashboardPage() {
     getAiInsightCount(),
     getSavingsSummary(),
     settingsPromise,
-    pingPromise,
     ownerNames,
   ])
 
@@ -333,28 +335,9 @@ export default async function DashboardPage() {
             <span className="text-[14.5px] font-semibold tracking-tight whitespace-nowrap">AI Insights</span>
             <span className="mono text-[10.5px] text-muted-foreground ml-auto md:ml-2 lg:ml-auto min-w-0 truncate">{settings?.ollamaModel ?? 'No model picked'}</span>
           </div>
-          <div className="text-[12.5px] text-muted-foreground mt-2.5 md:mt-0 lg:mt-3 leading-relaxed flex-1 min-w-0 line-clamp-2 lg:line-clamp-none">
-            {!ollamaReachable
-              ? 'The Ollama endpoint is unreachable. Configure it in Settings to start generating insights.'
-              : insightCount > 0
-              ? `${insightCount} insight${insightCount === 1 ? '' : 's'} generated so far${lastInsightDate ? ` · last on ${lastInsightDate}` : ''}. Generate fresh commentary on where the money went.`
-              : 'No insights generated yet. Generate fresh commentary on where the money went.'}
-          </div>
-          {ollamaReachable ? (
-            <Link
-              href="/insights"
-              className="mt-4 md:mt-0 lg:mt-4 w-full md:w-auto md:px-5 lg:w-full lg:px-0 md:shrink-0 inline-flex items-center justify-center gap-2 h-11 md:h-10 lg:h-9 rounded-[12px] lg:rounded-[10px] bg-secondary/90 hover:bg-secondary text-foreground font-medium text-[13px] lg:text-[12px] motion-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-            >
-              Generate <ArrowRight className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
-            </Link>
-          ) : (
-            <Link
-              href="/settings/ai-insights"
-              className="mt-4 md:mt-0 lg:mt-4 w-full md:w-auto md:px-5 lg:w-full lg:px-0 md:shrink-0 inline-flex items-center justify-center gap-2 h-11 md:h-10 lg:h-9 rounded-[12px] lg:rounded-[10px] border border-border font-medium text-[13px] lg:text-[12px] hover:bg-accent motion-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-            >
-              Configure Ollama
-            </Link>
-          )}
+          <Suspense fallback={<AiCardStatusSkeleton />}>
+            <AiCardStatus reachable={pingPromise} insightCount={insightCount} lastInsightDate={lastInsightDate} />
+          </Suspense>
         </CalmCard>
 
         {/* All-time savings: last on every tier; details on /savings */}

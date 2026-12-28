@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { Sparkles, ChevronRight, ThumbsUp, ThumbsDown, RefreshCw, Calendar, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PaginationControls } from '@/components/ui/pagination';
@@ -45,6 +46,7 @@ function monthLabel(key: string): string {
 }
 
 export function InsightCard({ ollamaUrl, ollamaModel, history, currentMonth, defaultMonth }: Props) {
+  const router = useRouter();
   const [items, setItems] = useState<HistoryItem[]>(history);
   const [selectedMonth, setSelectedMonth] = useState(defaultMonth);
   const [model] = useState(ollamaModel);
@@ -115,6 +117,9 @@ export function InsightCard({ ollamaUrl, ollamaModel, history, currentMonth, def
           ...prev.filter(p => p.monthCovered !== month),
         ]);
         es.close();
+        // A stream cannot revalidate, so drop the pages remembered from before the
+        // note (`staleTimes`), or coming straight back here would show it missing.
+        router.refresh();
       }
     };
 
@@ -124,7 +129,7 @@ export function InsightCard({ ollamaUrl, ollamaModel, history, currentMonth, def
         : g);
       es.close();
     };
-  }, [model]);
+  }, [model, router]);
 
   const handleFeedback = async (value: 'helpful' | 'not-useful') => {
     if (gen?.id) await setInsightFeedback(gen.id, value);

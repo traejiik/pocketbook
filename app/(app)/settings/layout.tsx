@@ -1,4 +1,4 @@
-import { SectionTransition } from '@/components/shell/PageTransition';
+import { SectionTransition } from '@/components/shell/SectionTransition';
 import { SettingsSectionNav } from './SettingsSectionNav';
 
 // Shared frame for every settings subpage. The section chips live here so they
