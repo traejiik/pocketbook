@@ -6,6 +6,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { LayoutGrid, List, Repeat, PiggyBank, Plus, Menu, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fmtAnchor, fmtDate } from '@/lib/format';
@@ -205,6 +206,13 @@ export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: Mobil
     });
   }
 
+  /** Loads a tab's page while the finger is still down, so letting go finds it on its way. */
+  function warm(tab: number) {
+    const target = TABS[tab];
+    if (!target || folded || target.id === activeId) return;
+    router.prefetch(`/${target.id}`, { kind: PrefetchKind.FULL });
+  }
+
   function reveal(tab: number) {
     if (lists[tab].length === 0) return;
     update({ slide: live.current.open, open: true, tab, press: tab, hover: -1 });
@@ -254,6 +262,7 @@ export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: Mobil
     const tab = tabAt(e);
     update({ open: false, press: tab, slide: false });
     arm(tab);
+    warm(tab);
   }
 
   function onPointerMove(e: PointerEvent<HTMLElement>) {

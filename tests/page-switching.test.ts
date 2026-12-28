@@ -22,8 +22,15 @@ describe('switching pages', () => {
     for (const rule of leaving) expect(rule).not.toContain('reverse');
   });
 
-  it('keeps visited pages for 30 seconds', () => {
-    expect(nextConfig.experimental?.staleTimes?.dynamic).toBe(30);
+  it('keeps visited pages, and pages loaded ahead, for 30 seconds', () => {
+    expect(nextConfig.experimental?.staleTimes).toEqual({ dynamic: 30, static: 30 });
+  });
+
+  it('starts loading a tab on finger-down, before the choice is made on letting go', () => {
+    const nav = source('components/shell/MobileNav.tsx');
+    const down = nav.slice(nav.indexOf('function onPointerDown'), nav.indexOf('function onPointerMove'));
+    expect(down).toContain('warm(tab)');
+    expect(nav).toContain('PrefetchKind.FULL');
   });
 
   it('forgets them when an insight is saved, since a stream cannot revalidate', () => {
