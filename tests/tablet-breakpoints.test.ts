@@ -89,7 +89,7 @@ describe('tablet breakpoint contract', () => {
     expect(sidebar).toContain("item.id === 'renewals' && upcomingRenewalsCount > 0");
     expect(tabletRail).toContain("item.id === 'renewals' && upcomingRenewalsCount > 0");
 
-    // Named layers are lifted above a page that is fading out, and no two tiers
+    // Named layers are lifted above a Settings page that is leaving, and no two tiers
     // may share a name.
     const globals = source('app/globals.css');
     for (const name of ['shell-dock', 'shell-dock-fade', 'shell-dock-add', 'shell-dock-list']) {
@@ -146,7 +146,7 @@ describe('tablet breakpoint contract', () => {
     expect(dashboard).not.toContain('Next renewal');
 
     // AI card shows an adaptation of its real state — never the prototype's hardcoded sentence
-    expect(dashboard).toContain('Generate fresh commentary on where the money went');
+    expect(source('components/dashboard/AiCardStatus.tsx')).toContain('Generate fresh commentary on where the money went');
     expect(dashboard).not.toContain('tracking a strong net month');
 
     expect(chart).toContain('pt-9');
