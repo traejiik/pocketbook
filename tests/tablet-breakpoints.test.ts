@@ -57,59 +57,43 @@ describe('tablet breakpoint contract', () => {
     expect(sidebar).toContain('renewal-badge mono text-[10.5px] tabular');
     expect(sidebar).toContain('aria-label="Add transaction (N)"');
 
-    // The dock floats clear of the screen edge rather than banding the bottom.
+    // One row: five equal tabs, then a round Add with nothing reserved around it.
     expect(mobileNav).toContain(
-      'md:hidden fixed z-40 left-[max(env(safe-area-inset-left),0.875rem)] right-[max(env(safe-area-inset-right),0.875rem)] bottom-[calc(env(safe-area-inset-bottom)+1.125rem)] flex h-[60px] items-center gap-[2px] rounded-full',
+      'md:hidden fixed z-40 left-[max(env(safe-area-inset-left),0.875rem)] right-[calc(max(env(safe-area-inset-right),0.875rem)+66px)] bottom-[calc(env(safe-area-inset-bottom)+1.125rem)] grid h-14 grid-cols-5 touch-none',
     );
-    expect(mobileNav).toContain('Home');
-    expect(mobileNav).toContain('Transactions');
-    expect(mobileNav).toContain('Recurring');
-    expect(mobileNav).toContain('More');
-    // Add sits at the right, behind a hairline, not in the middle as a notch.
-    expect(mobileNav).toContain("moreExpanded ? EXPANDED_SLOT : REST_SLOT");
-    expect(mobileNav).toContain('shrink-0 w-px h-[22px] mx-[2px] bg-border');
+    for (const label of ['Home', 'Transactions', 'Recurring', 'Savings']) {
+      expect(mobileNav).toContain(`label: '${label}'`);
+    }
     expect(mobileNav).toContain('aria-label="Add transaction"');
-    // Only the active slot carries a label, and the label is what animates.
-    expect(mobileNav).toContain('className="dock-label"');
-    // No key on the label: remounting it replays the open animation, which is
-    // wanted when the slot expands from nothing and wrong when an already-open
-    // slot merely swaps text (Settings -> Close -> Categories).
-    expect(mobileNav).not.toContain('key={labelKey}');
-    // Closing the panel on click would land a frame before the route changes,
-    // so the dock would flash the page being left as active. Only a tap on the
-    // page you are already on closes explicitly — it fires no pathname effect.
-    expect(mobileNav).toContain('onClick={active ? () => setMoreOpen(false) : undefined}');
-    // On a More page the slot only ever swaps text, so it is pinned to the
-    // widest label it can hold rather than resizing under the thumb.
-    expect(mobileNav).toContain("deepItem && 'min-w-[100px]'");
-    // The More panel floats above the dock; it is no longer a bottom Sheet.
+    // Icons only, so every tab is named for screen readers, folded or not.
+    expect(mobileNav).toContain("'aria-label': folded && on ? `Show navigation, ${label}` : label");
+    // A folded bar must not take taps meant for the page beside the plate.
+    expect(mobileNav).toContain("folded && 'pointer-events-none'");
+    expect(mobileNav).toContain("folded && (on ? 'pointer-events-auto' : 'pointer-events-none')");
+    // The hold list floats above the bar, stays mounted so it can close back
+    // into its tab, and is out of reach until it opens. It is not a Sheet.
+    const holdList = source('components/shell/MobileNavList.tsx');
     expect(mobileNav).not.toContain('side="bottom"');
-    expect(mobileNav).toContain('bottom-[calc(env(safe-area-inset-bottom)+5.5rem)]');
+    expect(holdList).toContain('bottom-[calc(env(safe-area-inset-bottom)+5.125rem)]');
+    expect(holdList).toContain('inert={!open}');
     expect(mobileNav).toContain('aria-label="Close menu"');
-    expect(mobileNav).toContain('setMoreOpen(false);\n  }, [pathname]);');
+    // Rule 18: nothing here measures the viewport to choose a layout.
+    expect(mobileNav).not.toContain('innerWidth');
+    expect(holdList).not.toContain('innerWidth');
 
     // The renewals count rides Recurring on mobile only. The sidebar and rail
     // show Renewals as its own item, so there the badge stays put.
-    expect(mobileNav).toContain("item.id === 'recurring' && upcomingRenewalsCount > 0");
-    expect(mobileNav).not.toContain("item.id === 'renewals' && upcomingRenewalsCount > 0 &&");
+    expect(mobileNav).toContain("id === 'recurring' && upcomingRenewalsCount > 0");
     expect(sidebar).toContain("item.id === 'renewals' && upcomingRenewalsCount > 0");
     expect(tabletRail).toContain("item.id === 'renewals' && upcomingRenewalsCount > 0");
 
-    // The pill opens by tweening a grid track: `width: auto` cannot be
-    // interpolated, so a plain width transition would animate nothing. The
-    // clipper must carry no padding of its own or the track floors above zero
-    // and the pill pops open before it animates.
+    // Named layers are lifted above a page that is fading out, and no two tiers
+    // may share a name.
     const globals = source('app/globals.css');
-    expect(globals).toContain('@keyframes dock-label-in');
-    expect(globals).toContain('grid-template-columns: 0fr;');
-    expect(globals).toContain('grid-template-columns: 1fr;');
-    expect(globals).toContain('animation: dock-label-in 200ms cubic-bezier(0.165, 0.84, 0.44, 1);');
-    expect(globals).toMatch(/\.dock-label > span \{\s*min-width: 0;\s*overflow: hidden;\s*\}/);
-    expect(globals).toContain('.dock-label > span > span {');
-    // Below 375px the label is dropped in CSS, never by measuring the viewport
-    // in JS, which rule 18 forbids.
-    expect(globals).toContain('@media (max-width: 374px)');
-    expect(mobileNav).not.toContain('innerWidth');
+    for (const name of ['shell-dock', 'shell-dock-fade', 'shell-dock-add', 'shell-dock-list']) {
+      expect(occurrences(mobileNav + holdList, `[view-transition-name:${name}]`), name).toBe(1);
+      expect(globals).toContain(`::view-transition-group(${name})`);
+    }
 
     expect(mobileTopBar).toContain('md:hidden sticky top-0');
     expect(mobileTopBar).toContain('titleForPath(pathname)');

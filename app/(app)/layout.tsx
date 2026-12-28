@@ -4,18 +4,23 @@ import { SessionProvider } from 'next-auth/react';
 import { AppShell } from '@/components/shell/AppShell';
 import { TransactionSheetProvider } from '@/components/providers/sheet-context';
 import { NotificationsProvider } from '@/components/providers/notifications-context';
-import { getPotBalances, getUpcomingRenewals } from '@/lib/aggregations';
+import { getAnchorCurrency, getPotBalances, getRecentTransactions, getUpcomingRenewals } from '@/lib/aggregations';
 import { DRAW_ONCE_SCRIPT } from '@/lib/draw-once';
+import { originalOf } from '@/lib/foreign-currencies';
 import { prisma } from '@/lib/prisma';
 import { loadResolverContext } from '@/lib/categorise/context';
 import { compactResolverContext } from '@/lib/categorise/resolve';
+import type { NavShortcuts } from '@/components/shell/MobileNav';
 import type { SerializedCategory, SerializedRecurringRule } from '@/components/transactions/TransactionForm';
+
+/** Rows in each of the phone tab bar's hold lists. */
+const SHORTCUTS = 4;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
   if (!session?.user?.id) redirect('/login');
 
-  const [renewals, renewalsSoon, categories, recurringRules, exchangeRates, pots, resolverContext] = await Promise.all([
+  const [renewals, renewalsSoon, categories, recurringRules, exchangeRates, pots, resolverContext, recent, anchorCurrency] = await Promise.all([
     getUpcomingRenewals(30),
     getUpcomingRenewals(7),
     prisma.category.findMany({ orderBy: { name: 'asc' } }),
@@ -23,6 +28,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     prisma.exchangeRate.findMany(),
     getPotBalances(),
     loadResolverContext(),
+    getRecentTransactions(SHORTCUTS),
+    getAnchorCurrency(),
   ]);
   // The sheet resolves categories in the browser as you type (rule 4: no client fetch).
   const resolver = compactResolverContext(resolverContext);
@@ -41,6 +48,35 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     categoryId: r.categoryId,
   }));
 
+  const categoryOf = new Map(categories.map((c) => [c.id, { name: c.name, color: c.color }]));
+  const ruleNames = new Map(recurringRules.map((r) => [r.id, r.name]));
+  const shortcuts: NavShortcuts = {
+    recent: recent.map((t) => ({
+      id: t.id,
+      date: t.date.toISOString().slice(0, 10),
+      description: t.description,
+      note: t.note,
+      amount: Math.abs(Number(t.amount)),
+      currency: t.currency,
+      original: originalOf(t),
+      type: t.type,
+      categoryId: t.categoryId,
+      recurringRuleId: t.recurringRuleId,
+      coversDueDate: t.coversDueDate?.toISOString().slice(0, 10) ?? null,
+      recurringRuleName: (t.recurringRuleId && ruleNames.get(t.recurringRuleId)) || null,
+      category: { name: t.category.name, color: t.category.color },
+    })),
+    rules: serialisedRules
+      .toSorted((a, b) => a.nextDue.localeCompare(b.nextDue))
+      .slice(0, SHORTCUTS)
+      .flatMap((r) => {
+        const category = categoryOf.get(r.categoryId);
+        return category ? [{ id: r.id, name: r.name, nextDue: r.nextDue, category }] : [];
+      }),
+    pots: pots.slice(0, SHORTCUTS).map((p) => ({ id: p.id, name: p.name, color: p.color, balance: p.balance })),
+    anchorCurrency,
+  };
+
   const fxRates = { USD: 358.4, EUR: 396.1, GBP: 452.0 };
   for (const row of exchangeRates) {
     if (row.toCurrency === 'HUF') fxRates[row.fromCurrency as keyof typeof fxRates] = Number(row.rate);
@@ -58,6 +94,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             recurringRules={serialisedRules}
             fxRates={fxRates}
             displayName={session.user.name ?? 'User'}
+            shortcuts={shortcuts}
           >
             {children}
           </AppShell>

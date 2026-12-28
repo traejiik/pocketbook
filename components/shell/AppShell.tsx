@@ -7,7 +7,7 @@ import { Sidebar } from './Sidebar';
 import { TabletRail } from './TabletRail';
 import { Header } from './Header';
 import { MobileTopBar } from './MobileTopBar';
-import { MobileNav } from './MobileNav';
+import { MobileNav, type NavShortcuts } from './MobileNav';
 import { PageTransition } from './PageTransition';
 import { useTransactionSheet } from '@/components/providers/sheet-context';
 import { FabProvider } from '@/components/providers/fab-context';
@@ -25,6 +25,8 @@ interface AppShellProps {
   recurringRules: SerializedRecurringRule[];
   fxRates: { USD: number; EUR: number; GBP: number };
   displayName?: string;
+  /** Recents, next charges and pots for the phone tab bar's hold lists. */
+  shortcuts: NavShortcuts;
 }
 
 export function AppShell({
@@ -34,6 +36,7 @@ export function AppShell({
   recurringRules,
   fxRates,
   displayName,
+  shortcuts,
 }: AppShellProps) {
   const { openNew, close } = useTransactionSheet();
   const pathname = usePathname();
@@ -79,7 +82,7 @@ export function AppShell({
           notify.error(result.error);
           return;
         }
-        notify.success(input.type === 'WITHDRAWAL' ? `Withdrawal saved: ${input.description}` : `Added ${input.description}`);
+        notify.success(input.id ? 'Transaction updated.' : input.type === 'WITHDRAWAL' ? `Withdrawal saved: ${input.description}` : `Added ${input.description}`);
         close();
       } catch {
         notify.error('Failed to save transaction');
@@ -118,7 +121,7 @@ export function AppShell({
             <PageTransition>{children}</PageTransition>
           </main>
         </div>
-        <MobileNav onAdd={openNew} upcomingRenewalsCount={upcomingRenewalsCount} />
+        <MobileNav onAdd={openNew} upcomingRenewalsCount={upcomingRenewalsCount} shortcuts={shortcuts} />
         {showGlobalSheet && (
           <TransactionForm
             categories={categories}
