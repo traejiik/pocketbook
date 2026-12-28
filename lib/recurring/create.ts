@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 import type { Prisma } from '@prisma/client'
 import { lockRate, type FxLock } from '../fx'
 import { recurringCadenceSchema } from './cadence'

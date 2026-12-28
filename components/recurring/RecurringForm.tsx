@@ -3,7 +3,7 @@
 import { useId, useMemo, useRef, useState, useTransition, type ComponentProps, type RefObject } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
+import * as z from 'zod'
 import { Archive, Trash2, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { AmountField } from '@/components/finance/AmountField'

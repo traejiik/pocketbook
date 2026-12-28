@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 
 export const recurringCycleSchema = z.enum(['WEEKLY', 'MONTHLY', 'ANNUAL'])
 export type RecurringCycle = z.infer<typeof recurringCycleSchema>

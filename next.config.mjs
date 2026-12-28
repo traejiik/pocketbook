@@ -8,7 +8,9 @@ const nextConfig = {
     // Going back to a page seen in the last 30 seconds shows it at once instead of
     // asking the server again. A Server Action that revalidates, or `router.refresh()`,
     // empties this memory; only writes from outside the browser can lag behind it.
-    staleTimes: { dynamic: 30 },
+    // `static` is the same limit for pages the tab bar loads on finger-down; its
+    // default is 5 minutes, which would hide an outside write for that long.
+    staleTimes: { dynamic: 30, static: 30 },
   },
 };
 

@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { z } from 'zod';
+import * as z from 'zod';
 import { ownerOrder } from './order';
 
 export const ownerNameMaxLength = 80;

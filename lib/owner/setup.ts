@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { z } from 'zod';
+import * as z from 'zod';
 import { hashPassword, passwordSchema } from './password';
 
 const settingsKey = { id: 'singleton' } as const;

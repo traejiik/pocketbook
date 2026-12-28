@@ -1,6 +1,6 @@
 'use server'
 
-import { z } from 'zod'
+import * as z from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireAuthenticatedUser } from '@/lib/require-auth'
 import { toCsv } from '@/lib/csv'

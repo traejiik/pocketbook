@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { renderToReadableStream } from 'react-dom/server.edge';
 import { createElement, Suspense } from 'react';
@@ -22,8 +22,15 @@ describe('switching pages', () => {
     for (const rule of leaving) expect(rule).not.toContain('reverse');
   });
 
-  it('keeps visited pages for 30 seconds', () => {
-    expect(nextConfig.experimental?.staleTimes?.dynamic).toBe(30);
+  it('keeps visited pages, and pages loaded ahead, for 30 seconds', () => {
+    expect(nextConfig.experimental?.staleTimes).toEqual({ dynamic: 30, static: 30 });
+  });
+
+  it('starts loading a tab on finger-down, before the choice is made on letting go', () => {
+    const nav = source('components/shell/MobileNav.tsx');
+    const down = nav.slice(nav.indexOf('function onPointerDown'), nav.indexOf('function onPointerMove'));
+    expect(down).toContain('warm(tab)');
+    expect(nav).toContain('PrefetchKind.FULL');
   });
 
   it('forgets them when an insight is saved, since a stream cannot revalidate', () => {
@@ -78,5 +85,17 @@ describe('AI card on the dashboard', () => {
     const reads = page.slice(page.indexOf('await Promise.all(['), page.indexOf('const anchor ='));
     expect(reads).not.toContain('pingPromise');
     expect(page).toContain('reachable={pingPromise}');
+  });
+});
+
+describe('browser bundle', () => {
+  it('imports zod as a namespace, since `{ z }` also ships every language of its messages', () => {
+    const files = ['app', 'components', 'lib', 'server-actions'].flatMap((dir) =>
+      readdirSync(path.join(process.cwd(), dir), { recursive: true, encoding: 'utf8' })
+        .filter((file) => /\.tsx?$/.test(file))
+        .map((file) => path.join(dir, file)),
+    );
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((file) => /import \{[^}]*\bz\b[^}]*\} from ['"]zod['"]/.test(source(file)))).toEqual([]);
   });
 });

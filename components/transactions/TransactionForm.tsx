@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import * as z from 'zod';
 import { Trash2, Wand2, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { notify } from '@/lib/ui-notify';

@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { z } from 'zod';
+import * as z from 'zod';
 import { passwordIssue } from './password-policy';
 
 export const passwordSchema = z.string().superRefine((password, context) => {
