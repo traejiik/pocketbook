@@ -399,21 +399,16 @@
   }
 }
 
-/* ── Page transitions ──
-   React <ViewTransition> (components/shell/PageTransition.tsx). Between pages
-   the old content only fades out; the new page arrives through its own
-   `.motion-*` entrance, so nothing animates twice. The rest of the document
-   (root) swaps instantly — the sidebar and rail never fade. */
+/* ── Settings transitions ──
+   React <ViewTransition> (components/shell/SectionTransition.tsx), only between
+   Settings subpages. Top-level pages have none: the browser covers the page while
+   one runs and swallows taps. The rest of the document (root) swaps instantly. */
 ::view-transition-old(root) {
   display: none;
 }
 
 ::view-transition-new(root) {
   animation: none;
-}
-
-::view-transition-old(.page-exit) {
-  animation: motion-fade 140ms var(--ease-out-quart) reverse both;
 }
 
 /* A captured page is not clipped by its scroller, so the header, top bar and
@@ -448,18 +443,25 @@
 }
 
 /* Sibling subpages (Settings) slide the way their list reads. The incoming
-   page only travels — its cards' own rise supplies the fade. */
+   page only travels — its cards' own rise supplies the fade. Leaving has its own
+   keyframes because `reverse` also reverses the easing, which kept the old page
+   almost opaque until the last moment. */
 @keyframes section-slide {
   from {
     translate: var(--section-offset) 0;
   }
 }
 
+@keyframes section-leave {
+  to {
+    opacity: 0;
+    translate: var(--section-offset) 0;
+  }
+}
+
 ::view-transition-old(.section-out-forward),
 ::view-transition-old(.section-out-back) {
-  animation:
-    motion-fade 140ms var(--ease-out-quart) reverse both,
-    section-slide 180ms var(--ease-out-quart) reverse both;
+  animation: section-leave 160ms var(--ease-out-quart) both;
 }
 
 ::view-transition-old(.section-out-forward) {

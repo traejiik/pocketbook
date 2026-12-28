@@ -8,7 +8,6 @@ import { TabletRail } from './TabletRail';
 import { Header } from './Header';
 import { MobileTopBar } from './MobileTopBar';
 import { MobileNav, type NavShortcuts } from './MobileNav';
-import { PageTransition } from './PageTransition';
 import { useTransactionSheet } from '@/components/providers/sheet-context';
 import { FabProvider } from '@/components/providers/fab-context';
 import { notify } from '@/lib/ui-notify';
@@ -118,7 +117,7 @@ export function AppShell({
             id="main-content"
             className="pt-2 pb-[calc(6.5rem+env(safe-area-inset-bottom))] overflow-x-hidden md:pb-0 md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain"
           >
-            <PageTransition>{children}</PageTransition>
+            {children}
           </main>
         </div>
         <MobileNav onAdd={openNew} upcomingRenewalsCount={upcomingRenewalsCount} shortcuts={shortcuts} />
