@@ -181,7 +181,9 @@ describe('tablet breakpoint contract', () => {
     expect(tx).toContain('xl:hidden shrink-0 [&>button]:w-9 [&>button]:h-9');
     // The search field gives way to long balances, so the strip never passes the ledger
     expect(tx).toContain('w-[240px] min-w-[120px] cursor-text');
-    expect(tx).toContain('appearance-none max-w-[180px] truncate h-9');
+    // Below xl there is no search field, so the category select gives way instead
+    expect(tx).toContain('relative min-w-12 xl:shrink-0');
+    expect(tx).toContain('appearance-none w-full max-w-[180px] truncate h-9');
     expect(tx).toContain('<Segmented className="shrink-0 [&>button]:h-[30px]"');
 
     // Shared month/net pill replaces the loose nav + plain-text net
