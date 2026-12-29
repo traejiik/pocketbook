@@ -166,7 +166,10 @@ describe('tablet breakpoint contract', () => {
     expect(tx).toContain('hidden lg:block');
 
     // Per-tier grids
-    expect(tx).toContain("const DESKTOP_GRID = 'grid-cols-[110px_1fr_220px_150px_130px_36px]'");
+    // Desktop narrows its fixed columns below xl, or the description gets no width at 1025px
+    expect(tx).toContain(
+      "'grid-cols-[64px_minmax(0,1fr)_140px_136px_100px_20px] xl:grid-cols-[110px_1fr_220px_150px_130px_36px]'",
+    );
     expect(tx).toContain("const TABLET_GRID = 'grid-cols-[80px_1fr_190px_130px]'");
 
     // Tablet rows carry a 32px category avatar; desktop keeps the In-HUF column

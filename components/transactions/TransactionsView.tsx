@@ -93,7 +93,10 @@ function amountSign(type: SerializedTx['type']): string {
   return typeGlyph(type);
 }
 
-const DESKTOP_GRID = 'grid-cols-[110px_1fr_220px_150px_130px_36px]';
+// Below xl the wide fixed columns would leave the description no room beside the
+// 224px sidebar, so they are narrower there.
+const DESKTOP_GRID =
+  'grid-cols-[64px_minmax(0,1fr)_140px_136px_100px_20px] xl:grid-cols-[110px_1fr_220px_150px_130px_36px]';
 const TABLET_GRID = 'grid-cols-[80px_1fr_190px_130px]';
 // After an edit moves a merchant to another category, offer to make it stick.
 // Nothing is saved unless the action is pressed.
