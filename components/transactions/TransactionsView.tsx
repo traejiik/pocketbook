@@ -538,13 +538,16 @@ export function TransactionsView({
           afterControls={reviewBar}
           closedControls={(searchButton) => (
             <div className="flex h-full items-center gap-3 flex-nowrap">
-              {/* Full search field once the row is wide enough (xl+) */}
-              <label className="hidden xl:flex items-center gap-2.5 h-9 px-3.5 rounded-[10px] bg-card border border-border/50 focus-within:border-ring/50 transition-colors w-[240px] shrink-0 cursor-text">
+              {/* Full search field once the row is wide enough (xl+). From there it is
+                  the one item that shrinks, so a long balance takes room from it instead
+                  of pushing the strip past the ledger. The category select is capped for
+                  the same reason: it is as wide as its longest name. */}
+              <label className="hidden xl:flex items-center gap-2.5 h-9 px-3.5 rounded-[10px] bg-card border border-border/50 focus-within:border-ring/50 transition-colors w-[240px] min-w-[120px] cursor-text">
                 <SearchIcon className="w-[15px] h-[15px] text-muted-foreground shrink-0" />
                 <input
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  className="flex-1 bg-transparent outline-none text-[12.5px] placeholder:text-muted-foreground min-w-0"
+                  className="flex-1 bg-transparent outline-none text-[12.5px] text-ellipsis placeholder:text-muted-foreground min-w-0"
                   placeholder="Search transactions…"
                 />
               </label>
@@ -556,12 +559,13 @@ export function TransactionsView({
 
               <Segmented className="shrink-0 [&>button]:h-[30px]" options={typeOptions} value={typeFilter} onChange={setTypeFilter} />
 
-              <div className="relative shrink-0">
+              {/* Below xl there is no search field to give way, so the select does. */}
+              <div className="relative min-w-12 xl:shrink-0">
                 <select
                   value={catFilter}
                   onChange={e => setCatFilter(e.target.value)}
                   aria-label="Filter by category"
-                  className="appearance-none h-9 pl-3.5 pr-8 rounded-[10px] bg-card border border-border/50 hover:border-border text-[12.5px] text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-ring/60 transition-colors"
+                  className="appearance-none w-full max-w-[180px] truncate h-9 pl-3.5 pr-8 rounded-[10px] bg-card border border-border/50 hover:border-border text-[12.5px] text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-ring/60 transition-colors"
                 >
                   {catOptions.map(c => (
                     <option key={c.id} value={c.id}>{c.name}</option>
