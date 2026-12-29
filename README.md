@@ -12,7 +12,7 @@ Replace the spreadsheet. Keep your data on your own hardware. Let a local LLM re
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-2A6FDB.svg?style=flat-square)](LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Self-hosted](https://img.shields.io/badge/Self--hosted-Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](#-quick-start)
 [![GitHub stars](https://img.shields.io/github/stars/traejiik/pocketbook?style=flat-square&color=5C8AFA)](https://github.com/traejiik/pocketbook/stargazers)
@@ -63,7 +63,7 @@ Group by date, filter by type and category, and add or edit inline with optimist
 
 ### Quick entry — a slide-over sheet, anywhere
 
-Press `N` to log a transaction without leaving the page. Type, amount, currency, category, and an optional link to a recurring rule. As you type the description, an **auto-file rule** picks the category for you (and says so), and a merchant you always file the same way marks its usual category as **Suggested** without choosing it. Picking a chip yourself always wins. Move a transaction to another category on the Transactions page and Pocketbook offers to **Remember** that merchant's category for next time.
+Press `N` to log a transaction without leaving the page. The amount comes first, then description, category, date and an optional note. Paying a bill ahead of time? **Log recurring early** counts it as that rule's next payment. As you type the description, an **auto-file rule** picks the category for you (and says so), and a merchant you always file the same way marks its usual category as **Suggested** without choosing it. Picking a chip yourself always wins. Move a transaction to another category on the Transactions page and Pocketbook offers to **Remember** that merchant's category for next time.
 
 ![New transaction sheet](docs/screenshots/transaction-sheet.png)
 
@@ -254,7 +254,7 @@ Step-by-step builds (the Wallet automation, an outbox replay for payments made w
 
 ## 📥 CSV import and export
 
-**Import (Settings → Import data).** Choose a CSV and Pocketbook parses it on the server without writing anything, then opens a review sheet: each row is marked **new**, **duplicate** (already in the ledger, repeated in the file, or a rule already logged that day) or **error** (with the reason). You can untick rows or pick a category for any row whose category did not match; nothing is saved until you press *Import N transactions*. The commit runs in one database transaction, re-checks duplicates, freezes each row's FX rate and reconciles installment counters.
+**Import (Settings → Data).** Choose a CSV and Pocketbook parses it on the server without writing anything, then opens a review sheet: each row is marked **new**, **duplicate** (already in the ledger, repeated in the file, or a rule already logged that day) or **error** (with the reason). You can untick rows or pick a category for any row whose category did not match; nothing is saved until you press *Import N transactions*. The commit runs in one database transaction, re-checks duplicates, freezes each row's FX rate and reconciles installment counters.
 
 ```csv
 date,description,amount,currency,type,category,recurring_rule_name,note
