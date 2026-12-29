@@ -2,11 +2,13 @@
 
 Pull requests into `development` run the required **Build and test** check: types, lint, unit tests, migrations against PostgreSQL, the integration suites, a production build and a Docker build. Pushes to `development` run the same checks, except the Docker build, which the beta image covers.
 
+A change that touches only documentation or repository housekeeping (`*.md`, `docs/`, `LICENSE`, `.gitignore`, `.github/release.yml`) skips those checks and builds no beta image. GitHub counts the skipped check as passed, so the pull request can still be merged. What counts is the files, not the branch name: a `chore/` branch that updates dependencies, the Dockerfile or a workflow runs everything. Release tags always run everything.
+
 ## Channels
 
 | Image tag | Built when | Moves |
 | --- | --- | --- |
-| `beta` | a pull request is merged into `development` | with every merge |
+| `beta` | a pull request that can change the app is merged into `development` | with every such merge |
 | `beta-<sha>` | same build, for pinning | never |
 | `X.Y.Z` | a `vX.Y.Z` tag is pushed | never |
 | `X.Y`, `latest` | same build | with the newest stable release |

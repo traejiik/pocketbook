@@ -17,8 +17,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Documentation and repository housekeeping cannot change the app, so they skip
+  # the job below. This is a job and not a `paths-ignore` filter because GitHub
+  # counts a skipped job as passed, while a workflow that never starts leaves the
+  # required check pending forever. The list is by file, not by branch name: a
+  # `chore/` branch can also change dependencies or the Dockerfile. Workflows are
+  # not on it, because the unit tests read them. beta.yml has the same list.
+  changes:
+    name: Find app changes
+    # Tags (through release.yml) and manual runs always get the full check.
+    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/development') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          # A pull request is checked out as a merge commit; its first parent is the base.
+          fetch-depth: 2
+
+      - name: Look for files that can affect the app
+        id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base='HEAD^1'
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            git fetch --depth=1 origin "$BEFORE"
+            base="$BEFORE"
+          fi
+          # Any git error counts as a change, so a doubt runs the checks.
+          if git diff --quiet "$base" HEAD -- . \
+            ':(exclude,glob)**/*.md' \
+            ':(exclude,glob)docs/**' \
+            ':(exclude,glob)LICENSE' \
+            ':(exclude,glob).gitignore' \
+            ':(exclude,glob).github/release.yml'
+          then app=false; else app=true; fi
+          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
+
   build-and-test:
     name: Build and test
+    needs: changes
+    # Only a clear "no app changes" skips; a failed or skipped `changes` job runs this.
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 

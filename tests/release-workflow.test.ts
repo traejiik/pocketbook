@@ -5,6 +5,8 @@ const read = (name: string) => readFileSync(`.github/workflows/${name}.yml`, 'ut
 const ci = read('ci')
 const beta = read('beta')
 const release = read('release')
+/** Paths that cannot change the app, from the `changes` job. */
+const ciIgnored = [...ci.matchAll(/':\(exclude,glob\)(.+)'/g)].map((m) => m[1])
 
 /** The YAML text of one top-level job, from its key to the next job key. */
 function job(name: string) {
@@ -24,6 +26,18 @@ describe('CI', () => {
     expect(ci).toMatch(/name: Build and test\n/)
   })
 
+  it('skips the checks only when nothing but docs and housekeeping changed', () => {
+    // A `paths-ignore` here would leave the required check pending forever.
+    expect(ci).not.toMatch(/^\s*paths(-ignore)?:/m)
+    expect(ci).toMatch(/if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.app != 'false' \}\}/)
+    // Workflows stay checked, since this file reads them.
+    expect(ciIgnored).toEqual(['**/*.md', 'docs/**', 'LICENSE', '.gitignore', '.github/release.yml'])
+  })
+
+  it('always checks a release tag in full', () => {
+    expect(ci).toMatch(/if: .*github\.event_name == 'push' && github\.ref == 'refs\/heads\/development'/)
+  })
+
   it('builds the Docker image on a pull request without pushing it', () => {
     const build = ci.slice(ci.indexOf('Build Docker image'))
     expect(build).toMatch(/if: \$\{\{ github\.event_name == 'pull_request' \}\}/)
@@ -32,7 +46,12 @@ describe('CI', () => {
 })
 
 describe('beta image', () => {
-  it('is rebuilt on every push to development, never from a tag or a pull request', () => {
+  it('is not rebuilt for the changes CI skips', () => {
+    const list = beta.slice(beta.indexOf('paths-ignore:'), beta.indexOf('workflow_dispatch:'))
+    expect([...list.matchAll(/- '(.+)'/g)].map((m) => m[1])).toEqual(ciIgnored)
+  })
+
+  it('is rebuilt on pushes to development, never from a tag or a pull request', () => {
     expect(beta).toMatch(/push:\s*\n\s*branches: \[development\]/)
     expect(beta).not.toMatch(/pull_request|tags: \[/)
   })

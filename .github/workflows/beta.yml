@@ -1,10 +1,17 @@
 name: Beta image
 
-# Every merge into development rebuilds the rolling `:beta` image, plus
-# `:beta-<sha>` for pinning one build. No tag and no GitHub release.
+# Every merge into development that can change the app rebuilds the rolling
+# `:beta` image, plus `:beta-<sha>` for pinning one build. No tag and no GitHub
+# release. The ignored paths are the ones ci.yml skips; keep the two lists equal.
 on:
   push:
     branches: [development]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.github/release.yml'
   workflow_dispatch:
 
 permissions:
