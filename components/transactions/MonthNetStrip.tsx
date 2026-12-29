@@ -76,9 +76,9 @@ export function MonthNetStrip({
         </span>
       </span>
 
-      {/* Beside the 224px sidebar and the inline search box that opens at `xl`, the
-          desktop toolbar only fits a third segment from ~1433px, so the balance
-          appears from 1440px. Below that it would push the strip off-screen. */}
+      {/* Beside the 224px sidebar, the desktop toolbar has room for a third segment
+          from 1440px. How much it needs depends on the amounts, so the inline search
+          field shrinks to make up the difference (see TransactionsView). */}
       {balance !== null && (
         <span className="hidden min-[1440px]:inline mono text-[11.5px] text-muted-foreground pl-3 pr-1 border-l border-border/50 ml-1">
           Balance:{' '}

@@ -179,6 +179,11 @@ describe('tablet breakpoint contract', () => {
     expect(tx).toContain('<div className="flex h-full items-center gap-3 flex-nowrap">');
     expect(tx).toContain('hidden xl:flex items-center gap-2.5 h-9');
     expect(tx).toContain('xl:hidden shrink-0 [&>button]:w-9 [&>button]:h-9');
+    // The search field gives way to long balances, so the strip never passes the ledger
+    expect(tx).toContain('w-[240px] min-w-[120px] cursor-text');
+    // Below xl there is no search field, so the category select gives way instead
+    expect(tx).toContain('relative min-w-12 xl:shrink-0');
+    expect(tx).toContain('appearance-none w-full max-w-[180px] truncate h-9');
     expect(tx).toContain('<Segmented className="shrink-0 [&>button]:h-[30px]"');
 
     // Shared month/net pill replaces the loose nav + plain-text net
@@ -186,6 +191,7 @@ describe('tablet breakpoint contract', () => {
     const strip = source('components/transactions/MonthNetStrip.tsx');
     expect(strip).toContain('bg-card border border-border/45');
     expect(strip).toContain("net >= 0 ? 'text-income' : 'text-expense'");
+    expect(strip).toContain('hidden min-[1440px]:inline');
 
     // Mobile tier: 36px avatar rows + animated floating search overlay
     const mobile = source('components/transactions/MobileTransactions.tsx');
