@@ -6,6 +6,7 @@ node_modules
 coverage
 graphify-out
 docs
+design
 tests
 .github
 .claude
