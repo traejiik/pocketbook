@@ -155,6 +155,7 @@ describe('cache tag matrix', () => {
     ['cumulative-net-v3', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
     // `categories` because pots are SAVINGS-kind categories (names, colours, kind).
     ['savings-summary-v3', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
+    ['category-months-v1', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
   ])('%s is invalidated by the right tags', (key, tags) => {
     expect(registrationFor(key)?.options.tags).toEqual(tags)
   })

@@ -3,7 +3,7 @@ import { prisma } from './prisma';
 import { toAnchor, frozenToAnchor, getAnchorCurrency } from './fx';
 import { CACHE_TAGS, cachedAggregation } from './cache';
 import { monthlyEquivalent } from './recurring/dates';
-import { civilTodayUtc } from './format';
+import { civilTodayUtc, shiftMonthKey } from './format';
 import { isTxType, signForType } from './transactions/type';
 import type { DashboardMonth } from './dashboard/months';
 import { buildSavingsSummary, type SavingsGroup, type SavingsSummary } from './savings/summary';
@@ -492,6 +492,51 @@ const cachedCategoriesWithStats = cachedAggregation(
 );
 
 export const getCategoriesWithStats = cache(() => cachedCategoriesWithStats());
+
+/** One category in one month. `parts` are the 1st to 10th, 11th to 20th and the rest, and add up to it. */
+export type CategoryMonth = {
+  categoryId: string;
+  month: string; // YYYY-MM
+  parts: [number, number, number];
+  /** Every row, also those without an exchange rate, which `missing` counts and `parts` leaves out. */
+  count: number;
+  missing: number;
+};
+
+// Grouped like `categoriesWithStats`, so it stays small however many rows there are.
+async function categoryMonths(month: string): Promise<CategoryMonth[]> {
+  const groups = await prisma.$queryRaw<(CategoryStatGroup & { month: string; part: number })[]>`
+    SELECT t."categoryId", to_char(t."date", 'YYYY-MM') AS month,
+           CASE WHEN EXTRACT(DAY FROM t."date") <= 10 THEN 1 WHEN EXTRACT(DAY FROM t."date") <= 20 THEN 2 ELSE 3 END AS part,
+           t."type"::text AS type, t."currency", t."fxRate", t."fxAnchor",
+           SUM(ABS(t."amount")) AS total,
+           COUNT(*)             AS n
+    FROM "Transaction" t
+    WHERE t."date" >= ${`${shiftMonthKey(month, -4)}-01`}::date AND t."date" < ${`${shiftMonthKey(month, 1)}-01`}::date
+    GROUP BY 1, 2, 3, 4, 5, 6, 7
+  `;
+
+  const byKey = new Map<string, CategoryMonth>();
+  for (const g of groups) {
+    const key = `${g.categoryId} ${g.month}`;
+    const entry = byKey.get(key) ?? { categoryId: g.categoryId, month: g.month, parts: [0, 0, 0], count: 0, missing: 0 };
+    byKey.set(key, entry);
+    entry.count += Number(g.n);
+    const converted = await txToAnchor({ ...g, amount: g.total });
+    if (converted === null) entry.missing += Number(g.n);
+    else entry.parts[g.part - 1] += g.type === 'WITHDRAWAL' ? -converted : converted;
+  }
+  return [...byKey.values()];
+}
+
+const cachedCategoryMonths = cachedAggregation(
+  ['category-months-v1'],
+  [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx],
+  categoryMonths,
+);
+
+/** Every category in this month and the four before it. */
+export const getCategoryMonths = cache(() => cachedCategoryMonths(isoMonthKeyUtc(civilTodayUtc())));
 
 // ── Month-to-month carry-over ───────────────────────────────────────────────
 //

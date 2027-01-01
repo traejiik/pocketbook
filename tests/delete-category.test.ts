@@ -68,7 +68,7 @@ describe('deleting a category', () => {
   it('happens in the sheet, and the row’s bin opens it there', () => {
     const [view, form] = [source('app/(app)/categories/CategoriesView.tsx'), source('components/categories/CategoryForm.tsx')]
     expect(view).not.toContain('@/components/ui/dialog')
-    expect(view).toMatch(/openForm\(category\.kind, category, true\)/)
+    expect(view).toContain('onDelete={(category) => openForm(category.kind, category, true)}')
     expect(form).toContain("startWith: target?.deleting ? 'delete' : null")
     // Or the X would have the focus when the sheet opens.
     expect(form).toMatch(/initialFocus=\{target\?\.deleting \? keepRef/)

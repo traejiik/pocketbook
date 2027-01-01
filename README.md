@@ -73,9 +73,9 @@ One page of tiles: what is left each month, the next rule due with the days coun
 
 ![Recurring rules](docs/screenshots/recurring.png)
 
-### Categories — identity with stats
+### Categories — by type, with what stands out
 
-CRUD your categories, give each a colour, and see spend and frequency at a glance.
+Expenses, Income and Savings open like drawers, each with its last three months and its largest category first. Under them, what stands out: the category you use most, the one furthest from its usual amount by the 10th, the 20th or the end of the month, and what costs the same every month.
 
 ![Categories](docs/screenshots/categories.png)
 
@@ -109,7 +109,7 @@ Pick your main currency, set a starting balance, say which category holds your s
 
 **Architecture in one line:** server components read from Prisma directly → pass props → Server Actions mutate → `revalidatePath` + `revalidateTag` refresh. The only REST routes are for Auth.js, SSE insights streaming, scheduler-only sync endpoints authenticated by an ephemeral per-boot token shared inside `pocketbook-web`, and the bearer-token `/api/v1` surface that iOS Shortcuts use to log transactions. No client-side data fetching for initial renders.
 
-The heavier aggregation reads (KPIs, expenses-by-category, monthly trend, upcoming renewals, category stats, recurring budget, month carry-over) are cached between requests with `unstable_cache` and invalidated by tag on write — see `lib/cache.ts`.
+The heavier aggregation reads (KPIs, expenses-by-category, monthly trend, upcoming renewals, category stats, categories by month, recurring budget, savings summary, month carry-over) are cached between requests with `unstable_cache` and invalidated by tag on write — see `lib/cache.ts`.
 
 ---
 
