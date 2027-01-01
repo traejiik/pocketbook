@@ -41,6 +41,8 @@ describe('bottom sheets', () => {
     expect(source(path)).toContain('<SheetQuestion guard={guard}')
     // The form fades and cannot be changed meanwhile.
     expect(source(path)).toContain('inert={!!guard.asking}')
+    // And it gives up its height first, so a phone shows the answers without scrolling.
+    expect(source(path)).toContain('inert:shrink-[99] inert:opacity-[.32]')
     expect(source(path)).not.toContain('guard.dialog')
   })
 

@@ -104,7 +104,7 @@ export function ImportReviewSheet({ open, onOpenChange, title, filename, dirty, 
         <SheetHeader title={title} description={filename}>
           <div className="pt-2 pb-1">{summary}</div>
         </SheetHeader>
-        <div inert={!!guard.asking} className="transition-opacity inert:opacity-[.32] flex-1 min-h-0 overflow-y-auto border-t border-border/50 px-5 pb-4 min-[1025px]:px-6">{children}</div>
+        <div inert={!!guard.asking} className="transition-opacity inert:shrink-[99] inert:opacity-[.32] flex-1 min-h-0 overflow-y-auto border-t border-border/50 px-5 pb-4 min-[1025px]:px-6">{children}</div>
         <SheetQuestion guard={guard}>
           <SheetFooter className="border-t border-border/50 flex-row items-center justify-end gap-2 px-5 min-[1025px]:px-6 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
             {footer}

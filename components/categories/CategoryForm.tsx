@@ -256,7 +256,7 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, guard
       }}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <div inert={!!guard.asking} className="transition-opacity inert:opacity-[.32] min-h-0 flex-1 space-y-[18px] overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-5">
+      <div inert={!!guard.asking} className="transition-opacity inert:shrink-[99] inert:opacity-[.32] min-h-0 flex-1 space-y-[18px] overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-5">
         <KindStrip label="Kind" value={kind} onChange={changeKind} />
 
         {/* Name: the sheet's headline, beside the avatar it will have in lists */}

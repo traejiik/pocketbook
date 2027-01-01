@@ -36,7 +36,10 @@ export function QuestionPanel({
   const keep = useRef<HTMLButtonElement>(null)
   useImperativeHandle(keepRef, () => keep.current!)
   // No scrolling: the sheet may still be sliding in, and the page would jump to it.
-  useEffect(() => keep.current?.focus({ preventScroll: true }), [])
+  // Again after a write that failed, because a button loses the focus when it is off.
+  useEffect(() => {
+    if (!pending) keep.current?.focus({ preventScroll: true })
+  }, [pending])
 
   return (
     <div className="min-h-0 shrink overflow-y-auto overscroll-contain px-3 pt-1 pb-[calc(env(safe-area-inset-bottom)+12px)]">

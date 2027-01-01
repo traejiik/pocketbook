@@ -398,7 +398,7 @@ export function TransactionForm({
           }}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div inert={!!guard.asking} className="transition-opacity inert:opacity-[.32] min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4 xl:space-y-4">
+          <div inert={!!guard.asking} className="transition-opacity inert:shrink-[99] inert:opacity-[.32] min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4 xl:space-y-4">
 
             {/* Type, and which way savings move */}
             <div className="space-y-1.5">
