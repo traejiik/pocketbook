@@ -4,9 +4,9 @@ import { ViewTransition } from 'react';
 import { usePathname } from 'next/navigation';
 
 /**
- * Sideways move between children of one section (Settings subpages). Links
- * tag the navigation `section-forward` / `section-back` via
- * `siblingTransitionTypes`; untagged changes (browser back) swap instantly.
+ * The move between Settings pages. Links tag theirs: `section-open` from the list,
+ * `section-forward` to a sub page, `section-back` from one. Untagged changes, such as
+ * the browser's own back, swap instantly.
  *
  * Top-level pages deliberately have no view transition. The browser covers the
  * whole page while one runs, so a second tab tap inside it was lost. A new page
@@ -17,8 +17,8 @@ export function SectionTransition({ children }: { children: React.ReactNode }) {
   return (
     <ViewTransition
       key={pathname}
-      enter={{ 'section-forward': 'section-in-forward', 'section-back': 'section-in-back', default: 'none' }}
-      exit={{ 'section-forward': 'section-out-forward', 'section-back': 'section-out-back', default: 'none' }}
+      enter={{ 'section-open': 'section-in-open', 'section-forward': 'section-in-forward', 'section-back': 'section-in-back', default: 'none' }}
+      exit={{ 'section-open': 'section-out-open', 'section-forward': 'section-out-forward', 'section-back': 'section-out-back', default: 'none' }}
       default="none"
     >
       {children}

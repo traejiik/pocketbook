@@ -7,7 +7,7 @@ export default async function NotificationSettingsPage() {
   const notificationConfig = await readNotificationConfig();
 
   return (
-    <div className="motion-rise space-y-7">
+    <div className="space-y-7">
       <NotificationSettings
         initialSettings={toAuthenticatedNotificationSettings(notificationConfig.config, notificationConfig.status)}
       />

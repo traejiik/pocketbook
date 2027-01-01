@@ -142,6 +142,7 @@ export async function setFxAutoSync(enabled: boolean) {
     data: { fxAutoSync: enabled },
   });
   log.info('setting changed', { setting: 'fxAutoSync', value: enabled });
+  revalidatePath('/settings', 'layout');
 }
 
 export async function setAutoInsights(enabled: boolean) {
@@ -151,6 +152,7 @@ export async function setAutoInsights(enabled: boolean) {
     data: { autoInsightsMonthly: enabled },
   });
   log.info('setting changed', { setting: 'autoInsightsMonthly', value: enabled });
+  revalidatePath('/settings', 'layout');
 }
 
 const monthKeySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Expected YYYY-MM');

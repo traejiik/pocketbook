@@ -3,8 +3,7 @@ export const dynamic = 'force-dynamic'
 import { getDatabaseSize } from '@/server-actions/settings';
 import { readBackupStatus } from '@/lib/operations/backup';
 import { nextOccurrence } from '@/lib/operations/schedule';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appVersion } from '@/lib/version';
 import { DataSettings } from '../DataSettings';
 import { prisma } from '@/lib/prisma';
 
@@ -27,7 +26,7 @@ export default async function DataSettingsPage() {
       nextBackupRun={nextOccurrence('backup', new Date()).scheduledFor}
       dbSize={dbSize}
       rules={rules.map((r) => ({ ...r, lastMatchedAt: r.lastMatchedAt?.toISOString() ?? null }))}
-      version={`v${JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf-8')).version}`}
+      version={appVersion()}
     />
   );
 }

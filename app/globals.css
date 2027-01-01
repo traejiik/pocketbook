@@ -620,12 +620,13 @@
   animation: none;
 }
 
-/* Sibling subpages (Settings) slide the way their list reads. The incoming
-   page only travels — its cards' own rise supplies the fade. Leaving has its own
-   keyframes because `reverse` also reverses the easing, which kept the old page
-   almost opaque until the last moment. */
-@keyframes section-slide {
+/* A sub page slides in from the right, and back slides the other way. A section opened
+   from the list only fades where the list is beside it, and slides on phones, where the
+   list leaves the screen. Leaving has its own keyframes because `reverse` also reverses
+   the easing, which kept the old page almost opaque until the last moment. */
+@keyframes section-enter {
   from {
+    opacity: 0;
     translate: var(--section-offset) 0;
   }
 }
@@ -637,30 +638,36 @@
   }
 }
 
+::view-transition-old(.section-out-open),
 ::view-transition-old(.section-out-forward),
 ::view-transition-old(.section-out-back) {
+  --section-offset: 0px;
   animation: section-leave 160ms var(--ease-out-quart) both;
 }
 
 ::view-transition-old(.section-out-forward) {
-  --section-offset: -24px;
+  --section-offset: -28px;
 }
 
 ::view-transition-old(.section-out-back) {
-  --section-offset: 24px;
+  --section-offset: 28px;
 }
 
+::view-transition-new(.section-in-open),
 ::view-transition-new(.section-in-forward),
 ::view-transition-new(.section-in-back) {
-  animation: section-slide 200ms var(--ease-out-quint) both;
-}
-
-::view-transition-new(.section-in-forward) {
-  --section-offset: 24px;
+  --section-offset: 28px;
+  animation: section-enter 240ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 ::view-transition-new(.section-in-back) {
-  --section-offset: -24px;
+  --section-offset: -28px;
+}
+
+@media (min-width: 768px) {
+  ::view-transition-new(.section-in-open) {
+    --section-offset: 0px;
+  }
 }
 
 /* Data draws once per section per tab session: `lib/draw-once.ts` sets this

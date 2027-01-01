@@ -56,7 +56,7 @@ describe('the month on the Dashboard', () => {
     const html = render({ balance: null })
     expect(html).toContain('Not available')
     expect(html).toContain('The starting balance has no exchange rate.')
-    expect(html).toMatch(/<a[^>]*href="\/settings\/general"[^>]*>Add a rate<\/a>/)
+    expect(html).toMatch(/<a[^>]*href="\/settings\/money"[^>]*>Add a rate<\/a>/)
     expect(html).toContain('data-top="green"')
     expect(html).toContain('aria-label="December: income')
   })
@@ -148,7 +148,7 @@ describe('the cards that do not follow the month', () => {
   it('asks for names until they are set or the note is closed', () => {
     const html = renderToStaticMarkup(createElement(NamesNote))
     expect(words(html)).toContain('Add your name and a name for this app.')
-    expect(html).toContain('href="/settings/general#owner-names"')
+    expect(html).toContain('href="/settings/profile"')
     expect(html).toContain('aria-label="Dismiss"')
   })
 })

@@ -8,8 +8,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { LogoMark } from '@/components/shell/LogoMark';
 import { AddHint, NAV_ROW, NAV_ROW_OFF, NAV_ROW_ON, NavPill, RenewalsBadge } from '@/components/shell/NavPill';
-import { NAV, hrefFor, navIdForPath, navIndexForPath, subNavIdForPath } from '@/components/shell/nav';
-import { NavTreeItem } from '@/components/shell/NavTree';
+import { NAV, navIdForPath, navIndexForPath } from '@/components/shell/nav';
 
 interface TabletRailProps {
   upcomingRenewalsCount?: number;
@@ -107,7 +106,6 @@ interface RailPanelProps {
 
 function RailPanel({ collapsed, inert, pathname, upcomingRenewalsCount, onQuickAdd, onToggle, toggleRef, className }: RailPanelProps) {
   const activeId = navIdForPath(pathname);
-  const activeChildId = subNavIdForPath(pathname);
 
   return (
     <aside
@@ -133,24 +131,10 @@ function RailPanel({ collapsed, inert, pathname, upcomingRenewalsCount, onQuickA
             const active = activeId === item.id;
             const Icon = item.icon;
             const showBadge = item.id === 'renewals' && upcomingRenewalsCount > 0;
-            // The open drawer shows subpages as a tree; the 76px rail has no
-            // room for one, so collapsed it stays a single icon.
-            if (item.children && !collapsed) {
-              return (
-                <NavTreeItem
-                  key={item.id}
-                  item={item}
-                  active={active}
-                  activeChildId={activeChildId}
-                  rowClassName="pl-[13px]"
-                  listClassName="ml-[22px]"
-                />
-              );
-            }
             return (
               <Link
                 key={item.id}
-                href={hrefFor(item)}
+                href={`/${item.id}`}
                 aria-current={active ? 'page' : undefined}
                 aria-label={item.label}
                 title={collapsed ? item.label : undefined}

@@ -16,7 +16,7 @@ import { paidAmountText } from '@/components/transactions/rows';
 import { useFabContext } from '@/components/providers/fab-context';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
 import { MobileNavList, type HoldItem } from '@/components/shell/MobileNavList';
-import { NAV, hrefFor, navIdForPath } from '@/components/shell/nav';
+import { NAV, navIdForPath } from '@/components/shell/nav';
 
 // Four destinations and More. Dashboard reads "Home" here, as phone tab bars do.
 const TABS: { id: string; label: string; icon: LucideIcon }[] = [
@@ -141,7 +141,7 @@ export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: Mobil
         label: item.label,
         meta: item.id === 'renewals' && upcomingRenewalsCount > 0 ? `${upcomingRenewalsCount} due` : undefined,
         lead: { icon: item.icon },
-        to: { id: item.id, href: hrefFor(item) },
+        to: { id: item.id, href: `/${item.id}` },
         current: item.id === activeId,
       })),
     ];

@@ -1,8 +1,8 @@
 export const dynamic = 'force-dynamic'
 
-import { redirect } from 'next/navigation';
+import { MoneyPage } from './MoneyPage';
 
-// Settings is split into subpages; the bare route opens the first one.
+// The list, which the layout draws. From 768px Money is open beside it; phones hide it.
 export default function SettingsPage() {
-  redirect('/settings/general');
+  return <MoneyPage />;
 }

@@ -105,7 +105,7 @@ export function DataSettings({ backupStatus, nextBackupRun, dbSize, version, rul
 
   return (
     <>
-      <div className="motion-rise space-y-7">
+      <div className="space-y-7">
         {/* ── Database backups ─────────────────────────────────────── */}
         <BackupSettings status={backupStatus} nextRun={nextBackupRun} />
 

@@ -7,30 +7,31 @@ import {
   Tag,
   Sparkles,
   Settings,
+  User,
+  ArrowLeftRight,
+  Bell,
+  Smartphone,
+  Archive,
   type LucideIcon,
 } from 'lucide-react';
 
-export interface NavChild {
-  id: string;
-  label: string;
-}
-
 export interface NavItem {
+  /** Also its address: `/<id>`. */
   id: string;
   label: string;
   icon: LucideIcon;
-  /** Subpages at `/<id>/<child.id>`. The parent link opens the first child. */
-  children?: NavChild[];
 }
 
-// Settings subpages. The desktop sidebar and the open tablet drawer render
-// them as a tree; below 1025px the settings layout shows them as a chip row.
-export const SETTINGS_SECTIONS: NavChild[] = [
-  { id: 'general', label: 'General' },
-  { id: 'ai-insights', label: 'Insights' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'data', label: 'Data' },
-  { id: 'security', label: 'Security' },
+export type SettingsSectionId = 'profile' | 'money' | 'insights' | 'notifications' | 'devices' | 'data';
+
+// The one list of Settings sections, at `/settings/<id>`. Settings itself shows them; no menu does.
+export const SETTINGS_SECTIONS: { id: SettingsSectionId; label: string; icon: LucideIcon }[] = [
+  { id: 'profile', label: 'Profile', icon: User },
+  { id: 'money', label: 'Money', icon: ArrowLeftRight },
+  { id: 'insights', label: 'Insights', icon: Sparkles },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'devices', label: 'Devices', icon: Smartphone },
+  { id: 'data', label: 'Data', icon: Archive },
 ];
 
 // Single source of truth for primary navigation (sidebar, tablet rail,
@@ -43,7 +44,7 @@ export const NAV: NavItem[] = [
   { id: 'savings', label: 'Savings', icon: PiggyBank },
   { id: 'categories', label: 'Categories', icon: Tag },
   { id: 'insights', label: 'Insights', icon: Sparkles },
-  { id: 'settings', label: 'Settings', icon: Settings, children: SETTINGS_SECTIONS },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 const TITLES: Record<string, string> = Object.fromEntries(NAV.map((n) => [n.id, n.label]));
@@ -60,33 +61,7 @@ export function navIndexForPath(pathname: string): number {
   return NAV.findIndex((item) => item.id === id);
 }
 
-/** Active child id from a pathname (`/settings/data` → `data`), or null. */
-export function subNavIdForPath(pathname: string): string | null {
-  return pathname.split('/').filter(Boolean)[1] ?? null;
-}
-
-/** Href for a nav item: its first child when it has subpages. */
-export function hrefFor(item: NavItem): string {
-  return item.children?.length ? `/${item.id}/${item.children[0].id}` : `/${item.id}`;
-}
-
-/**
- * View-transition type for moving between two children of one section: the
- * content slides the way the list reads (later child → forward). Only tag
- * links inside the section — entering it from elsewhere is a page change.
- */
-export function siblingTransitionTypes(
-  children: NavChild[],
-  fromId: string | null,
-  toId: string,
-): string[] | undefined {
-  const from = children.findIndex((c) => c.id === fromId);
-  const to = children.findIndex((c) => c.id === toId);
-  if (from < 0 || to < 0 || from === to) return undefined;
-  return [to > from ? 'section-forward' : 'section-back'];
-}
-
-/** Page title for the header / mobile top bar. */
+/** Page title for the header, and the mobile top bar outside Settings. */
 export function titleForPath(pathname: string): string {
   return TITLES[navIdForPath(pathname)] ?? 'Pocketbook';
 }

@@ -206,7 +206,6 @@ describe('tablet breakpoint contract', () => {
     expect(recurringBudget).toContain('due in 7 days');
     expect(recurringBudget).not.toContain('next 7 days');
 
-    expect(source('app/(app)/settings/layout.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
     const settings = source('app/(app)/settings/GeneralSettings.tsx');
     expect(settings).toContain('grid grid-cols-[auto_1fr_auto] lg:grid-cols-[auto_1fr_auto_auto_auto]');
     expect(settings).toContain('hidden lg:flex items-center gap-0.5');
@@ -218,18 +217,18 @@ describe('tablet breakpoint contract', () => {
     expect(source('app/(app)/insights/page.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
   });
 
-  test('settings subpages: sidebar tree above 1025px, section chips below', () => {
-    const tree = source('components/shell/NavTree.tsx');
-    expect(tree).toContain("from '@/components/ui/collapsible'");
-    expect(source('components/shell/Sidebar.tsx')).toContain('<NavTreeItem');
-    // The collapsed 76px rail keeps a single icon; only the open drawer nests.
-    expect(source('components/shell/TabletRail.tsx')).toContain('item.children && !collapsed');
-
-    const chips = source('app/(app)/settings/SettingsSectionNav.tsx');
-    expect(chips).toContain('min-[1025px]:hidden');
-    expect(chips).toContain('h-11 md:h-10');
-    expect(chips).not.toContain('innerWidth');
-    expect(source('app/(app)/settings/layout.tsx')).toContain('<SettingsSectionNav />');
+  test('settings: list beside the page from 768px, one of the two on phones', () => {
+    const frame = source('app/(app)/settings/SettingsFrame.tsx');
+    expect(frame).toContain('md:grid-cols-[264px_minmax(0,1fr)]');
+    expect(frame).toContain('wide:grid-cols-[340px_minmax(0,1fr)]');
+    expect(frame).toContain("!atList && 'max-md:hidden'");
+    expect(frame).toContain("atList && 'max-md:hidden'");
+    expect(frame).not.toMatch(/innerWidth|matchMedia|useIsMobile/);
+    // Phones have the back button and the page's name in the top bar instead.
+    expect(frame).toContain('max-md:hidden flex items-center gap-3');
+    const bar = source('components/shell/MobileTopBar.tsx');
+    expect(bar).toContain('settingsPlace(pathname)');
+    expect(bar).toContain('aria-label={`Back to ${back.label}`}');
   });
 
   test('transaction form keeps touch-sized toggles but uniform-height inputs', () => {
