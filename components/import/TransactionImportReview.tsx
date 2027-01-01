@@ -153,8 +153,8 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
       summary={<ReviewSummary counts={counts} ready={{ done: ready.length, total: groups.new.length }} />}
       footer={
         <>
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={isPending}>Cancel</Button>
-          <Button size="sm" onClick={commit} disabled={isPending || selected.length === 0}>
+          <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={isPending}>Cancel</Button>
+          <Button onClick={commit} disabled={isPending || selected.length === 0}>
             {isPending ? 'Importing' : `Import ${selected.length} transaction${selected.length === 1 ? '' : 's'}`}
           </Button>
         </>

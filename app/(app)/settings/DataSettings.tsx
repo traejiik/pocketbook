@@ -88,8 +88,8 @@ function CsvSection() {
               Download active rules as editable settings for import into Pocketbook.
             </div>
           </div>
-          <Button variant="outline" size="sm" onClick={exportRules} disabled={isExporting}>
-            <Download className="w-3.5 h-3.5 mr-1.5" />
+          <Button variant="secondary" onClick={exportRules} disabled={isExporting}>
+            <Download className="w-3.5 h-3.5" />
             {isExporting ? 'Preparing' : 'Download CSV'}
           </Button>
         </div>
@@ -141,8 +141,8 @@ export function DataSettings({ backupStatus, nextBackupRun, dbSize, version, rul
                   Deletes every transaction, recurring rule, category (with its auto-file rules), and AI insight. Account and settings are kept.
                 </div>
               </div>
-              <Button variant="destructive" size="sm" onClick={() => setClearDbOpen(true)}>
-                <Trash2 className="w-3.5 h-3.5 mr-1.5" />Clear database
+              <Button variant="destructive" onClick={() => setClearDbOpen(true)}>
+                <Trash2 className="w-3.5 h-3.5" />Clear database
               </Button>
             </div>
           </div>
@@ -173,7 +173,7 @@ export function DataSettings({ backupStatus, nextBackupRun, dbSize, version, rul
                 });
               }}
             >
-              <Trash2 className="w-3.5 h-3.5 mr-1.5" />Yes, clear everything
+              <Trash2 className="w-3.5 h-3.5" />Yes, clear everything
             </Button>
           </DialogFooter>
         </DialogContent>

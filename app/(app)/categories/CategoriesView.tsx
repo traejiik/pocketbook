@@ -257,10 +257,9 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setDeleteDialog(null)} disabled={isPending}>Cancel</Button>
+            <Button variant="secondary" onClick={() => setDeleteDialog(null)} disabled={isPending}>Cancel</Button>
             <Button
               variant="destructive"
-              size="sm"
               onClick={submitDelete}
               disabled={isPending || (!!usage && !replacementId)}
             >

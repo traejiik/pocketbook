@@ -184,18 +184,17 @@ export function InsightCard({ ollamaUrl, ollamaModel, history, currentMonth, def
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <Button
-            variant="outline"
-            size="sm"
+            variant="surface"
             onClick={() => generate(selectedMonth)}
             disabled={busy}
           >
-            <GenerateIcon className="w-3.5 h-3.5 mr-1.5" />
+            <GenerateIcon className="w-3.5 h-3.5" />
             {generateLabel}
           </Button>
 
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-              <Calendar className="w-3.5 h-3.5 mr-1.5" />
+            <DropdownMenuTrigger render={<Button variant="surface" />}>
+              <Calendar className="w-3.5 h-3.5" />
               {monthLabel(selectedMonth)}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -302,22 +301,20 @@ export function InsightCard({ ollamaUrl, ollamaModel, history, currentMonth, def
               <div className="flex items-center gap-2">
                 <Button
                   variant="ghost"
-                  size="sm"
                   onClick={() => handleFeedback('helpful')}
                   className={cn(feedback === 'helpful' && 'text-income')}
                   disabled={!!feedback}
                 >
-                  <ThumbsUp className="w-3.5 h-3.5 mr-1.5" />
+                  <ThumbsUp className="w-3.5 h-3.5" />
                   Helpful
                 </Button>
                 <Button
                   variant="ghost"
-                  size="sm"
                   onClick={() => handleFeedback('not-useful')}
                   className={cn(feedback === 'not-useful' && 'text-destructive')}
                   disabled={!!feedback}
                 >
-                  <ThumbsDown className="w-3.5 h-3.5 mr-1.5" />
+                  <ThumbsDown className="w-3.5 h-3.5" />
                   Not useful
                 </Button>
               </div>

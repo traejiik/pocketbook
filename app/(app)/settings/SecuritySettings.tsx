@@ -77,9 +77,9 @@ export function SecuritySettings() {
             </div>
           )}
           <div className="flex items-center justify-end gap-2 pt-2">
-            <Button variant="ghost" size="sm" onClick={() => { setCurrentPw(''); setNewPw(''); setConfirmPw(''); }}>Cancel</Button>
-            <Button size="sm" onClick={handlePasswordChange} disabled={isPending || !currentPw || !newPw}>
-              <Check className="w-3.5 h-3.5 mr-1.5" />Update password
+            <Button variant="ghost" onClick={() => { setCurrentPw(''); setNewPw(''); setConfirmPw(''); }}>Cancel</Button>
+            <Button onClick={handlePasswordChange} disabled={isPending || !currentPw || !newPw}>
+              <Check className="w-3.5 h-3.5" />Update password
             </Button>
           </div>
         </div>

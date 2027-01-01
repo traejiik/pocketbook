@@ -522,7 +522,7 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
               <DialogDescription>It has not charged anything yet. This cannot be undone.</DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+              <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
               <Button
                 variant="destructive"
                 disabled={isPending}

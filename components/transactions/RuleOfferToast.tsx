@@ -43,7 +43,7 @@ export function RuleOfferToast({
         <span className="hidden md:inline"> from now on?</span>
       </p>
       <div className="flex shrink-0 items-center gap-1">
-        <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={onDismiss}>
+        <Button variant="ghost" className="hidden md:inline-flex" onClick={onDismiss}>
           Not now
         </Button>
         <Button size="lg" className="rounded-full md:h-8 md:px-3 md:text-[13px]" onClick={onRemember}>

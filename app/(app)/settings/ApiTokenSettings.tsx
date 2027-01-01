@@ -104,16 +104,16 @@ export function ApiTokenSettings({ tokens: serverTokens }: { tokens: ApiTokenRow
                 readOnly
                 value={minted}
                 onFocus={(e) => e.currentTarget.select()}
-                className="mono text-[12px] h-11 md:h-10 min-[1025px]:h-9"
+                className="mono text-[12px] h-11 rounded-[12px]"
               />
-              <Button variant="outline" onClick={copy} className="h-11 md:h-10 min-[1025px]:h-9 shrink-0">
-                {copied ? <Check className="w-3.5 h-3.5 mr-1.5" /> : <Copy className="w-3.5 h-3.5 mr-1.5" />}
+              <Button variant="secondary" onClick={copy}>
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 {copied ? 'Copied' : 'Copy'}
               </Button>
             </div>
             <div className="flex items-center justify-between gap-3">
               <p className="text-[11.5px] text-muted-foreground">You won&apos;t see this again. Paste it into your shortcut now.</p>
-              <Button variant="ghost" size="sm" onClick={() => setMinted(null)}>Done</Button>
+              <Button variant="ghost" onClick={() => setMinted(null)}>Done</Button>
             </div>
           </div>
         )}
@@ -170,16 +170,16 @@ export function ApiTokenSettings({ tokens: serverTokens }: { tokens: ApiTokenRow
               ))}
             </fieldset>
             <div className="flex items-center justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={resetForm}>Cancel</Button>
-              <Button size="sm" onClick={create} disabled={isPending || !name.trim() || scopes.size === 0}>
-                <Check className="w-3.5 h-3.5 mr-1.5" />Create token
+              <Button variant="ghost" onClick={resetForm}>Cancel</Button>
+              <Button onClick={create} disabled={isPending || !name.trim() || scopes.size === 0}>
+                <Check className="w-3.5 h-3.5" />Create token
               </Button>
             </div>
           </div>
         ) : (
           <div className="flex justify-end">
-            <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
-              <Plus className="w-3.5 h-3.5 mr-1.5" />New token
+            <Button variant="secondary" onClick={() => setCreating(true)}>
+              <Plus className="w-3.5 h-3.5" />New token
             </Button>
           </div>
         )}

@@ -185,8 +185,8 @@ export function RecurringImportReview({ open, onOpenChange, filename, rows, cate
       }
       footer={
         <>
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={isPending}>Cancel</Button>
-          <Button size="sm" onClick={commit} disabled={isPending || selected.length === 0}>
+          <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={isPending}>Cancel</Button>
+          <Button onClick={commit} disabled={isPending || selected.length === 0}>
             {isPending ? 'Importing' : `Import ${selected.length} rule${selected.length === 1 ? '' : 's'}`}
           </Button>
         </>

@@ -160,10 +160,10 @@ export function SetupForm({ initialCodeExpiry }: { initialCodeExpiry: number | n
                 <Label htmlFor="code">Setup code</Label>
                 <div className="flex items-center gap-2">
                   <Input ref={codeInput} id="code" name="code" type="password" autoComplete="off" required readOnly={busy}
-                    className="flex-1" aria-describedby="code-feedback" aria-invalid={codeRejected}
+                    className="h-11 flex-1 rounded-[12px]" aria-describedby="code-feedback" aria-invalid={codeRejected}
                     onChange={() => setCodeRejected(false)} />
                   {codeExpiry === null && (
-                    <Button type="button" variant="outline" size="sm" className="h-9" onClick={refreshCode} disabled={busy}>
+                    <Button type="button" variant="secondary" onClick={refreshCode} disabled={busy}>
                       {refreshing ? 'Generating code…' : 'Generate new code'}
                     </Button>
                   )}

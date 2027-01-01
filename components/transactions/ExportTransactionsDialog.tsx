@@ -114,9 +114,9 @@ export function ExportTransactionsButton({ className }: { className?: string }) 
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setOpen(false)} disabled={isPending}>Cancel</Button>
-            <Button size="sm" onClick={submit} disabled={isPending || rangeInvalid}>
-              <Download className="w-3.5 h-3.5 mr-1.5" />
+            <Button variant="secondary" onClick={() => setOpen(false)} disabled={isPending}>Cancel</Button>
+            <Button onClick={submit} disabled={isPending || rangeInvalid}>
+              <Download className="w-3.5 h-3.5" />
               {isPending ? 'Preparing' : 'Download CSV'}
             </Button>
           </DialogFooter>

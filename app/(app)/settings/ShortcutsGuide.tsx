@@ -317,9 +317,9 @@ function CopyField({ label, value }: { label: string; value: string }) {
     <div className="space-y-1">
       <div className="text-muted-foreground">{label}</div>
       <div className="flex gap-2">
-        <code className="mono flex-1 min-w-0 break-all rounded-[10px] border border-border/60 px-3 py-2">{value}</code>
-        <Button variant="outline" onClick={copy} className="h-11 md:h-10 min-[1025px]:h-9 shrink-0">
-          {copied ? <Check className="w-3.5 h-3.5 mr-1.5" /> : <Copy className="w-3.5 h-3.5 mr-1.5" />}
+        <code className="mono flex-1 min-w-0 min-h-11 break-all rounded-[12px] border border-border/60 px-3 py-2.5">{value}</code>
+        <Button variant="secondary" onClick={copy}>
+          {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
           {copied ? 'Copied' : 'Copy'}
         </Button>
       </div>

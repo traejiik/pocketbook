@@ -70,8 +70,8 @@ export function CsvImportRow<P>({ title, hint, noun, preview, renderReview }: Pr
           aria-label={title}
           onChange={(e) => handleFile(e.target.files?.[0])}
         />
-        <Button variant="outline" size="sm" onClick={() => inputRef.current?.click()} disabled={status === 'reading'}>
-          <Upload className="w-3.5 h-3.5 mr-1.5" />Choose CSV
+        <Button variant="secondary" onClick={() => inputRef.current?.click()} disabled={status === 'reading'}>
+          <Upload className="w-3.5 h-3.5" />Choose CSV
         </Button>
       </div>
 
