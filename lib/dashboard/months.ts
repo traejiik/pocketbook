@@ -20,6 +20,8 @@ export type DashboardMonth = {
   categories: { categoryId: string; name: string; color: string; value: number }[]
   /** Rows with no rate that the figures leave out: this month's, and the earlier ones behind its balance. */
   unconvertible: number
+  /** Every row dated in the month, with a rate or without. */
+  rows: number
 }
 
 export function monthName(key: string): string {
@@ -27,9 +29,9 @@ export function monthName(key: string): string {
   return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
 }
 
-/** Nothing came in, went out or moved. */
+/** Nothing is logged. Rows can come to nothing, or have no rate, so the figures cannot tell. */
 export function isQuiet(m: DashboardMonth): boolean {
-  return [m.income, m.expense, m.savings, m.setAside].every((v) => Math.round(v) === 0)
+  return m.rows === 0
 }
 
 /** What each of the four figures means, next to the month's income. */
@@ -38,7 +40,7 @@ export function monthChips(m: DashboardMonth, anchor: string): Record<'income' |
   const ofIncome = (v: number) => (m.income > 0 ? `${Math.round((v / m.income) * 100)}% of income` : 'No income yet')
   // Jars come off Net without showing under Savings, so Net says so. Otherwise the four
   // figures would not add up.
-  const jars = Math.round(m.setAside)
+  const jars = anchor === 'HUF' ? Math.round(m.setAside) : Math.round(m.setAside * 100) / 100
   return {
     income: m.income > 0 ? `${m.incomeUsedPct}% used` : 'No income yet',
     expense: ofIncome(m.expense),

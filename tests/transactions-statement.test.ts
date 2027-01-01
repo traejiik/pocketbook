@@ -131,6 +131,13 @@ describe('the ledger', () => {
     ])
   })
 
+  it('gives the name room where the category list stands beside it', () => {
+    // From 1241 to 1399px the list leaves no width for the converted column: names were 77px.
+    expect(table.match(/<span class="([^"]*)">(?:No rate|8900 Ft)/)?.[1]).toContain('desk:max-wide:flex')
+    expect(table).toContain('min-[87.5rem]:flex')
+    expect(table).not.toMatch(/ desk:flex/)
+  })
+
   it('counts a day’s rows on phones', () => {
     expect(text(list)).toContain('2 items')
     expect(text(list)).toMatch(/1 item(?!s)/)
@@ -168,8 +175,8 @@ describe('the page', () => {
   const view = source('components/transactions/TransactionsView.tsx')
 
   it('has one filtered list for every width and figure', () => {
-    // The optimistic layer, the rows to review, and the one list everything else reads.
-    expect(view.match(/\.filter\(/g)).toHaveLength(3)
+    // The rows to review, and the one list everything else reads.
+    expect(view.match(/\.filter\(/g)).toHaveLength(2)
     expect(view).toContain('ledgerTotal(filtered')
     expect(view).toContain('trendSteps(filtered')
     expect(source('app/(app)/transactions/page.tsx')).not.toContain('getOpeningBalance')

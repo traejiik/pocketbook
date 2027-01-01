@@ -65,6 +65,7 @@ export function Header({ displayName = 'User', className }: HeaderProps) {
       <div className="flex-1 max-w-[400px]">
         {/* On Transactions this is the page's own search and filters as you type. */}
         <SearchField
+          key={isTransactions ? 'ledger' : 'jump'} // Text typed on another page is not a search here.
           value={isTransactions ? searchParams.get('q') ?? '' : ''}
           onValue={(v) => { if (isTransactions) setLedgerParam('q', v); }}
           label="Search this month’s transactions"

@@ -24,9 +24,18 @@ export function SearchField({ value, onValue, label, placeholder, hint, inputRef
   const own = useRef<HTMLInputElement>(null)
   const ref = inputRef ?? own
 
+  // Back and Forward change the search too, even with the cursor in the field.
+  const wentBack = useRef(false)
+  useEffect(() => {
+    const mark = () => { wentBack.current = true }
+    window.addEventListener('popstate', mark)
+    return () => window.removeEventListener('popstate', mark)
+  }, [])
+
   useEffect(() => {
     const input = ref.current
-    if (input && document.activeElement !== input) input.value = value
+    if (input && (wentBack.current || document.activeElement !== input)) input.value = value
+    wentBack.current = false
   }, [ref, value])
 
   return (
@@ -35,7 +44,10 @@ export function SearchField({ value, onValue, label, placeholder, hint, inputRef
       <input
         ref={ref}
         defaultValue={value}
-        onChange={(e) => onValue(e.target.value)}
+        onChange={(e) => {
+          wentBack.current = false
+          onValue(e.target.value)
+        }}
         onKeyDown={onKeyDown}
         aria-label={label}
         placeholder={placeholder}

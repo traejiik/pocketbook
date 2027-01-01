@@ -27,6 +27,25 @@ export function monthTitle(monthKey: string, today: string): string {
   return year === today.slice(0, 4) ? name : `${name} ${year}`
 }
 
+/**
+ * The month's rows with one just saved, before the server has answered. A row dated in
+ * another month leaves the page. An edited row keeps the rate it is locked to, as the
+ * save does, unless its currency changes.
+ */
+export function withSavedRow<T extends { id: string; date: string; amount: number; currency: string; amountAnchor?: number | null }>(
+  rows: T[],
+  saved: T,
+  monthKey: string,
+): T[] {
+  const old = rows.find((r) => r.id === saved.id)
+  const locked = old?.amountAnchor != null && old.currency === saved.currency && old.amount !== 0
+    ? { amountAnchor: old.amountAnchor * Math.abs(saved.amount / old.amount) }
+    : {}
+  return [{ ...saved, ...locked }, ...rows.filter((r) => r.id !== saved.id)]
+    .filter((r) => r.date.startsWith(monthKey))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+}
+
 /** To the cent, and never −0: sums of decimals leave a tail that would show as a sign. */
 const settle = (v: number) => Math.round(v * 100) / 100 + 0
 

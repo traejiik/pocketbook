@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useOptimistic, useState, startTransition, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useOptimistic, useState, startTransition, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 
@@ -28,8 +28,8 @@ import type { OriginalMoney } from '@/lib/foreign-currencies';
 import { shiftMonthKey } from '@/lib/format';
 import type { AnchorRates } from '@/lib/fx';
 import { anchorValue } from '@/lib/transactions/anchor';
-import { ledgerHeading, ledgerTotal, monthTitle, spendingByCategory, trendDays, trendSteps } from '@/lib/transactions/ledger';
-import { setLedgerParam } from '@/lib/transactions/query';
+import { ledgerHeading, ledgerTotal, monthTitle, spendingByCategory, trendDays, trendSteps, withSavedRow } from '@/lib/transactions/ledger';
+import { dropLedgerMove, goToLedgerMonth, setLedgerParam, settleLedgerMove } from '@/lib/transactions/query';
 import { matchesTypeFilter, parseTypeFilter, signedForType, type TxType } from '@/lib/transactions/type';
 import { notify } from '@/lib/ui-notify';
 import { cn } from '@/lib/utils';
@@ -140,23 +140,23 @@ export function TransactionsView({
     setPage(1);
   }
 
-  const goToMonth = (delta: 1 | -1) => {
-    // From the address itself: it is ahead of `searchParams` just after a key press.
-    const params = new URLSearchParams(window.location.search);
-    params.set('month', shiftMonthKey(monthKey, delta));
-    router.push(`/transactions?${params.toString()}`);
-  };
+  const goToMonth = (delta: 1 | -1) => goToLedgerMonth(shiftMonthKey(monthKey, delta), (href) => router.push(href));
+  useEffect(settleLedgerMove, [monthKey, searchParams]);
+  useEffect(() => {
+    window.addEventListener('popstate', dropLedgerMove);
+    return () => {
+      window.removeEventListener('popstate', dropLedgerMove);
+      dropLedgerMove();
+    };
+  }, []);
 
   // Optimistic layer — new/edited rows appear instantly before the server round-trip
   const [optimisticTxs, addOptimistic] = useOptimistic(
     transactions,
     (state: SerializedTx[], newTx: SerializedTx) => {
-      const without = state.filter(t => t.id !== newTx.id);
       // The sheet cannot change what was paid, so an edited row keeps it.
       const original = state.find(t => t.id === newTx.id)?.original ?? null;
-      return [{ ...newTx, original }, ...without].sort(
-        (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
-      );
+      return withSavedRow(state, { ...newTx, original }, monthKey);
     },
   );
 

@@ -162,7 +162,7 @@ describe('tablet breakpoint contract', () => {
 
     const table = source('components/transactions/LedgerTable.tsx');
     expect(table).toContain('size={32} className="desk:hidden"');
-    expect(table).toContain('hidden text-right desk:block">In {anchor}');
+    expect(table).toContain('>In {anchor}<');
     expect(source('components/transactions/LedgerList.tsx')).toContain('size={36}');
 
     // Search has its own button below desktop, where the header has no field

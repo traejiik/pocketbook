@@ -23,7 +23,7 @@ const words = (html: string) => text(html).replace(/<[^>]+>/g, '')
 const KEYS = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']
 function months(last: Partial<DashboardMonth> = {}): DashboardMonth[] {
   return KEYS.map((key) => ({
-    key, income: 940_000, expense: 491_607, savings: 150_000, setAside: 0, net: 298_393, incomeUsedPct: 68,
+    key, income: 940_000, expense: 491_607, savings: 150_000, setAside: 0, net: 298_393, incomeUsedPct: 68, rows: 27,
     balance: 2_245_908, balanceNet: 298_393, unconvertible: 0,
     categories: [{ categoryId: 'rent', name: 'Rent', color: '#FF6B6B', value: 491_607 }],
     ...(key === '2026-12' ? last : {}),
@@ -68,7 +68,7 @@ describe('the month on the Dashboard', () => {
   })
 
   it('has a quiet first day', () => {
-    const html = render({ income: 0, expense: 0, savings: 0, net: 0, balanceNet: 0, incomeUsedPct: 0, categories: [] })
+    const html = render({ income: 0, expense: 0, savings: 0, net: 0, balanceNet: 0, incomeUsedPct: 0, categories: [], rows: 0 })
     expect(html).toContain('Nothing logged in December yet')
     expect(html).not.toMatch(/NaN|Infinity/)
   })

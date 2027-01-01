@@ -7,7 +7,10 @@ import { dayOfWeek } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const DAY = 'grid grid-cols-[72px_minmax(0,1fr)] gap-x-3 px-6'
-const ROW = 'grid grid-cols-[32px_minmax(0,1fr)_124px_124px] items-center gap-3 desk:grid-cols-[minmax(0,1fr)_130px_124px_104px_14px]'
+// The converted column needs room: from 1241px the category list takes it, until 1400px.
+// Without the column the value sits under the amount, as on tablets.
+const CONVERTED = 'hidden desk:max-wide:flex min-[87.5rem]:flex'
+const ROW = 'grid grid-cols-[32px_minmax(0,1fr)_124px_124px] items-center gap-3 desk:grid-cols-[minmax(0,1fr)_130px_124px_14px] desk:max-wide:grid-cols-[minmax(0,1fr)_130px_124px_104px_14px] min-[87.5rem]:grid-cols-[minmax(0,1fr)_130px_124px_104px_14px]'
 
 /** The month by day, from tablets up: the day on the left and its rows beside it. */
 export function LedgerTable({ groups, value, anchor, onRow, className }: LedgerProps & { className?: string }) {
@@ -20,7 +23,7 @@ export function LedgerTable({ groups, value, anchor, onRow, className }: LedgerP
           <span>Description</span>
           <span>Category</span>
           <span className="text-right">Amount</span>
-          <span className="hidden text-right desk:block">In {anchor}</span>
+          <span className={cn(CONVERTED, 'justify-end')}>In {anchor}</span>
           <span className="hidden desk:block" />
         </div>
       </div>
@@ -47,8 +50,8 @@ export function LedgerTable({ groups, value, anchor, onRow, className }: LedgerP
                 <CategoryAvatar name={tx.category.name} color={tx.category.color} size={32} className="desk:hidden" />
                 <RowName tx={tx} />
                 <RowCategory tx={tx} className="text-[12.5px]" />
-                <RowAmount tx={tx} value={value(tx)} anchor={anchor} convertedClassName="desk:hidden" />
-                <span className="tabular hidden items-center justify-end gap-1.5 text-[12.5px] whitespace-nowrap text-muted-foreground desk:flex">
+                <RowAmount tx={tx} value={value(tx)} anchor={anchor} convertedClassName="desk:max-wide:hidden min-[87.5rem]:hidden" />
+                <span className={cn(CONVERTED, 'tabular items-center justify-end gap-1.5 text-[12.5px] whitespace-nowrap text-muted-foreground')}>
                   {tx.original && <ConvertedDot />}
                   {convertedText(value(tx), anchor, '')}
                 </span>

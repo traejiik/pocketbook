@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ledgerHeading, ledgerTotal, monthTitle, spendingByCategory, trendDays, trendPath, trendSteps,
+  ledgerHeading, ledgerTotal, monthTitle, withSavedRow, spendingByCategory, trendDays, trendPath, trendSteps,
 } from '@/lib/transactions/ledger'
 import type { TxType } from '@/lib/transactions/type'
 
@@ -23,6 +23,28 @@ describe('ledgerHeading', () => {
     expect(ledgerHeading({ category: null, type: 'EXPENSE', reviewing: true, query: ' spar ' }))
       .toEqual({ label: 'Expenses · To review · “spar”', trend: 'Expenses Trend' })
     expect(ledgerHeading({ ...plain, query: 'spar' })).toEqual({ label: '“spar”', trend: 'Net Trend' })
+  })
+})
+
+describe('withSavedRow', () => {
+  type Row = { id: string; date: string; amount: number; currency: string; amountAnchor?: number | null }
+  const old: Row = { id: 'a', date: '2026-11-10', amount: -10, amountAnchor: -3500, currency: 'USD' }
+
+  it('keeps only rows of the month on the page', () => {
+    // The 31st in a 30-day month would also break the trend line.
+    expect(withSavedRow([old], { id: 'new', date: '2026-12-31', amount: -5, currency: 'HUF' }, '2026-11')).toEqual([old])
+    expect(withSavedRow([old], { ...old, date: '2026-10-31' }, '2026-11')).toEqual([])
+  })
+
+  it('puts the row in its place, newest first', () => {
+    const rows = withSavedRow([old], { id: 'new', date: '2026-11-20', amount: -5, currency: 'HUF' }, '2026-11')
+    expect(rows.map((r) => r.id)).toEqual(['new', 'a'])
+  })
+
+  it('keeps an edited row at the rate it is locked to, unless its currency changes', () => {
+    const edit: Row = { id: 'a', date: old.date, amount: -20, currency: 'USD' }
+    expect(withSavedRow([old], edit, '2026-11')[0].amountAnchor).toBe(-7000)
+    expect(withSavedRow([old], { ...edit, currency: 'EUR' }, '2026-11')[0].amountAnchor).toBeUndefined()
   })
 })
 

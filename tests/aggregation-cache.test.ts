@@ -145,7 +145,7 @@ describe('cache tag matrix', () => {
 
   it.each([
     // `categories` because `includeInSavings` splits savings from jars.
-    ['kpis-for-range-v3', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
+    ['kpis-for-range-v4', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
     ['expenses-by-category-for-range', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
     ['monthly-trend', [CACHE_TAGS.transactions, CACHE_TAGS.fx]],
     ['upcoming-renewals-v2', [CACHE_TAGS.recurring, CACHE_TAGS.categories, CACHE_TAGS.fx]],

@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
-import { withLedgerParam } from '@/lib/transactions/query'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dropLedgerMove, goToLedgerMonth, setLedgerParam, settleLedgerMove, withLedgerParam } from '@/lib/transactions/query'
 import { SearchField } from '@/components/transactions/SearchField'
 
 const source = (file: string) => readFileSync(path.resolve(__dirname, '..', file), 'utf8')
@@ -28,7 +28,51 @@ describe('withLedgerParam', () => {
   })
 })
 
+describe('a filter chosen while another month is loading', () => {
+  const replaceState = vi.fn()
+  const push = vi.fn()
+  const at = (href: string) => vi.stubGlobal('window', { location: { href: `http://localhost${href}` }, history: { replaceState } })
+  beforeEach(() => at('/transactions?month=2026-12'))
+  afterEach(() => { dropLedgerMove(); vi.unstubAllGlobals(); replaceState.mockReset(); push.mockReset() })
+
+  it('goes on to that month with the filter, instead of cancelling the move', () => {
+    goToLedgerMonth('2026-11', push)
+    setLedgerParam('type', 'EXPENSE')
+    setLedgerParam('q', 'spar')
+    expect(replaceState).not.toHaveBeenCalled()
+    expect(push.mock.calls.map(([href]) => href)).toEqual([
+      '/transactions?month=2026-11',
+      '/transactions?month=2026-11&type=EXPENSE',
+      '/transactions?month=2026-11&type=EXPENSE&q=spar',
+    ])
+  })
+
+  it('goes back to changing the address in place once the month is there', () => {
+    goToLedgerMonth('2026-11', push)
+    settleLedgerMove()
+    setLedgerParam('q', 's')
+    expect(push).toHaveBeenLastCalledWith('/transactions?month=2026-11&q=s')
+    at('/transactions?month=2026-11&q=s')
+    settleLedgerMove()
+    setLedgerParam('q', 'sp')
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/transactions?month=2026-11&q=sp')
+  })
+
+  it('forgets the move when the reader goes Back or leaves the page', () => {
+    goToLedgerMonth('2026-11', push)
+    dropLedgerMove()
+    setLedgerParam('q', 's')
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/transactions?month=2026-12&q=s')
+  })
+})
+
 describe('the search lives in the address', () => {
+  it('shows what is applied after Back and after arriving from another page', () => {
+    // An input being typed in is left alone, except when the browser's history moved.
+    expect(source('components/transactions/SearchField.tsx')).toContain("addEventListener('popstate'")
+    expect(source('components/shell/Header.tsx')).toMatch(/<SearchField\s+key=\{/)
+  })
+
   it('is read from there, with no second copy', () => {
     const view = source('components/transactions/TransactionsView.tsx')
     expect(view).not.toMatch(/const \[(search|typeFilter)\s*,/)
