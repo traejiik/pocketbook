@@ -13,7 +13,7 @@ export default async function InsightsSettingsPage() {
 
   return (
     <>
-      <CheckIns auto={settings?.autoInsightsMonthly ?? true} />
+      <CheckIns auto={(settings?.insightsPerMonth ?? 3) > 0} />
       <SettingsCard title="Configuration">
         <LinkRow href="/settings/insights/model" label="Model" value={settings?.ollamaModel ?? 'llama3.1:8b'} />
         <Suspense fallback={<InfoRow label="Ollama" sub={url} value={<Skeleton className="h-4 w-20" />} />}>

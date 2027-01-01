@@ -35,7 +35,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
               fxAutoSync: settings?.fxAutoSync ?? true,
               lastSync: newestRate?.updatedAt.toISOString() ?? null,
             }),
-            insights: insightsLine(settings?.autoInsightsMonthly ?? true),
+            insights: insightsLine((settings?.insightsPerMonth ?? 3) > 0),
             notifications: notificationsLine(notifications.config),
             devices: devicesLine(devices.map((d) => d.name)),
             data: dataLine(backup),

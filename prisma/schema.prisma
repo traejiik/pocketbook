@@ -202,7 +202,8 @@ model AppSettings {
   ollamaUrl                 String    @default("http://ollama:11434")
   ollamaModel               String    @default("llama3.1:8b")
   fxAutoSync                Boolean   @default(true)
-  autoInsightsMonthly       Boolean   @default(true)
+  /// How many insights are written each month on their own: 0, 1, 3 or 4 (`lib/checkpoints.ts`).
+  insightsPerMonth          Int       @default(3)
   instanceName              String?
   legacyNamesImported       Boolean   @default(false)
   bootPasswordResetArmed    Boolean   @default(true)

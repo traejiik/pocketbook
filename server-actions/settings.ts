@@ -218,9 +218,9 @@ export async function setAutoInsights(enabled: boolean) {
   await requireAuthenticatedUser();
   await prisma.appSettings.update({
     where: { id: 'singleton' },
-    data: { autoInsightsMonthly: enabled },
+    data: { insightsPerMonth: enabled ? 3 : 0 },
   });
-  log.info('setting changed', { setting: 'autoInsightsMonthly', value: enabled });
+  log.info('setting changed', { setting: 'insightsPerMonth', value: enabled ? 3 : 0 });
   revalidatePath('/settings', 'layout');
 }
 

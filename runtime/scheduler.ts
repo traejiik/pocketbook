@@ -76,7 +76,7 @@ export function createJobHandlers(options: {
     'monthly-insight': async () => {
       const result = await postInternalJob('/api/insights/monthly', options.token, 30 * 60 * 1000, fetchImpl)
       if (result.skipped === true) {
-        return { status: 'skipped', summary: 'monthly insight disabled or already current' }
+        return { status: 'skipped', summary: 'scheduled insights off or already written' }
       }
       return { status: 'success', summary: `insight generated for ${String(result.coversTo ?? 'the last day due')}` }
     },

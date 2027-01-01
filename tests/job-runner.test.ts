@@ -28,7 +28,7 @@ describe('scheduled job runner', () => {
 
     expect(calls).toEqual([...JOB_IDS])
     expect(outcomes).toHaveLength(4)
-    expect((await readJobState('monthly-insight', stateDirectory))?.lastSuccess?.occurrenceId).toBe('2026-08')
+    expect((await readJobState('monthly-insight', stateDirectory))?.lastSuccess?.occurrenceId).toBe('2026-08-15')
   })
 
   it('retries after fifteen minutes and notifies only the first failure per occurrence', async () => {

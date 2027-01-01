@@ -1,6 +1,7 @@
 import * as z from 'zod'
 
-export const JOB_IDS = ['backup', 'fx-sync', 'monthly-insight', 'recurring-sync'] as const
+/** In the order they run. Insights come last, so a check-in counts the charges of its last day. */
+export const JOB_IDS = ['backup', 'fx-sync', 'recurring-sync', 'monthly-insight'] as const
 export type JobId = (typeof JOB_IDS)[number]
 
 export type JobOccurrence = {
@@ -40,50 +41,47 @@ function dateId(date: Date) {
   return date.toISOString().slice(0, 10)
 }
 
-function monthId(date: Date) {
-  return date.toISOString().slice(0, 7)
+/**
+ * The morning after every check-in day any setting uses, so the setting never reaches
+ * the scheduler: the route skips a morning that is not its own.
+ */
+const INSIGHT_MORNINGS = [1, 8, 11, 15, 21, 22]
+const INSIGHT_TIME = { hour: 3, minute: 15 }
+
+/** Every insight morning of the month `offset` months from `now`'s, oldest first. */
+function insightMornings(now: Date, offset: number): Date[] {
+  return INSIGHT_MORNINGS.map((day) => new Date(Date.UTC(
+    now.getUTCFullYear(), now.getUTCMonth() + offset, day, INSIGHT_TIME.hour, INSIGHT_TIME.minute,
+  )))
+}
+
+function dailyTime(jobId: Exclude<JobId, 'monthly-insight'>, now: Date): Date {
+  const { hour, minute } = DAILY_SCHEDULES[jobId]
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, minute))
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function occurrenceAt(scheduled: Date): JobOccurrence {
+  return { id: dateId(scheduled), scheduledFor: scheduled.toISOString() }
 }
 
 export function latestDueOccurrence(jobId: JobId, now: Date): JobOccurrence {
   if (jobId === 'monthly-insight') {
-    let scheduled = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 3, 5))
-    if (scheduled > now) {
-      scheduled = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1, 3, 5))
-    }
-    return { id: monthId(scheduled), scheduledFor: scheduled.toISOString() }
+    const mornings = [...insightMornings(now, -1), ...insightMornings(now, 0)]
+    return occurrenceAt(mornings.findLast((morning) => morning <= now)!)
   }
-
-  const schedule = DAILY_SCHEDULES[jobId]
-  let scheduled = new Date(Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
-    schedule.hour,
-    schedule.minute,
-  ))
-  if (scheduled > now) scheduled = new Date(scheduled.getTime() - 24 * 60 * 60 * 1000)
-  return { id: dateId(scheduled), scheduledFor: scheduled.toISOString() }
+  const today = dailyTime(jobId, now)
+  return occurrenceAt(today > now ? new Date(today.getTime() - DAY_MS) : today)
 }
 
 export function nextOccurrence(jobId: JobId, now: Date): JobOccurrence {
   if (jobId === 'monthly-insight') {
-    let scheduled = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 3, 5))
-    if (scheduled <= now) {
-      scheduled = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 3, 5))
-    }
-    return { id: monthId(scheduled), scheduledFor: scheduled.toISOString() }
+    const mornings = [...insightMornings(now, 0), ...insightMornings(now, 1)]
+    return occurrenceAt(mornings.find((morning) => morning > now)!)
   }
-
-  const schedule = DAILY_SCHEDULES[jobId]
-  let scheduled = new Date(Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
-    schedule.hour,
-    schedule.minute,
-  ))
-  if (scheduled <= now) scheduled = new Date(scheduled.getTime() + 24 * 60 * 60 * 1000)
-  return { id: dateId(scheduled), scheduledFor: scheduled.toISOString() }
+  const today = dailyTime(jobId, now)
+  return occurrenceAt(today <= now ? new Date(today.getTime() + DAY_MS) : today)
 }
 
 export function shouldRunOccurrence(

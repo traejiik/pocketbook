@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   findSettings: vi.fn(),
   findInsight: vi.fn(),
   generate: vi.fn(),
+  notify: vi.fn(),
 }))
 
 vi.mock('@/lib/prisma', () => ({
@@ -12,19 +13,22 @@ vi.mock('@/lib/prisma', () => ({
     aiInsight: { findUnique: mocks.findInsight },
   },
 }))
+vi.mock('@/lib/notifications/instance', () => ({ sendInstanceNotification: mocks.notify }))
 vi.mock('@/lib/insights/generation', () => ({
   generateAndSaveInsight: mocks.generate,
 }))
 
+const day = (iso: string) => new Date(`${iso}T00:00:00Z`)
+
 describe('POST /api/insights/monthly', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     process.env.PB_INTERNAL_JOB_TOKEN = 'test-secret'
     vi.useFakeTimers()
-    // The cron fires at 03:05 UTC on the 1st — the insight must cover the
-    // month that just ended, not the day-old current month.
-    vi.setSystemTime(new Date(Date.UTC(2026, 5, 1, 3, 5)))
+    vi.setSystemTime(new Date('2027-01-11T03:15:00Z'))
     vi.resetModules()
     mocks.findInsight.mockResolvedValue(null)
+    mocks.findSettings.mockResolvedValue({ insightsPerMonth: 3, ollamaUrl: 'http://ollama:11434', ollamaModel: 'm' })
     mocks.generate.mockResolvedValue({ id: 'new-insight-id' })
   })
 
@@ -41,43 +45,37 @@ describe('POST /api/insights/monthly', () => {
   }
 
   it('returns 401 for a wrong secret', async () => {
-    const res = await request('wrong')
-    expect(res.status).toBe(401)
+    expect((await request('wrong')).status).toBe(401)
     expect(mocks.generate).not.toHaveBeenCalled()
   })
 
-  it('returns skipped when autoInsightsMonthly is disabled', async () => {
-    mocks.findSettings.mockResolvedValue({ autoInsightsMonthly: false })
-    const res = await request('test-secret')
-    expect(await res.json()).toEqual({ generated: false, skipped: true })
-    expect(mocks.generate).not.toHaveBeenCalled()
+  it.each([
+    ['its own morning', 3, '2027-01-11T03:15:00Z', null, '2027-01-10'],
+    ['days late, after the server was off', 3, '2027-01-16T09:00:00Z', null, '2027-01-10'],
+    ["another setting's morning", 3, '2027-01-15T03:15:00Z', '2027-01-11T03:17:00Z', null],
+    ['a note written before the day was over', 3, '2027-01-11T03:15:00Z', '2027-01-10T18:00:00Z', '2027-01-10'],
+    ['the 1st', 3, '2027-02-01T03:15:00Z', null, '2027-01-31'],
+    ['one a month, in the middle of one', 1, '2027-01-11T03:15:00Z', '2027-01-01T03:17:00Z', null],
+    ['four a month', 4, '2027-01-22T03:15:00Z', null, '2027-01-21'],
+    ['off', 0, '2027-01-11T03:15:00Z', null, null],
+  ])('%s', async (_name, insightsPerMonth, now, generatedAt, writes) => {
+    vi.setSystemTime(new Date(now))
+    mocks.findSettings.mockResolvedValue({ insightsPerMonth, ollamaUrl: 'http://ollama:11434', ollamaModel: 'm' })
+    mocks.findInsight.mockResolvedValue(generatedAt && { id: 'n', generatedAt: new Date(generatedAt) })
+    const body = await (await request('test-secret')).json()
+    if (!writes) {
+      expect(body).toEqual({ generated: false, skipped: true })
+      expect(mocks.generate).not.toHaveBeenCalled()
+      return
+    }
+    expect(body).toEqual({ generated: true, id: 'new-insight-id', coversTo: writes })
+    expect(mocks.findInsight).toHaveBeenCalledWith({ where: { coversTo: day(writes) } })
+    expect(mocks.generate).toHaveBeenCalledWith({ coversTo: writes, ollamaUrl: 'http://ollama:11434', ollamaModel: 'm' })
+    expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'monthlyInsightReady', model: 'm' }))
   })
 
-  it('returns skipped when the previous month already has a final insight', async () => {
-    mocks.findSettings.mockResolvedValue({ autoInsightsMonthly: true, ollamaUrl: 'http://ollama:11434', ollamaModel: 'llama3.1:8b' })
-    // Generated after the month closed (e.g. an earlier cron run on the 1st) — final.
-    mocks.findInsight.mockResolvedValue({ id: 'existing-insight', generatedAt: new Date(Date.UTC(2026, 5, 1, 3, 5)) })
-    const res = await request('test-secret')
-    expect(await res.json()).toEqual({ generated: false, skipped: true })
-    expect(mocks.generate).not.toHaveBeenCalled()
-  })
-
-  it('regenerates over a stale mid-month insight once the month has closed', async () => {
-    mocks.findSettings.mockResolvedValue({ autoInsightsMonthly: true, ollamaUrl: 'http://ollama:11434', ollamaModel: 'llama3.1:8b' })
-    // Generated mid-May over partial data — stale now that May has ended.
-    mocks.findInsight.mockResolvedValue({ id: 'mid-month-insight', generatedAt: new Date(Date.UTC(2026, 4, 15)) })
-    const res = await request('test-secret')
-    expect(await res.json()).toEqual({ generated: true, id: 'new-insight-id', coversTo: '2026-05-31' })
-    expect(mocks.generate).toHaveBeenCalledOnce()
-    expect(mocks.generate).toHaveBeenCalledWith(expect.objectContaining({ coversTo: '2026-05-31' }))
-  })
-
-  it('generates exactly one insight covering the month that just ended', async () => {
-    mocks.findSettings.mockResolvedValue({ autoInsightsMonthly: true, ollamaUrl: 'http://ollama:11434', ollamaModel: 'llama3.1:8b' })
-    const res = await request('test-secret')
-    expect(await res.json()).toEqual({ generated: true, id: 'new-insight-id', coversTo: '2026-05-31' })
-    expect(mocks.findInsight).toHaveBeenCalledWith({ where: { coversTo: new Date('2026-05-31T00:00:00Z') } })
-    expect(mocks.generate).toHaveBeenCalledOnce()
-    expect(mocks.generate).toHaveBeenCalledWith(expect.objectContaining({ coversTo: '2026-05-31' }))
+  it('names the days in the message', async () => {
+    await request('test-secret')
+    expect(mocks.notify).toHaveBeenCalledWith({ type: 'monthlyInsightReady', period: '1–10 January 2027', model: 'm' })
   })
 })
