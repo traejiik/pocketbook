@@ -332,7 +332,7 @@ export default async function DashboardPage() {
         <CalmCard className="col-span-12 lg:col-span-3 order-6 md:order-5 lg:order-none p-5 md:px-6 md:py-4 lg:p-6 flex flex-col md:flex-row md:items-center md:gap-6 lg:flex-col lg:items-stretch lg:gap-0">
           <div className="flex items-center gap-2 md:shrink-0">
             <span className="text-primary"><Sparkles className="w-[18px] h-[18px]" /></span>
-            <span className="text-[14.5px] font-semibold tracking-tight whitespace-nowrap">AI Insights</span>
+            <span className="text-[14.5px] font-semibold tracking-tight whitespace-nowrap">Insights</span>
             <span className="mono text-[10.5px] text-muted-foreground ml-auto md:ml-2 lg:ml-auto min-w-0 truncate">{settings?.ollamaModel ?? 'No model picked'}</span>
           </div>
           <Suspense fallback={<AiCardStatusSkeleton />}>

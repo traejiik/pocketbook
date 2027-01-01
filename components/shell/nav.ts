@@ -27,7 +27,7 @@ export interface NavItem {
 // them as a tree; below 1025px the settings layout shows them as a chip row.
 export const SETTINGS_SECTIONS: NavChild[] = [
   { id: 'general', label: 'General' },
-  { id: 'ai-insights', label: 'AI insights' },
+  { id: 'ai-insights', label: 'Insights' },
   { id: 'notifications', label: 'Notifications' },
   { id: 'data', label: 'Data' },
   { id: 'security', label: 'Security' },
@@ -42,7 +42,7 @@ export const NAV: NavItem[] = [
   { id: 'renewals', label: 'Renewals', icon: CalendarDays },
   { id: 'savings', label: 'Savings', icon: PiggyBank },
   { id: 'categories', label: 'Categories', icon: Tag },
-  { id: 'insights', label: 'AI Insights', icon: Sparkles },
+  { id: 'insights', label: 'Insights', icon: Sparkles },
   { id: 'settings', label: 'Settings', icon: Settings, children: SETTINGS_SECTIONS },
 ];
 
@@ -52,6 +52,12 @@ const TITLES: Record<string, string> = Object.fromEntries(NAV.map((n) => [n.id, 
 export function navIdForPath(pathname: string): string {
   const seg = pathname.split('/').filter(Boolean)[0] ?? 'dashboard';
   return seg;
+}
+
+/** Row of the current page in NAV, or -1 when the address is not in the menu. */
+export function navIndexForPath(pathname: string): number {
+  const id = navIdForPath(pathname);
+  return NAV.findIndex((item) => item.id === id);
 }
 
 /** Active child id from a pathname (`/settings/data` → `data`), or null. */

@@ -40,21 +40,21 @@ describe('tablet breakpoint contract', () => {
     expect(tabletRail).not.toContain('pb-rail-collapsed');
     expect(tabletRail).toContain('aria-label="Close navigation"');
     expect(tabletRail).toContain("useEffect(() => { setCollapsed(true); }, [pathname]);");
-    // The rail never changes width: the 232px drawer is a separate layer revealed
+    // The rail never changes width: the 248px drawer is a separate layer revealed
     // by opacity + transform, inert while closed, with icons aligned to the rail.
     expect(tabletRail).toContain("className={cn('w-[76px]', className)} inert={!collapsed}");
-    expect(tabletRail).toContain("'w-[232px] shadow-lg transition-[opacity,transform] duration-200");
-    expect(tabletRail).toContain("collapsed ? 'opacity-0 -translate-x-2 pointer-events-none' : 'opacity-100 translate-x-0'");
+    expect(tabletRail).toContain("'w-[248px] rounded-r-[28px] shadow-pb-3 [transition:translate_300ms_");
+    expect(tabletRail).toContain("collapsed ? 'opacity-0 -translate-x-6 pointer-events-none' : 'opacity-100 translate-x-0'");
     expect(tabletRail).not.toContain('transition-[width]');
-    expect(tabletRail).toContain("collapsed ? 'justify-center' : 'gap-2.5 pl-[17px] pr-3'");
+    expect(tabletRail).toContain("collapsed ? 'justify-center' : 'gap-3 pl-[13px] pr-3'");
     expect(tabletRail).toContain('aria-label={collapsed ? \'Expand sidebar\' : \'Collapse sidebar\'}');
-    expect(tabletRail).toContain('absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-warning');
+    expect(tabletRail).toContain('absolute top-[9px] right-[9px] size-2 rounded-full bg-warning');
 
-    expect(tabletRail).toContain("'absolute inset-y-0 left-0 z-40 flex-col pt-5 pb-4 px-3 bg-card border-r border-border/55'");
-    expect(sidebar).toContain("'w-[224px] shrink-0 flex-col pt-5 pb-4 px-3 bg-card border-r border-border/55'");
+    expect(tabletRail).toContain("'absolute inset-y-0 left-0 z-40 flex-col bg-background px-4 pt-5 pb-4'");
+    expect(sidebar).toContain("'w-[224px] shrink-0 flex-col bg-background px-3 pt-5 pb-4'");
     expect(sidebar).toContain("import { LogoMark } from '@/components/shell/LogoMark';");
     expect(sidebar).toContain('text-[15px] font-semibold tracking-tight');
-    expect(sidebar).toContain('renewal-badge mono text-[10.5px] tabular');
+    expect(sidebar).toContain('<RenewalsBadge count={upcomingRenewalsCount} />');
     expect(sidebar).toContain('aria-label="Add transaction (N)"');
 
     // One row: five equal tabs, then a round Add with nothing reserved around it.
