@@ -47,7 +47,7 @@ export function AppShell({
   const keyHandlers = useMemo(() => ({ n: openNew, N: openNew }), [openNew]);
   useGlobalKeys(keyHandlers);
   useDrawOnce(pathname);
-  useThemeColor();
+  useThemeColor(pathname);
 
   // On mobile the document scrolls; on desktop <main> scrolls. Reset both.
   useEffect(() => {
