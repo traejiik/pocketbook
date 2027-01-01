@@ -61,3 +61,5 @@ export async function buildRecurringRuleViewModels(
     }),
   )
 }
+
+export type SerialisedRule = Awaited<ReturnType<typeof buildRecurringRuleViewModels>>[number]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { summariseRenewalHorizon } from '@/lib/recurring/renewals'
+import { occurrencesWithin, summariseRenewalHorizon } from '@/lib/recurring/renewals'
 
 const weekly = {
   rule: {
@@ -45,5 +45,15 @@ describe('renewal horizon', () => {
     }
     expect(summariseRenewalHorizon([monthly], 30).items[0].occurrences).toBe(1)
     expect(summariseRenewalHorizon([monthly], 31).items[0].occurrences).toBe(2)
+  })
+
+  it('gives the dates it counted', () => {
+    const on = (over: object, daysAway: number, horizon = 30) =>
+      occurrencesWithin({ ...weekly.rule, ...over }, daysAway, horizon).map((d) => d.toISOString().slice(0, 10))
+    expect(on({}, 0)).toEqual(['2026-11-11', '2026-11-18', '2026-11-25', '2026-12-02', '2026-12-09'])
+    expect(on({ cycle: 'MONTHLY', anchorDay: 31, nextDue: '2027-02-28' }, 0, 31)).toEqual(['2027-02-28', '2027-03-31'])
+    expect(on({ installmentPaid: 8, installmentTotal: 10 }, 2)).toHaveLength(2)
+    expect(on({ installmentPaid: 10, installmentTotal: 10 }, 2)).toEqual([])
+    expect(on({}, 31)).toEqual([])
   })
 })
