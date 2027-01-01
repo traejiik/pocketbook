@@ -108,18 +108,37 @@ export async function createCategoryFromImport(
   return { ...created, kind: created.kind as 'INCOME' | 'EXPENSE' | 'SAVINGS' };
 }
 
-export async function deleteCategory(id: string, replacementId?: string) {
+/**
+ * Delete a category. One that transactions or recurring rules still use, archived
+ * rules included, needs a replacement of the same kind to move them to: a row's type
+ * and its category's kind must agree, so an expense cannot land in an income category.
+ */
+export async function deleteCategory(
+  id: string,
+  replacementId?: string,
+): Promise<{ ok: true } | { error: string }> {
   await requireAuthenticatedUser();
 
-  const txCount = await prisma.transaction.count({ where: { categoryId: id } });
+  const [category, txCount, ruleCount] = await Promise.all([
+    prisma.category.findUnique({ where: { id }, select: { kind: true } }),
+    prisma.transaction.count({ where: { categoryId: id } }),
+    prisma.recurringRule.count({ where: { categoryId: id } }),
+  ]);
+  if (!category) return { error: 'That category no longer exists.' };
 
-  if (txCount > 0) {
-    if (!replacementId) {
-      log.warn('category delete rejected', { id, txCount, reason: 'replacement category required' });
-      throw new Error('Replacement category required');
+  const inUse = txCount > 0 || ruleCount > 0;
+  if (inUse) {
+    const replacement = replacementId && replacementId !== id
+      ? await prisma.category.findUnique({ where: { id: replacementId }, select: { kind: true } })
+      : null;
+    if (replacement?.kind !== category.kind) {
+      log.warn('category delete rejected', { id, txCount, ruleCount, reason: 'replacement of the same kind required' });
+      return { error: `Choose another ${category.kind.toLowerCase()} category to move everything to.` };
     }
+  }
 
-    await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async (tx) => {
+    if (inUse) {
       const rules = await tx.recurringRule.findMany({
         where: { OR: [{ categoryId: id }, { transactions: { some: { categoryId: id } } }] },
         select: { id: true },
@@ -134,13 +153,16 @@ export async function deleteCategory(id: string, replacementId?: string) {
         where: { categoryId: id },
         data: { categoryId: replacementId },
       });
-      await tx.category.delete({ where: { id } });
-    });
-  } else {
-    await prisma.category.delete({ where: { id } });
-  }
+    }
+    await tx.category.delete({ where: { id } });
+  });
 
-  log.info('category deleted', { id, reassignedTo: replacementId, reassigned: txCount });
+  log.info('category deleted', {
+    id,
+    reassignedTo: inUse ? replacementId : undefined,
+    reassigned: txCount,
+    reassignedRules: ruleCount,
+  });
 
   // Deleting a used category reassigns both transactions and recurring rules.
   revalidateFinanceTags(CACHE_TAGS.categories, CACHE_TAGS.transactions, CACHE_TAGS.recurring);
@@ -148,4 +170,6 @@ export async function deleteCategory(id: string, replacementId?: string) {
   revalidatePath('/dashboard');
   revalidatePath('/savings');
   revalidatePath('/transactions');
+  revalidatePath('/recurring');
+  return { ok: true };
 }
