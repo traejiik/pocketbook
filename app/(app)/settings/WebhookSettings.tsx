@@ -240,6 +240,7 @@ export function WebhookSettings({ initialSettings }: { initialSettings: Authenti
           confirmLabel="Disconnect"
           pending={isPending}
           returnTo="discord-disconnect"
+          orTo="discord-webhook"
           onKeep={() => setAsking(false)}
           onConfirm={disconnect}
         />

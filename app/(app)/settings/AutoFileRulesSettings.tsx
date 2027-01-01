@@ -28,6 +28,8 @@ export function AutoFileRulesSettings({ rules: saved }: { rules: AutoFileRuleRow
   const found = rules.filter((r) => r.pattern.toLowerCase().includes(q) || r.category.name.toLowerCase().includes(q));
 
   function remove(rule: AutoFileRuleRow, event: MouseEvent<HTMLButtonElement>) {
+    // Not switched off while it saves: the next one takes the focus.
+    if (pending) return;
     const row = event.currentTarget.closest('li');
     const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector('button');
     startTransition(async () => {
@@ -58,7 +60,7 @@ export function AutoFileRulesSettings({ rules: saved }: { rules: AutoFileRuleRow
                 <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: rule.category.color }} />
                 <span className="truncate">{rule.category.name}</span>
               </span>
-              <Button variant="ghost" size="icon" disabled={pending} aria-label={`Remove rule ${rule.pattern}`} onClick={(event) => remove(rule, event)} className="-mr-3 text-muted-foreground">
+              <Button variant="ghost" size="icon" aria-label={`Remove rule ${rule.pattern}`} onClick={(event) => remove(rule, event)} className="-mr-3 text-muted-foreground">
                 <X className="size-4" />
               </Button>
             </li>
