@@ -177,7 +177,7 @@ export async function collectInsightSnapshot(coversTo: string): Promise<InsightS
     prisma.aiInsight.findMany({
       where: { monthCovered: { lt: month } },
       distinct: ['monthCovered'],
-      orderBy: [{ monthCovered: 'desc' }, { generatedAt: 'desc' }],
+      orderBy: [{ monthCovered: 'desc' }, { coversTo: 'desc' }],
       take: 3,
       select: { monthCovered: true, content: true },
     }),

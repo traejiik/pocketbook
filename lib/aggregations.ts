@@ -735,7 +735,7 @@ export const getLatestTransactionMonth = cache(async (): Promise<string | null> 
 });
 
 export const getLastAiInsight = cache(async () => {
-  return prisma.aiInsight.findFirst({ orderBy: { generatedAt: 'desc' } });
+  return prisma.aiInsight.findFirst({ orderBy: { coversTo: 'desc' }, select: { coversTo: true } });
 });
 
 export type RecurringBudgetSummary = {

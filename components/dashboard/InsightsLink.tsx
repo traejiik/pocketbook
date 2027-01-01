@@ -2,8 +2,9 @@ import Link from 'next/link'
 import { ChevronRight, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
+/** `last` is the last day the newest note covers, as UTC midnight. */
 export function InsightsLink({ last, className }: { last: Date | null; className?: string }) {
-  const day = last?.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+  const day = last?.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' })
   return (
     <Link
       href="/insights"

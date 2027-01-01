@@ -227,11 +227,14 @@ model AiInsight {
   userId       String
   user         User     @relation(fields: [userId], references: [id])
   monthCovered String
+  /// The last day the note covers. It identifies the note.
+  coversTo     DateTime @unique @db.Date
   modelUsed    String
   content      String   @db.Text
   generatedAt  DateTime @default(now())
   feedback     String?
+  /// What its cards show (`lib/insights/facts.ts`). Null for a plain note.
+  facts        Json?
 
-  // One note per month; generation upserts on it.
-  @@unique([monthCovered])
+  @@index([monthCovered])
 }

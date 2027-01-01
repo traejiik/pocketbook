@@ -77,7 +77,7 @@ describe('a snapshot of part of a month', () => {
   it('reads earlier notes from earlier months, one each', async () => {
     const s = await collectInsightSnapshot('2027-01-10')
     expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { monthCovered: { lt: '2027-01' } }, distinct: ['monthCovered'], take: 3,
+      where: { monthCovered: { lt: '2027-01' } }, distinct: ['monthCovered'], orderBy: [{ monthCovered: 'desc' }, { coversTo: 'desc' }], take: 3,
     }))
     expect(s.priorNotes).toEqual([{ monthName: 'December 2026', opening: 'December was calm.' }])
   })
