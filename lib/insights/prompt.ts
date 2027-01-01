@@ -247,23 +247,26 @@ function behindLine(m: CategoryMove, then: string, money: (n: number) => string)
   }
 }
 
-/** The one recommendation, chosen in `pickStory` and worded for when it is read. */
+/**
+ * The one recommendation, chosen in `pickStory` and worded for when it is read. It speaks
+ * to the owner, because it is also what the card says when the model gets it wrong.
+ */
 function actionLine(a: StoryAction, p: InsightPeriod, money: (n: number) => string): string {
   const next = `in ${monthName(shiftMonthKey(p.month, 1))}`
   switch (a.kind) {
     case 'leave-alone':
-      return `Recommend leaving the ${a.description} purchase (${money(a.amount)}) as it is: it was a single purchase, not a recurring cost, so there is nothing to cancel.`
+      return `There is nothing to cancel or change: ${a.description} (${money(a.amount)}) was a single purchase, not a recurring cost.`
     case 'renewal':
-      return `${a.name} renews on ${dayAndMonth(a.dueOn)} for ${money(a.amount)}. Recommend deciding before then whether it is still worth that, and changing or cancelling it if not.`
+      return `${a.name} renews on ${dayAndMonth(a.dueOn)} for ${money(a.amount)}. Decide before then whether it is still worth that, and change or cancel it if not.`
     case 'watch': {
       const when = p.whole ? next : `for the rest of ${monthName(p.month)}`
       const now = `${money(a.value)} ${p.whole ? 'this month' : 'so far'}`
       return a.prevValue
-        ? `Recommend watching ${a.category} ${when}: ${now}${p.whole ? '' : ','} against ${money(a.prevValue)} ${thenOf(p)}, with no single expense to cancel.`
-        : `Recommend watching ${a.category} ${when}: ${now}, with nothing in it ${thenOf(p)} and no single expense to cancel.`
+        ? `Watch ${a.category} ${when}: ${now}${p.whole ? '' : ','} against ${money(a.prevValue)} ${thenOf(p)}, with no single expense to cancel.`
+        : `Watch ${a.category} ${when}: ${now}, with nothing in it ${thenOf(p)} and no single expense to cancel.`
     }
     case 'no-change':
-      return `Nothing needs changing. Recommend leaving spending as it is; the largest category was ${a.category} at ${money(a.value)}.`
+      return `Nothing needs changing. Leave spending as it is; the largest category was ${a.category} at ${money(a.value)}.`
     // Only a whole month overspends or comes close to it, so "last month" is right throughout.
     case 'close-gap': {
       const gap =
@@ -271,24 +274,24 @@ function actionLine(a: StoryAction, p: InsightPeriod, money: (n: number) => stri
           ? `Expenses ran ${money(a.gap)} over income, so spending needs to come down ${next}.`
           : `The month kept only ${money(a.gap)} of its income, so there is little room ${next}.`
       if (a.renewal) {
-        return `${gap} ${a.renewal.name} renews on ${dayAndMonth(a.renewal.dueOn)} for ${money(a.renewal.amount)}. Recommend deciding before then whether it is still worth that, and cancelling or changing it if not.`
+        return `${gap} ${a.renewal.name} renews on ${dayAndMonth(a.renewal.dueOn)} for ${money(a.renewal.amount)}. Decide before then whether it is still worth that, and cancel or change it if not.`
       }
       if (a.purchase) {
-        return `${gap} The ${a.purchase.description} purchase (${money(a.purchase.amount)}) was a one-off, not a recurring cost. Recommend holding off on other one-off purchases in ${a.category} ${next}.`
+        return `${gap} The ${a.purchase.description} purchase (${money(a.purchase.amount)}) was a one-off, not a recurring cost. Hold off on other one-off purchases in ${a.category} ${next}.`
       }
       if (a.category === null || a.value === null) {
         return a.verdict === 'deficit'
-          ? `${gap} No single day-to-day category drove it. Recommend trimming ${money(a.gap)} from day-to-day spending ${next}, not from fixed costs.`
-          : `${gap} No single day-to-day category drove it. Recommend keeping day-to-day spending from growing ${next}.`
+          ? `${gap} No single day-to-day category drove it. Trim ${money(a.gap)} from day-to-day spending ${next}, not from fixed costs.`
+          : `${gap} No single day-to-day category drove it. Keep day-to-day spending from growing ${next}.`
       }
       if (!a.rose) {
         return a.verdict === 'deficit'
-          ? `${gap} Recommend trimming ${a.category}, the largest day-to-day category at ${money(a.value)} this month, by ${money(a.gap)} ${next}.`
-          : `${gap} Recommend keeping ${a.category}, the largest day-to-day category at ${money(a.value)} this month, from growing ${next}.`
+          ? `${gap} Trim ${a.category}, the largest day-to-day category at ${money(a.value)} this month, by ${money(a.gap)} ${next}.`
+          : `${gap} Keep ${a.category}, the largest day-to-day category at ${money(a.value)} this month, from growing ${next}.`
       }
       return a.prevValue === null || a.prevValue === 0
-        ? `${gap} Recommend bringing ${a.category} down ${next}: ${money(a.value)} this month, with nothing in it last month.`
-        : `${gap} Recommend bringing ${a.category} back toward last month's ${money(a.prevValue)}; it was ${money(a.value)} this month.`
+        ? `${gap} Bring ${a.category} down ${next}: ${money(a.value)} this month, with nothing in it last month.`
+        : `${gap} Bring ${a.category} back toward last month's ${money(a.prevValue)}; it was ${money(a.value)} this month.`
     }
   }
 }
@@ -506,15 +509,18 @@ export type NoteRequest = (said: string[]) => string
  * moved, what was behind it, what to do. Each holds only its own facts, so a small
  * model has little to choose from and the app knows which card the answer is for.
  * Without one there is nothing to split, and the full prompt is the only request.
+ *
+ * `plain` says the same as each card without the model, for when it gets its figures
+ * wrong. A note without cards has none.
  */
 export function buildRequests(
   s: InsightSnapshot,
   story: Story | null,
   variants: PromptVariants = {},
-): { system: string; requests: NoteRequest[] } {
+): { system: string; requests: NoteRequest[]; plain: string[] } {
   if (!story || s.verdict === 'sparse') {
     const { system, prompt } = buildPromptFromSnapshot(s, variants)
-    return { system, requests: [() => prompt] }
+    return { system, requests: [() => prompt], plain: [] }
   }
 
   const money = (n: number) => fmtAnchor(n, s.anchor)
@@ -535,13 +541,14 @@ Use only the figures above: no other amounts, shares or percentages, and none wo
 Write the paragraph now. ${COPY_REMINDER}`
   }
 
+  const quietLine = `Nothing moved much: expenses were ${money(s.kpis.expense)} against ${money(s.prev?.expense ?? 0)} ${then}.`
   const frame = FRAMES[s.verdict]
   const moved = request(
     [
       `THE FIGURES\n${figureLines(s, variants).frame.join('\n')}`,
       `WHAT MOVED\n  ${headline
         ? moveLine(headline, then, money)
-        : `Nothing moved much: expenses were ${money(s.kpis.expense)} against ${money(s.prev?.expense ?? 0)} ${then}.`}`,
+        : quietLine}`,
       ...incompleteBlock(s),
     ].join('\n\n'),
     `${s.period.whole ? `${frame.open} ${headline ? frame.moved : frame.quiet}` : partFrame(s, !headline)}
@@ -550,32 +557,62 @@ Do not name a purchase, and do not recommend anything.`,
   )
 
   const limits = 'These lines say which expenses were involved, not why, so offer no cause of your own, and do not recommend anything.'
-  return { system: CARD_SYSTEM_PROMPT, requests: [moved, headline ? behind(headline) : quiet(), advice()] }
-
-  function behind(m: CategoryMove): NoteRequest {
-    const start = m.value > 0 && m.largest ? `the largest expense in ${m.name}` : m.name
-    return request(
-      `BEHIND IT\n  ${behindLine(m, then, money)}${also ? `\n  Also: ${moveLine(also, then, money)}` : ''}`,
-      `Carry on from there without repeating it. Start with ${start}${also ? ', then the other change' : ''}. ${limits}`,
-    )
+  const recommendation = actionLine(action, s.period, money)
+  const [behindCard, behindPlain] = headline ? behind(headline) : quiet()
+  return {
+    system: CARD_SYSTEM_PROMPT,
+    requests: [moved, behindCard, advice()],
+    plain: [movedPlain(), behindPlain, recommendation],
   }
 
-  function quiet(): NoteRequest {
+  function movedPlain(): string {
+    const net = s.kpis.operatingNet
+    const how = net < 0 ? `expenses were ${money(-net)} more than income.` : net > 0 ? `${money(net)} of income was left after expenses.` : 'income exactly covered expenses.'
+    const n = s.kpis.unconvertibleCount
+    return [
+      s.period.whole ? how[0].toUpperCase() + how.slice(1) : `In ${s.period.words}, ${how}`,
+      headline ? `The main change was in ${moveLine(headline, then, money)}` : quietLine,
+      ...(n > 0 ? [n === 1 ? '1 transaction without an exchange rate is not counted.' : `${n} transactions without an exchange rate are not counted.`] : []),
+    ].join(' ')
+  }
+
+  /** The request, and the same without the model. */
+  function behind(m: CategoryMove): [NoteRequest, string] {
+    const line = behindLine(m, then, money)
+    // The total stays out of this request: a small model gives it as the largest expense,
+    // and as a figure of this card's own it would pass `findInventedFigures`.
+    const start = m.value > 0 && m.largest
+      ? `The reader already knows what ${m.name} came to and how that compares, so say neither again. Start with the largest expense in ${m.name}, giving it only its own amount`
+      : `Start with ${m.name}`
+    return [
+      request(
+        `BEHIND IT\n  ${line}${also ? `\n  Also: ${moveLine(also, then, money)}` : ''}`,
+        `Carry on from there without repeating it. ${start}${also ? ', then go on to the other change' : ''}. ${limits}`,
+      ),
+      also ? `${line} The other change was in ${moveLine(also, then, money)}` : line,
+    ]
+  }
+
+  function quiet(): [NoteRequest, string] {
     const biggest = largestCategory(s)
     const share = Math.round((biggest.value / s.kpis.expense) * 100)
-    const small = smallMoves(s).map((m) => `  ${moveLine(m, then, money)}`)
-    return request(
-      [
-        `BEHIND IT\n  The largest category was ${biggest.name} at ${money(biggest.value)}, ${share}% of expenses.`,
-        ...(small.length ? ['  The largest changes were small:', ...small] : [`  Every category was the same as ${s.period.whole ? 'last month' : `it was ${then}`}.`]),
-      ].join('\n'),
-      `Carry on from there without repeating it. Start with the largest category${small.length ? ', then the small changes' : ''}. ${limits}`,
-    )
+    const small = smallMoves(s).map((m) => moveLine(m, then, money))
+    const lines = [
+      `The largest category was ${biggest.name} at ${money(biggest.value)}, ${share}% of expenses.`,
+      ...(small.length ? ['The largest changes were small:', ...small] : [`Every category was the same as ${s.period.whole ? 'last month' : `it was ${then}`}.`]),
+    ]
+    return [
+      request(
+        `BEHIND IT\n${lines.map((l) => `  ${l}`).join('\n')}`,
+        `Carry on from there without repeating it. Start with the largest category${small.length ? ', then the small changes' : ''}. ${limits}`,
+      ),
+      lines.join(' '),
+    ]
   }
 
   function advice(): NoteRequest {
     return request(
-      `WHAT TO RECOMMEND\n  ${actionLine(action, s.period, money)}`,
+      `WHAT TO RECOMMEND\n  ${recommendation}`,
       'Make this one recommendation, in your own words, keeping its figures. Give no other advice, and do not work out what they would save or spend instead. Repeat only what the recommendation needs.',
     )
   }

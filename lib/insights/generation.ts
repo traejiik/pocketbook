@@ -97,6 +97,8 @@ export type PreparedInsight = {
   system: string
   /** One per card, or a single one for a plain note. */
   requests: NoteRequest[]
+  /** The app's own words for each card. Empty for a plain note. */
+  plain: string[]
   anchor: string
   /** Null for a plain note. */
   facts: InsightFacts | null
@@ -205,30 +207,46 @@ export function finaliseNote(
 /** `card` starts that card's text, or starts it again. Cards count from 0; a plain note is card 0. */
 export type NoteEvent = { card: number } | { delta: string }
 
-/** An empty answer is asked for once more. A broken connection is not: it rarely mends at once. */
+/**
+ * A text is asked for once more when it is empty or has an amount it was not given.
+ * A broken connection is not retried: it rarely mends at once.
+ */
 const MAX_ASKS = 2
+
+/** Names no amount, so a small model has nothing wrong to copy again. */
+const ASK_AGAIN = 'The last version used an amount that is not in the figures above. Use only the amounts given there.'
 
 /**
  * Asks for each text in turn and returns them finished: figures put back in their
  * ledger form and, for a card, as one paragraph. Every request is checked against
- * its own facts, so an amount that belongs to another card counts as invented.
+ * its own facts, so an amount that belongs to another card counts as invented. A card
+ * that gets one wrong twice says the app's own words instead. A plain note has none,
+ * so there it is only logged.
  */
 export async function writeNote(
   note: PreparedInsight,
   ollama: { ollamaUrl: string; ollamaModel: string },
   onEvent: (event: NoteEvent) => void = () => {},
 ): Promise<string[]> {
-  const { period, system, requests, anchor } = note
+  const { period, system, requests, plain, anchor } = note
   const texts: string[] = []
 
   for (const [card, request] of requests.entries()) {
     const prompt = request(texts)
     const fields = { coversTo: period.coversTo, card: card + 1, of: requests.length }
     let text = ''
+    let misquoted = false
 
     for (let ask = 1; !text; ask++) {
-      if (ask > MAX_ASKS) throw new Error('Ollama returned no text — nothing was saved')
-      if (ask > 1) log.warn('empty answer, asking again', fields)
+      if (ask > MAX_ASKS) {
+        if (!misquoted) throw new Error('Ollama returned no text — nothing was saved')
+        log.warn('using the plain words for this card', fields)
+        text = plain[card]
+        onEvent({ card })
+        onEvent({ delta: text })
+        break
+      }
+      if (ask > 1) log.warn('asking again', { ...fields, reason: misquoted ? 'invented figures' : 'empty answer' })
       onEvent({ card })
 
       const startedAt = Date.now()
@@ -237,7 +255,7 @@ export async function writeNote(
         baseUrl: ollama.ollamaUrl,
         model: ollama.ollamaModel,
         system,
-        prompt,
+        prompt: misquoted ? `${prompt}\n${ASK_AGAIN}` : prompt,
         ...INSIGHT_REQUEST,
       })) {
         raw += chunk.response
@@ -253,14 +271,17 @@ export async function writeNote(
       // settings or the model have changed, and nobody watches the scheduled run — so
       // this is the only place it can be said.
       if (defectCount > 0) log.warn('note re-expressed its figures', { ...fields, ...defects })
-      // Reported, not acted on: whether to ask again waits until the probe shows how
-      // often this fires and whether it ever fires wrongly.
       if (invented.length > 0) {
         log.warn('note invented figures', { ...fields, count: invented.length, figures: invented.join(', ') })
       }
       // At debug only: enough of the text to see *how* the model is behaving — wrong
       // currency, amounts spelled as words — without reading the database.
       log.debug('note preview', { ...fields, preview: text.slice(0, 200) })
+
+      if (invented.length > 0 && plain[card]) {
+        misquoted = true
+        text = ''
+      }
     }
     texts.push(text)
   }

@@ -71,7 +71,7 @@ export function NoteCards(props: Props) {
                 <b className="tabular truncate text-[15px] leading-5 font-semibold">{bar.text}</b>
                 {/* The figure stands on its bar, so the bar gets what the figure leaves. */}
                 <i
-                  className={cn('block shrink-0 rounded-[min(16px,50%)] bg-current transition-[height] duration-400 ease-out', i === 0 && 'opacity-[.42]')}
+                  className={cn('block shrink-0 rounded-2xl bg-current transition-[height] duration-400 ease-out', i === 0 && 'opacity-[.42]')}
                   style={{ height: `calc((100% - 28px) * ${bar.height / 100})` }}
                 />
               </span>

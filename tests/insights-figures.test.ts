@@ -28,6 +28,11 @@ describe('findInventedFigures', () => {
       expect(invented('July, where expenses exceeded income by 2203 Ft.')).toEqual([])
     })
 
+    it('reads "nothing" in the data as zero, and only there', () => {
+      expect(findInventedFigures('Up from 0 Ft.', 'Travel: 90 000 Ft, with nothing in it last month.')).toEqual([])
+      expect(findInventedFigures('You saved 0 Ft.', 'Travel: 90 000 Ft.')).toEqual(['0 Ft'])
+    })
+
     it('ignores dates, day counts and transaction counts', () => {
       expect(invented('Rent on 2026-08-10 is due in 22 day(s); you recorded 42 expenses.')).toEqual([])
     })
