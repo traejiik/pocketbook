@@ -133,6 +133,15 @@
   /* The one large blue area a screen may have, and the text on it. */
   --tile: hsl(var(--primary));
   --tile-foreground: hsl(var(--primary-foreground));
+  /* Where the blue page of setup folds. */
+  --tile-fold: color-mix(in srgb, var(--tile) 82%, black);
+  /* Copies of both themes' colours: setup shows them side by side. A test compares them. */
+  --look-light-page: 240 10% 95%;
+  --look-light-blue: 224 70% 52%;
+  --look-light-ink: 240 9% 12%;
+  --look-dark-page: 228 10% 6%;
+  --look-dark-blue: 224 78% 71%;
+  --look-dark-ink: 40 8% 96%;
   /* Behind the current page in the sidebar. */
   --nav-current: hsl(var(--card));
   /* Something that worked, said in place. */
@@ -360,6 +369,30 @@
     }
     .auth-ribbon[data-dropped] {
       min-height: 100dvh;
+    }
+  }
+
+  /* ── Setup ──
+     A notebook from 768px. A part that was hidden starts its animation again by itself
+     when it is shown, so the page turns without anything being remounted. */
+  @media (min-width: 768px) {
+    .setup-cover {
+      background: linear-gradient(270deg, var(--tile-fold), var(--tile) 28px);
+    }
+    .setup-bookmark {
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 11px), 0 100%);
+    }
+  }
+  @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+    .setup-page {
+      transform-origin: left center;
+      animation: setup-turn 0.42s cubic-bezier(0.2, 0, 0, 1);
+    }
+  }
+  @keyframes setup-turn {
+    from {
+      transform: perspective(1800px) rotateY(-58deg);
+      opacity: 0.3;
     }
   }
 

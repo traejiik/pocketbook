@@ -1,7 +1,7 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { claimOwner, ensureSetupCode, issueSetupCode } from '@/lib/owner/setup';
+import { checkSetupCode, claimOwner, ensureSetupCode, issueSetupCode } from '@/lib/owner/setup';
 import { importLegacyOwnerNames } from '@/lib/owner/names';
 
 const url = process.env.PB_OWNER_TEST_DATABASE_URL;
@@ -75,7 +75,7 @@ describe.skipIf(!url)('owner setup on PostgreSQL', () => {
     if (fresh.status !== 'issued') throw new Error(`Expected a fresh code, got ${fresh.status}`);
     expect(fresh.code).toMatch(/^[A-Za-z0-9_-]{43}$/);
     await expect(claimOwner(first, { ...input, code: expired })).rejects.toMatchObject({
-      field: 'code',
+      refusal: { field: 'code' },
       message: 'The setup code is invalid or expired.',
     });
     await expect(claimOwner(first, { ...input, code: fresh.code })).resolves.toBeUndefined();
@@ -88,7 +88,32 @@ describe.skipIf(!url)('owner setup on PostgreSQL', () => {
     await issueSetupCode(first);
     await expect(claimOwner(first, { ...input, code: replaced })).rejects.toThrow('invalid or expired');
     await expect(claimOwner(first, { ...input, code: 'x'.repeat(43) })).rejects.toThrow('invalid or expired');
-    await expect(claimOwner(first, { ...input, code: 'too short' })).rejects.toMatchObject({ field: 'code' });
+    await expect(claimOwner(first, { ...input, code: 'too short' })).rejects.toMatchObject({ refusal: { field: 'code' } });
+    expect(await first.user.count()).toBe(0);
+  });
+
+  it('checks a code without using it up', async () => {
+    const code = await issueSetupCode(first);
+    expect(await checkSetupCode(first, code)).toBe('ok');
+    expect(await checkSetupCode(second, ` ${code} `)).toBe('ok');
+    await expect(claimOwner(first, { ...input, code })).resolves.toBeUndefined();
+    expect(await checkSetupCode(first, code)).toBe('configured');
+  });
+
+  it('tells a wrong code from an expired one', async () => {
+    expect(await checkSetupCode(first, 'x'.repeat(43))).toBe('expired');
+    await issueSetupCode(first);
+    for (const bad of ['x'.repeat(43), 'short', '', null, 42]) expect(await checkSetupCode(first, bad), String(bad)).toBe('wrong');
+    const old = await issueSetupCode(first, new Date(Date.now() - 31 * 60_000));
+    expect(await checkSetupCode(first, old)).toBe('expired');
+    expect(await checkSetupCode(first, 'short')).toBe('expired');
+  });
+
+  it('says whether a refused claim had a wrong code or an expired one', async () => {
+    await issueSetupCode(first);
+    await expect(claimOwner(first, { ...input, code: 'x'.repeat(43) })).rejects.toMatchObject({ refusal: { field: 'code', expired: false } });
+    const old = await issueSetupCode(first, new Date(Date.now() - 31 * 60_000));
+    await expect(claimOwner(first, { ...input, code: old })).rejects.toMatchObject({ refusal: { field: 'code', expired: true } });
     expect(await first.user.count()).toBe(0);
   });
 
