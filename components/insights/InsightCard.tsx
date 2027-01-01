@@ -182,7 +182,7 @@ export function InsightCard({ ollamaUrl, ollamaModel, history, currentMonth, def
         <div className="text-[12.5px] text-muted-foreground text-balance">
           Conversational commentary on {monthLabel(selectedMonth)} · generated locally
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <Button
             variant="surface"
             onClick={() => generate(selectedMonth)}
@@ -297,8 +297,8 @@ export function InsightCard({ ollamaUrl, ollamaModel, history, currentMonth, def
 
           {/* Done footer — feedback on a freshly generated note */}
           {showLive && gen.state === 'done' && (
-            <div className="mt-7 pt-5 border-t border-border flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="mt-7 pt-5 border-t border-border flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="ghost"
                   onClick={() => handleFeedback('helpful')}

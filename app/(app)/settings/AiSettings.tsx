@@ -54,7 +54,7 @@ export function AiSettings({
       <section id="ai-insights">
         <div className="flex items-center gap-2 mb-3">
           <Sparkles className="w-4 h-4 text-muted-foreground" />
-          <h2 className="text-[14px] font-semibold tracking-tight">AI insights</h2>
+          <h2 className="text-[14px] font-semibold tracking-tight">Insights</h2>
         </div>
         <div className="calm-card p-6 space-y-4">
           <div className="flex items-center justify-between">

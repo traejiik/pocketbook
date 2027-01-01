@@ -1,6 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { NavPill } from '@/components/shell/NavPill';
+import { NAV, SETTINGS_SECTIONS, navIndexForPath, titleForPath } from '@/components/shell/nav';
 import { buttonVariants } from '@/components/ui/button';
 
 const source = (file: string) => readFileSync(file, 'utf8');
@@ -144,5 +148,51 @@ describe('sheets', () => {
       expect(source(file)).toMatch(/min-h-0 flex-1 [^"]*overflow-y-auto/);
       expect(source(file)).toMatch(/Footer: stays put[^\n]*\n\s*<div className="flex shrink-0/);
     }
+  });
+});
+
+describe('sidebar', () => {
+  it('finds the current row, Settings sections included', () => {
+    expect(navIndexForPath('/dashboard')).toBe(0);
+    expect(navIndexForPath('/settings/data')).toBe(NAV.length - 1);
+    expect(navIndexForPath('/nowhere')).toBe(-1);
+  });
+
+  it('the pill follows the row, and is absent off the menu', () => {
+    expect(renderToStaticMarkup(createElement(NavPill, { index: 2 }))).toContain('translateY(96px)');
+    expect(renderToStaticMarkup(createElement(NavPill, { index: -1 }))).toBe('');
+  });
+
+  it('Settings stays last, so its open list never moves another row', () => {
+    expect(NAV.findIndex((n) => n.children)).toBe(NAV.length - 1);
+  });
+
+  it('the drawer’s shade counts as part of it, so closing from there hands the focus back', () => {
+    expect(source('components/shell/TabletRail.tsx')).toMatch(/aria-label="Close navigation"\s+data-rail-panel/);
+  });
+
+  it('is called Insights', () => {
+    expect(titleForPath('/insights')).toBe('Insights');
+    expect(SETTINGS_SECTIONS.find((s) => s.id === 'ai-insights')!.label).toBe('Insights');
+  });
+
+  it.each(['Sidebar', 'TabletRail'])('%s sits on the page, with no divider', (file) => {
+    expect(source(`components/shell/${file}.tsx`)).not.toMatch(/bg-card|border-r\b/);
+  });
+
+  it.each(['Sidebar', 'TabletRail'])('%s scrolls its menu in a short window, never Add', (file) => {
+    expect(source(`components/shell/${file}.tsx`)).toMatch(/<nav className="[^"]*min-h-0 flex-1 overflow-y-auto/);
+  });
+});
+
+describe('room for the bigger buttons', () => {
+  it('a dialog title and description stop before the X', () => {
+    expect(source('components/ui/dialog.tsx')).toContain('[&:has([data-slot=dialog-close])_[data-slot=dialog-header]]:pr-10');
+  });
+
+  it('the Insights buttons wrap on a phone instead of being cut off', () => {
+    const card = source('components/insights/InsightCard.tsx');
+    expect(card).toContain('flex flex-wrap items-center gap-2 sm:shrink-0');
+    expect(card).toContain('border-t border-border flex flex-wrap items-center justify-between');
   });
 });
