@@ -95,3 +95,23 @@ describe('places that use the button', () => {
     expect(own).toEqual([]);
   });
 });
+
+const PICKERS = [
+  'components/ui/segmented.tsx',
+  'components/ui/stepper.tsx',
+  'components/finance/KindStrip.tsx',
+  'components/shell/ProfileMenu.tsx',
+  'components/transactions/TransactionForm.tsx',
+  'components/recurring/RecurringForm.tsx',
+];
+
+describe('pickers', () => {
+  it.each(PICKERS)('%s uses the one picker style', (file) => {
+    expect(source(file)).toMatch(/from ['"]@\/components\/ui\/picker['"]/);
+    expect(source(file)).not.toMatch(/bg-secondary(?:\/80)?[^'"]*p-\[3px\]|p-\[3px\][^'"]*bg-secondary/);
+  });
+
+  it('the sliding mark is as round as its options', () => {
+    expect(source('components/ui/segmented.tsx')).not.toMatch(/rounded-\[(8|9|10|12)px\]/);
+  });
+});

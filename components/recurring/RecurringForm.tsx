@@ -10,6 +10,7 @@ import { AmountField } from '@/components/finance/AmountField'
 import { CategoryPills } from '@/components/finance/CategoryPills'
 import { KindStrip } from '@/components/finance/KindStrip'
 import { Button } from '@/components/ui/button'
+import { PICKER_OFF, PICKER_ON, PICKER_OPTION, PICKER_TRACK } from '@/components/ui/picker'
 import { DatePicker } from '@/components/ui/date-picker'
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -375,7 +376,7 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
                 max={cadenceLimits[cycle]}
                 onChange={(next) => setValue('cycleInterval', next)}
               />
-              <div role="group" aria-label="Unit" className="grid min-w-0 flex-1 grid-cols-3 gap-[3px] max-[359px]:basis-full rounded-[11px] bg-secondary p-[3px]">
+              <div role="group" aria-label="Unit" className={cn(PICKER_TRACK, 'grid min-w-0 flex-1 grid-cols-3 max-[359px]:basis-full')}>
                 {recurringCycleSchema.options.map((unit) => (
                   <button
                     key={unit}
@@ -383,8 +384,9 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
                     aria-pressed={cycle === unit}
                     onClick={() => changeUnit(unit)}
                     className={cn(
-                      'h-10 min-w-0 rounded-[8px] text-[13px] transition-colors xl:h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-                      cycle === unit ? 'bg-card text-foreground shadow-pb-1' : 'text-muted-foreground hover:text-foreground',
+                      PICKER_OPTION,
+                      'h-10 min-w-0 text-[13px] xl:h-8',
+                      cycle === unit ? PICKER_ON : PICKER_OFF,
                     )}
                   >
                     {unitLabel(unit, interval)}

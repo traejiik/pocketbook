@@ -17,6 +17,7 @@ import { dayKeyOf, fmtAnchor, fmtDate, todayIso } from '@/lib/format';
 import { hasUnsavedInput } from '@/lib/forms/unsaved';
 import { addCycles, parseDateOnly, formatDateOnly, type Cadence } from '@/lib/recurring/dates';
 import { Button } from '@/components/ui/button';
+import { PICKER_OFF, PICKER_ON, PICKER_OPTION, PICKER_TRACK } from '@/components/ui/picker';
 import { useDiscardGuard } from '@/components/ui/discard-guard';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -511,7 +512,7 @@ export function TransactionForm({
               </div>
 
               {/* Date: most entries are today's or yesterday's, one tap each */}
-              <div role="group" aria-label="Date" className="grid grid-cols-[1fr_1fr_1.35fr] gap-[3px] rounded-[11px] bg-secondary p-[3px]">
+              <div role="group" aria-label="Date" className={cn(PICKER_TRACK, 'grid grid-cols-[1fr_1fr_1.35fr]')}>
                 {[{ label: 'Today', value: today }, { label: 'Yesterday', value: yesterday }].map(d => (
                   <button
                     key={d.value}
@@ -519,8 +520,9 @@ export function TransactionForm({
                     aria-pressed={dateVal === d.value}
                     onClick={() => setValue('date', d.value)}
                     className={cn(
-                      'h-10 xl:h-8 text-[13px] rounded-[8px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-                      dateVal === d.value ? 'bg-card text-foreground shadow-pb-1' : 'text-muted-foreground hover:text-foreground',
+                      PICKER_OPTION,
+                      'h-10 xl:h-8 text-[13px]',
+                      dateVal === d.value ? PICKER_ON : PICKER_OFF,
                     )}
                   >
                     {d.label}
@@ -532,8 +534,9 @@ export function TransactionForm({
                   onChange={v => setValue('date', v)}
                   display={otherDay ? undefined : 'Pick a date'}
                   className={cn(
-                    'h-10 xl:h-8 justify-center rounded-[8px] border-0 px-2 text-[13px] sm:text-[13px]',
-                    otherDay ? 'bg-card dark:bg-card shadow-pb-1' : 'bg-transparent dark:bg-transparent text-muted-foreground hover:text-foreground',
+                    PICKER_OPTION,
+                    'h-10 xl:h-8 justify-center border-0 px-2 text-[13px] sm:text-[13px]',
+                    otherDay ? cn(PICKER_ON, 'dark:bg-card') : cn(PICKER_OFF, 'bg-transparent dark:bg-transparent'),
                   )}
                 />
               </div>

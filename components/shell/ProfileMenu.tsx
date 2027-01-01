@@ -5,6 +5,7 @@ import { Sun, Moon, LogOut, ChevronDown } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { signOut, useSession } from 'next-auth/react';
 import { cn } from '@/lib/utils';
+import { PICKER_OFF, PICKER_ON, PICKER_OPTION, PICKER_TRACK } from '@/components/ui/picker';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useIsMobile } from '@/lib/hooks/use-is-mobile';
@@ -50,7 +51,7 @@ export function ProfileMenu({ displayName = 'User', showName = true, className }
       </div>
       <div className="px-4 py-3 border-t border-border/45">
         <div className="text-[11px] font-medium text-muted-foreground mb-2">Appearance</div>
-        <div className="flex items-center bg-secondary/80 rounded-[10px] p-[3px]">
+        <div className={cn(PICKER_TRACK, 'flex items-center')}>
           {(['dark', 'light'] as const).map((m) => {
             const Icon = m === 'dark' ? Moon : Sun;
             const selected = mounted && theme === m;
@@ -60,8 +61,9 @@ export function ProfileMenu({ displayName = 'User', showName = true, className }
                 type="button"
                 onClick={() => setTheme(m)}
                 className={cn(
-                  'flex-1 inline-flex items-center justify-center gap-1.5 h-[28px] rounded-[8px] text-[12px] capitalize transition-colors',
-                  selected ? 'bg-card text-foreground font-medium shadow-pb-1' : 'text-muted-foreground hover:text-foreground',
+                  PICKER_OPTION,
+                  'flex-1 inline-flex items-center justify-center gap-1.5 h-[28px] text-[12px] capitalize',
+                  selected ? cn(PICKER_ON, 'font-medium') : PICKER_OFF,
                 )}
               >
                 <Icon className="w-3.5 h-3.5" />
