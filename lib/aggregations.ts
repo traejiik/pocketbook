@@ -5,6 +5,7 @@ import { CACHE_TAGS, cachedAggregation } from './cache';
 import { monthlyEquivalent } from './recurring/dates';
 import { civilTodayUtc } from './format';
 import { isTxType, signForType } from './transactions/type';
+import type { DashboardMonth } from './dashboard/months';
 import { buildSavingsSummary, type SavingsGroup, type SavingsSummary } from './savings/summary';
 
 export { getAnchorCurrency } from './fx';
@@ -699,6 +700,39 @@ export const getBalanceTrend = cache(async (months: number): Promise<BalancePoin
     const opening = openings[i].opening;
     return { month: t.month, balance: opening === null ? null : Math.round(opening + nets[i]) };
   });
+});
+
+/**
+ * The last `count` months for the Dashboard, oldest first and the current one last, so
+ * choosing a month there needs no request. Composed from the per-month reads, which are
+ * cached and tagged already. Each balance is that month's own opening plus its net rather
+ * than one running sum: a starting balance set inside the window makes the months before it
+ * open from all history.
+ */
+export const getDashboardMonths = cache(async (count: number): Promise<DashboardMonth[]> => {
+  const now = civilTodayUtc();
+  const keys = Array.from({ length: count }, (_, i) => utcMonthKeyAt(now, i - (count - 1)));
+  return Promise.all(keys.map(async (key) => {
+    const [kpis, categories, { opening, unconvertibleCount }, balanceNet] = await Promise.all([
+      getMonthKpis(key),
+      getMonthExpensesByCategory(key),
+      getOpeningBalance(key),
+      getBalanceMonthNet(key),
+    ]);
+    return {
+      key,
+      income: kpis.income,
+      expense: kpis.expense,
+      savings: kpis.savings,
+      setAside: kpis.setAside,
+      net: kpis.net,
+      incomeUsedPct: kpis.incomeUsedPct,
+      balance: opening === null ? null : opening + balanceNet,
+      balanceNet,
+      categories,
+      unconvertible: kpis.unconvertibleCount + unconvertibleCount,
+    };
+  }));
 });
 
 /**
