@@ -362,16 +362,41 @@
     background: linear-gradient(180deg, var(--top-a), var(--top-b));
     color: var(--top-ink);
   }
-  .shell-bar {
-    background: var(--top-a, hsl(var(--background)));
+  /* The bar has the colour the top has right under it: `--bar-mix` is how far down the top's
+     gradient that is, and `data-past` says the top is gone, which brings the plain look back
+     (`use-theme-color.ts` sets both). Keep it solid, with no blur: iOS copies it into the
+     status bar. */
+  .shell-bar,
+  .shell-bar-phone {
+    --bar: color-mix(in srgb, var(--top-b, hsl(var(--background))) var(--bar-mix, 0%), var(--top-a, hsl(var(--background))));
+    background-color: var(--bar);
     color: var(--top-ink, hsl(var(--foreground)));
-    /* Covers the hairline a zoomed browser leaves between the bar and the top. */
-    box-shadow: 0 1px 0 var(--top-a, transparent);
+  }
+  .shell-bar[data-past],
+  .shell-bar-phone[data-past] {
+    --top-a: initial;
+    --top-b: initial;
+    --top-ink: initial;
+    --top-sub: initial;
+    --top-field: initial;
+    --top-line: initial;
+  }
+  .shell-bar[data-fade],
+  .shell-bar-phone[data-fade],
+  [data-fade] .shell-field,
+  [data-fade] .shell-sub {
+    transition: background-color 240ms ease, border-color 240ms ease, color 240ms ease, box-shadow 240ms ease;
+  }
+  /* Covers the hairline a zoomed browser leaves between the bar and the top. */
+  .shell-bar,
+  .shell-page:has([data-top]) .shell-bar-phone:not([data-past]) {
+    box-shadow: 0 1px 0 var(--bar);
   }
   .shell-bar-phone {
-    background: var(--top-a, hsl(var(--background) / 0.9));
-    color: var(--top-ink, hsl(var(--foreground)));
-    border-bottom: 1px solid var(--top-a, hsl(var(--border) / 0.55));
+    border-bottom: 1px solid hsl(var(--border) / 0.55);
+  }
+  .shell-page:has([data-top]) .shell-bar-phone:not([data-past]) {
+    border-bottom-color: transparent;
   }
   .shell-field {
     background-color: var(--top-field, hsl(var(--card)));

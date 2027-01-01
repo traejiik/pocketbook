@@ -8,6 +8,9 @@ import { trendPath } from '@/lib/transactions/ledger'
 
 const signed = (v: number, anchor: string) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${fmtAnchor(Math.abs(v), anchor)}`
 
+/** `trendPath` draws between 4 and 56, and that is all the chart shows. */
+const down = (y: number) => `${((y - 4) / 52) * 100}%`
+
 /** The month, what its rows on screen come to, and how that built up day by day. */
 export function StatementTop({
   monthName, monthKey, isCurrentMonth, onPrev, onNext, heading, total, missing, count, savings, steps, length, anchor,
@@ -38,19 +41,20 @@ export function StatementTop({
 
   return (
     <PageTop tone="blue">
-      <div className="mx-auto grid max-w-[1320px] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-6 gap-y-[18px] px-5 pt-2 pb-[54px] md:grid-cols-[290px_auto_minmax(0,1fr)] md:gap-x-7 md:px-7 md:pt-5 md:pb-8 wide:grid-cols-[400px_auto_minmax(0,1fr)] wide:gap-x-14">
-        <div className="flex items-center justify-between max-md:col-span-2 md:gap-2 wide:gap-3.5">
+      {/* Three shared lines: names, then the figure standing level with the chart's floor, then details. */}
+      <div className="mx-auto grid max-w-[1320px] grid-cols-[auto_minmax(0,1fr)] gap-x-6 px-5 pt-2 pb-[54px] md:grid-cols-[290px_auto_minmax(0,1fr)] md:gap-x-7 md:px-7 md:pt-5 md:pb-8 wide:grid-cols-[400px_auto_minmax(0,1fr)] wide:gap-x-14">
+        <div className="col-span-2 mb-[18px] flex items-center justify-between md:col-span-1 md:row-span-3 md:row-start-2 md:mb-0 md:gap-2 wide:gap-3.5">
           <MonthButton label="Previous month" onClick={onPrev}><ChevronLeft className="size-5" aria-hidden="true" /></MonthButton>
           <h2 className="truncate text-[24px] font-medium leading-[1.1] tracking-[-0.045em] md:text-[26px] wide:text-[34px]" aria-live="polite">{monthName}</h2>
           <MonthButton label="Next month" onClick={onNext} disabled={isCurrentMonth}><ChevronRight className="size-5" aria-hidden="true" /></MonthButton>
         </div>
 
-        <div className="wide:min-w-[216px]" aria-live="polite">
-          <div className="max-w-[180px] truncate text-[13px] leading-5 text-[var(--top-sub)] wide:max-w-[260px]">{heading.label}</div>
-          <div className="flex h-9 items-center [--fig:27px] md:h-10 md:[--fig:30px] wide:h-12 wide:[--fig:40px]">
+        <div className="contents" aria-live="polite">
+          <div className="col-start-1 row-start-2 max-w-[180px] truncate text-[13px] leading-5 text-[var(--top-sub)] md:col-start-2 wide:min-w-[216px] wide:max-w-[260px]">{heading.label}</div>
+          <div className="col-start-1 row-start-3 self-baseline [--fig:27px] md:col-start-2 md:[--fig:30px] wide:[--fig:40px]">
             <BigAmount value={total} anchor={anchor} sign={sign} />
           </div>
-          <div className="tabular text-[13px] leading-5 text-[var(--top-sub)]">
+          <div className="tabular col-start-1 row-start-4 mt-1 text-[13px] leading-5 text-[var(--top-sub)] md:col-start-2">
             {count} {count === 1 ? 'transaction' : 'transactions'}
             {missing > 0 && (
               <span className="max-md:block"><span className="max-md:hidden"> · </span>{missing} without a rate</span>
@@ -58,32 +62,30 @@ export function StatementTop({
           </div>
         </div>
 
-        <div className="min-w-0">
-          <div className="truncate text-[13px] leading-5 text-[var(--top-sub)]">{heading.trend}</div>
-          <div className="relative mt-1 h-[60px]" role="img" aria-label={words}>
-            <div className="motion-wipe">
-              <svg
-                key={`${monthKey} ${heading.label}`}
-                viewBox="0 0 300 60"
-                preserveAspectRatio="none"
-                className="motion-swap block h-[60px] w-full"
-                aria-hidden="true"
-              >
-                <path d={path.area} fill="currentColor" fillOpacity="0.14" />
-                <path d={path.line} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-              </svg>
-            </div>
-            <i className="absolute inset-x-0 h-px bg-current opacity-30" style={{ top: path.zeroY }} aria-hidden="true" />
-            <i
-              className="motion-pop absolute -mt-[4.5px] -ml-[4.5px] size-[9px] rounded-full bg-current"
-              style={{ left: `${path.dotX / 3}%`, top: path.dotY }}
+        <div className="col-start-2 row-start-2 truncate text-[13px] leading-5 text-[var(--top-sub)] md:col-start-3">{heading.trend}</div>
+        <div className="relative col-start-2 row-start-3 mt-1 h-8 min-w-0 self-baseline md:col-start-3 md:h-9 wide:h-11" role="img" aria-label={words}>
+          <div className="motion-wipe h-full">
+            <svg
+              key={`${monthKey} ${heading.label}`}
+              viewBox="0 4 300 52"
+              preserveAspectRatio="none"
+              className="motion-swap block size-full overflow-visible"
               aria-hidden="true"
-            />
+            >
+              <path d={path.area} fill="currentColor" fillOpacity="0.14" />
+              <path d={path.line} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            </svg>
           </div>
-          <div className="tabular mt-0.5 flex justify-between text-[11.5px] leading-4 text-[var(--top-sub)]" aria-hidden="true">
-            <span>1 {short}</span>
-            <span>{length} {short}</span>
-          </div>
+          <i className="absolute inset-x-0 h-px bg-current opacity-30" style={{ top: down(path.zeroY) }} aria-hidden="true" />
+          <i
+            className="motion-pop absolute -mt-[4.5px] -ml-[4.5px] size-[9px] rounded-full bg-current"
+            style={{ left: `${path.dotX / 3}%`, top: down(path.dotY) }}
+            aria-hidden="true"
+          />
+        </div>
+        <div className="tabular col-start-2 row-start-4 mt-1 flex justify-between text-[11.5px] leading-5 text-[var(--top-sub)] md:col-start-3" aria-hidden="true">
+          <span>1 {short}</span>
+          <span>{length} {short}</span>
         </div>
       </div>
     </PageTop>
