@@ -28,18 +28,22 @@ export function ProfileMenu({ displayName = 'User', showName = true, className }
   const initial = email.charAt(0).toUpperCase() || 'U';
 
   const triggerClasses = cn(
-    'flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-    open ? 'bg-accent' : 'hover:bg-accent/70',
+    'flex h-11 items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current',
+    showName && 'pr-1',
     className,
   );
 
   const triggerInner: ReactNode = (
     <>
-      <span className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-semibold text-primary bg-primary/15">
+      <span className="size-11 rounded-full flex items-center justify-center text-[14px] font-semibold shell-field">
         {initial}
       </span>
-      {showName && <span className="text-[12.5px] font-medium">{displayName}</span>}
-      <ChevronDown className={cn('w-3 h-3 text-muted-foreground transition-transform', open && 'rotate-180')} />
+      {showName && (
+        <>
+          <span className="text-[13px] font-medium">{displayName}</span>
+          <ChevronDown className={cn('size-3.5 shell-sub transition-transform', open && 'rotate-180')} />
+        </>
+      )}
     </>
   );
 

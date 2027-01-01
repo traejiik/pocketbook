@@ -19,15 +19,14 @@ export function NotificationsBell({ className }: { className?: string }) {
   }
 
   const triggerClasses = cn(
-    'w-9 h-9 rounded-full flex items-center justify-center transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-    open ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-accent/70',
+    'size-11 rounded-full flex items-center justify-center relative shell-field focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current',
     className,
   );
 
   const triggerInner: ReactNode = (
     <>
-      <Bell className="w-[17px] h-[17px]" />
-      {hasUnread && <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-expense" />}
+      <Bell className="size-[18px]" />
+      {hasUnread && <span className="absolute top-[11px] right-[12px] w-1.5 h-1.5 rounded-full bg-expense" />}
     </>
   );
 

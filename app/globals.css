@@ -4,6 +4,11 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+  /* Desktop from 1025px and wide from 1241px. In rem like Tailwind's own, because rules are
+     sorted by unit first: `min-[1025px]:` lands before `md:` and loses to it. */
+  --breakpoint-desk: 64.0625rem;
+  --breakpoint-wide: 77.5625rem;
+
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
@@ -115,13 +120,33 @@
 
   /* Dashboard Balance hero: gradient stops derived from the income / expense hues. */
   --balance-a: 150 38% 86%;
-  --balance-b: 160 30% 95%;
   --balance-glow: 152 50% 60%;
   --balance-neg-a: 14 70% 89%;
-  --balance-neg-b: 20 45% 96%;
   --balance-neg-glow: 14 80% 62%;
   --balance-ink: 160 30% 12%;
-  --balance-sub: 160 12% 32%;
+
+  /* The coloured top a page may start with (`PageTop`): `a` is its upper colour and the
+     header's, `b` its lower one, `field` sits behind buttons on it. */
+  --top-green-a: color-mix(in srgb, hsl(var(--balance-glow)) 62%, hsl(var(--balance-a)));
+  --top-green-b: hsl(var(--balance-a));
+  --top-green-ink: hsl(var(--balance-ink));
+  --top-green-sub: color-mix(in srgb, hsl(var(--balance-ink)) 86%, hsl(var(--balance-glow)));
+  --top-green-field: color-mix(in srgb, hsl(var(--balance-ink)) 9%, transparent);
+  --top-green-line: color-mix(in srgb, hsl(var(--balance-ink)) 14%, transparent);
+  --top-orange-a: color-mix(in srgb, hsl(var(--balance-neg-glow)) 52%, hsl(var(--balance-neg-a)));
+  --top-orange-b: hsl(var(--balance-neg-a));
+  --top-orange-ink: hsl(var(--balance-ink));
+  --top-orange-sub: color-mix(in srgb, hsl(var(--balance-ink)) 88%, hsl(var(--balance-neg-glow)));
+  --top-orange-field: color-mix(in srgb, hsl(var(--balance-ink)) 9%, transparent);
+  --top-orange-line: color-mix(in srgb, hsl(var(--balance-ink)) 14%, transparent);
+  --top-blue-a: hsl(var(--primary));
+  --top-blue-b: hsl(var(--primary));
+  --top-blue-ink: hsl(var(--primary-foreground));
+  --top-blue-sub: color-mix(in srgb, hsl(var(--primary-foreground)) 88%, hsl(var(--primary)));
+  --top-blue-field: color-mix(in srgb, hsl(var(--foreground)) 20%, transparent);
+  --top-blue-line: color-mix(in srgb, hsl(var(--primary-foreground)) 20%, transparent);
+  --top-blue-pos: color-mix(in srgb, hsl(var(--income)) 34%, hsl(var(--primary-foreground)));
+  --top-blue-neg: color-mix(in srgb, hsl(var(--expense)) 34%, hsl(var(--primary-foreground)));
 
   --radius: 0.625rem;
   --shadow-1: 0 1px 2px rgba(20, 22, 28, 0.06);
@@ -175,13 +200,31 @@
   --nav-current: color-mix(in srgb, hsl(var(--foreground)) 15%, hsl(var(--card)));
 
   --balance-a: 158 42% 9%;
-  --balance-b: 200 14% 8%;
   --balance-glow: 150 55% 42%;
   --balance-neg-a: 12 45% 11%;
-  --balance-neg-b: 228 9% 8%;
   --balance-neg-glow: 14 75% 50%;
   --balance-ink: 60 20% 95%;
-  --balance-sub: 150 10% 72%;
+
+  --top-green-a: color-mix(in srgb, hsl(var(--balance-glow)) 34%, hsl(var(--balance-a)));
+  --top-green-b: hsl(var(--balance-a));
+  --top-green-ink: hsl(var(--balance-ink));
+  --top-green-sub: color-mix(in srgb, hsl(var(--balance-ink)) 78%, hsl(var(--balance-glow)));
+  --top-green-field: color-mix(in srgb, hsl(var(--balance-a)) 52%, transparent);
+  --top-green-line: color-mix(in srgb, hsl(var(--balance-ink)) 16%, transparent);
+  --top-orange-a: color-mix(in srgb, hsl(var(--balance-neg-glow)) 30%, hsl(var(--balance-neg-a)));
+  --top-orange-b: hsl(var(--balance-neg-a));
+  --top-orange-ink: hsl(var(--balance-ink));
+  --top-orange-sub: color-mix(in srgb, hsl(var(--balance-ink)) 80%, hsl(var(--balance-neg-glow)));
+  --top-orange-field: color-mix(in srgb, hsl(var(--balance-neg-a)) 52%, transparent);
+  --top-orange-line: color-mix(in srgb, hsl(var(--balance-ink)) 16%, transparent);
+  --top-blue-a: color-mix(in srgb, hsl(var(--primary)) 62%, hsl(var(--background)));
+  --top-blue-b: color-mix(in srgb, hsl(var(--primary)) 42%, hsl(var(--background)));
+  --top-blue-ink: hsl(var(--foreground));
+  --top-blue-sub: color-mix(in srgb, hsl(var(--foreground)) 90%, hsl(var(--primary)));
+  --top-blue-field: color-mix(in srgb, hsl(var(--background)) 34%, transparent);
+  --top-blue-line: color-mix(in srgb, hsl(var(--foreground)) 16%, transparent);
+  --top-blue-pos: color-mix(in srgb, hsl(var(--income)) 62%, hsl(var(--foreground)));
+  --top-blue-neg: color-mix(in srgb, hsl(var(--expense)) 62%, hsl(var(--foreground)));
 
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-2: 0 10px 32px rgba(0, 0, 0, 0.5);
@@ -282,25 +325,71 @@
     border-radius: 26px;
   }
 
-  /* Dashboard Balance hero. Tone swaps to the expense hue when the balance is negative. */
-  .balance-hero {
-    --bh-a: var(--balance-a);
-    --bh-b: var(--balance-b);
-    --bh-glow: var(--balance-glow);
-    --bh-tone: var(--income);
-    color: hsl(var(--balance-ink));
-    border: 1px solid hsl(var(--bh-glow) / 0.22);
-    border-radius: 20px;
-    background:
-      radial-gradient(70% 130% at 100% 0%, hsl(var(--bh-glow) / 0.55) 0%, transparent 62%),
-      radial-gradient(60% 90% at 0% 100%, hsl(var(--bh-glow) / 0.14) 0%, transparent 70%),
-      linear-gradient(160deg, hsl(var(--bh-a)) 0%, hsl(var(--bh-b)) 100%);
+  /* ── Coloured tops ──
+     A page starts with `<PageTop tone>`, and the shell takes its colours from there, so the
+     header and the page read as one surface without either knowing about the other. Without
+     a top, every fallback below is the plain look. Keep a class first in each selector:
+     Tailwind drops utility-layer rules that open with an attribute. */
+  .shell-page:has([data-top='green']) {
+    --top-a: var(--top-green-a);
+    --top-b: var(--top-green-b);
+    --top-ink: var(--top-green-ink);
+    --top-sub: var(--top-green-sub);
+    --top-field: var(--top-green-field);
+    --top-line: var(--top-green-line);
   }
-  .balance-hero[data-negative] {
-    --bh-a: var(--balance-neg-a);
-    --bh-b: var(--balance-neg-b);
-    --bh-glow: var(--balance-neg-glow);
-    --bh-tone: var(--expense);
+  .shell-page:has([data-top='orange']) {
+    --top-a: var(--top-orange-a);
+    --top-b: var(--top-orange-b);
+    --top-ink: var(--top-orange-ink);
+    --top-sub: var(--top-orange-sub);
+    --top-field: var(--top-orange-field);
+    --top-line: var(--top-orange-line);
+  }
+  .shell-page:has([data-top='blue']) {
+    --top-a: var(--top-blue-a);
+    --top-b: var(--top-blue-b);
+    --top-ink: var(--top-blue-ink);
+    --top-sub: var(--top-blue-sub);
+    --top-field: var(--top-blue-field);
+    --top-line: var(--top-blue-line);
+  }
+  /* Lines the phone's title up with the top's own sides. */
+  .shell-page:has([data-top]) {
+    --shell-side: 1.25rem;
+  }
+  .page-top {
+    background: linear-gradient(180deg, var(--top-a), var(--top-b));
+    color: var(--top-ink);
+  }
+  .shell-bar {
+    background: var(--top-a, hsl(var(--background)));
+    color: var(--top-ink, hsl(var(--foreground)));
+    /* Covers the hairline a zoomed browser leaves between the bar and the top. */
+    box-shadow: 0 1px 0 var(--top-a, transparent);
+  }
+  .shell-bar-phone {
+    background: var(--top-a, hsl(var(--background) / 0.9));
+    color: var(--top-ink, hsl(var(--foreground)));
+    border-bottom: 1px solid var(--top-a, hsl(var(--border) / 0.55));
+  }
+  .shell-field {
+    background-color: var(--top-field, hsl(var(--card)));
+    border-color: var(--top-line, hsl(var(--border) / 0.5));
+  }
+  button.shell-field:hover,
+  button:hover > .shell-field {
+    background-image: linear-gradient(color-mix(in srgb, currentColor 9%, transparent) 0 0);
+  }
+  /* Expenses on a coloured top: a quieter step of its ink. */
+  .top-expense {
+    background: color-mix(in srgb, var(--top-ink) 78%, transparent);
+  }
+  .dark .top-expense {
+    background: color-mix(in srgb, var(--top-ink) 42%, transparent);
+  }
+  .shell-sub {
+    color: var(--top-sub, hsl(var(--muted-foreground)));
   }
 
   /* Shared renewal/installment badge styling. */
@@ -336,6 +425,12 @@
     }
   }
 
+  @keyframes motion-grow-down {
+    from {
+      transform: translateY(-100%);
+    }
+  }
+
   @keyframes motion-grow-x {
     from {
       transform: translateX(-100%);
@@ -357,12 +452,6 @@
     }
   }
 
-  @keyframes motion-gauge {
-    from {
-      stroke-dashoffset: var(--gauge-from);
-    }
-  }
-
   /* Page arrival: the page settles as one block, on every visit. */
   .motion-rise {
     animation: motion-rise 200ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
@@ -371,6 +460,7 @@
   /* Bars grow out of their own track (the parent clips), so the rounded cap
      stays round the whole way instead of squashing under scaleY. */
   .motion-bar-y,
+  .motion-bar-down,
   .motion-bar-x {
     animation: 640ms var(--ease-out-quart) backwards;
     animation-delay: calc(120ms + var(--i, 0) * 45ms);
@@ -380,18 +470,23 @@
     animation-name: motion-grow-y;
   }
 
+  .motion-bar-down {
+    animation-name: motion-grow-down;
+  }
+
   .motion-bar-x {
     animation-name: motion-grow-x;
+  }
+
+  /* A list whose rows another choice replaced. */
+  .motion-swap {
+    animation: motion-fade 150ms var(--ease-out-quart) backwards;
   }
 
   /* Labels that belong to a bar arrive once it has mostly landed. */
   .motion-bar-label {
     animation: motion-fade 240ms var(--ease-out-quart) backwards;
     animation-delay: calc(120ms + var(--i, 0) * 45ms + 380ms);
-  }
-
-  .motion-gauge {
-    animation: motion-gauge 900ms var(--ease-out-quart) 120ms backwards;
   }
 
   /* Balance history unrolls left to right; the endpoint lands last. */
@@ -524,7 +619,7 @@
 html[data-drawn] .motion-bar-y,
 html[data-drawn] .motion-bar-x,
 html[data-drawn] .motion-bar-label,
-html[data-drawn] .motion-gauge,
+html[data-drawn] .motion-bar-down,
 html[data-drawn] .motion-wipe,
 html[data-drawn] .motion-pop {
   animation: none;
@@ -557,7 +652,8 @@ html[data-drawn] .motion-pop {
   .motion-bar-y,
   .motion-bar-x,
   .motion-bar-label,
-  .motion-gauge,
+  .motion-bar-down,
+  .motion-swap,
   .motion-wipe,
   .motion-pop {
     animation: none !important;
