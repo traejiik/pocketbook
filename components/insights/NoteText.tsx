@@ -7,6 +7,6 @@ export function NoteText({ text, facts, colors }: { text: string; facts: Insight
     if (piece.category) {
       return <span key={i} className="border-b-2 font-semibold" style={{ borderColor: colorOf(colors, piece.category) }}>{piece.text}</span>
     }
-    return piece.bold ? <span key={i} className="tabular font-semibold">{piece.text}</span> : piece.text
+    return piece.bold ? <span key={i} className="tabular font-semibold whitespace-nowrap">{piece.text}</span> : piece.text
   })
 }

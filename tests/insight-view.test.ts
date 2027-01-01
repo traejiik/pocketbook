@@ -114,10 +114,12 @@ describe('the figures', () => {
 describe('the tiles', () => {
   const tile = (n: InsightNote) => {
     const t = tileOf(n)
-    return [t.day, plain(t.line), plain(t.short), t.category]
+    return [t.day, plain(t.line), plain(t.short), t.category?.id ?? null]
   }
   it('say the day and what moved', () => {
-    expect(tile(note('2027-01-10'))).toEqual(['10 Jan', 'Groceries +38 200 Ft', '+38 200 Ft', { id: 'g', name: 'Groceries' }])
+    expect(tile(note('2027-01-10'))).toEqual(['10 Jan', 'Groceries +38 200 Ft', '+38 200 Ft', 'g'])
+    const large = { ...facts, headline: { ...facts.headline!, value: 1_204_500, prevValue: 0 } }
+    expect(tile(note('2027-01-10', { facts: large }))).toEqual(['10 Jan', 'Groceries +1 204 500 Ft', '+1.2M', 'g'])
     expect(tile(note('2027-01-31', { facts: quiet }))).toEqual(['31 Jan', 'Nothing moved much', 'No change', null])
     expect(tile(note('2026-09-30', { facts: null }))).toEqual(['30 Sep', 'Note', 'Note', null])
   })

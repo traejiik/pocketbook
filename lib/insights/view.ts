@@ -1,4 +1,4 @@
-import { fmtAnchor, fmtSigned } from '@/lib/format'
+import { fmtAnchor, fmtCompact, fmtSigned } from '@/lib/format'
 import { PREFIXED_AMOUNT, SUFFIXED_AMOUNT } from './amounts'
 import type { InsightFacts } from './facts'
 import type { InsightPeriod } from './period'
@@ -126,14 +126,17 @@ export function tileOf({ coversTo, facts }: Pick<InsightNote, 'coversTo' | 'fact
   day: string
   line: string
   short: string
-  category: { id: string; name: string } | null
+  /** Whose move it was, and by how much. */
+  category: { id: string; name: string; change: string } | null
 } {
   const day = shortDay(coversTo)
   if (!facts) return { day, line: 'Note', short: 'Note', category: null }
   if (!facts.headline) return { day, line: 'Nothing moved much', short: 'No change', category: null }
   const { id, name, value, prevValue } = facts.headline
   const change = fmtSigned(value - prevValue, facts.anchor)
-  return { day, line: `${name} ${change}`, short: change, category: { id, name } }
+  // A cut-off amount would read as another one.
+  const short = change.length > 11 ? fmtCompact(value - prevValue, facts.anchor, { signed: true }) : change
+  return { day, line: `${name} ${change}`, short, category: { id, name, change } }
 }
 
 export type MarkedText = { text: string; bold?: true; category?: string }[]

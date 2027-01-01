@@ -93,7 +93,7 @@ export function InsightsView({ notes: loaded, colors, firstMonth, latestDataMont
   return (
     <div className="motion-rise mx-auto max-w-[1320px] px-5 pt-1.5 pb-9 md:px-7">
       <div className="mb-3.5 flex items-center justify-between gap-3 md:mb-5 md:gap-4">
-        <div className="flex min-w-0 flex-1 items-center justify-between gap-1 md:w-[290px] md:flex-none md:gap-2 wide:w-[400px] wide:gap-3.5">
+        <div className="flex min-w-0 flex-1 items-center justify-between gap-1 md:w-[314px] md:flex-none md:gap-2 wide:w-[400px] wide:gap-3.5">
           <Button variant="surface" size="icon" aria-label="Previous month" disabled={month <= limits.first} onClick={() => step(-1)}><ChevronLeft className="size-5" /></Button>
           <h2 className="min-w-0 text-center text-[clamp(17px,5.6vw,24px)] leading-[1.1] font-medium tracking-[-0.045em] md:truncate md:text-[26px] wide:text-[34px]" aria-live="polite">{title}</h2>
           <Button variant="surface" size="icon" aria-label="Next month" disabled={month >= limits.last} onClick={() => step(1)}><ChevronRight className="size-5" /></Button>

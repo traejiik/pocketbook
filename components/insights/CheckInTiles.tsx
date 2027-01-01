@@ -7,10 +7,10 @@ import { initials } from '@/lib/colors'
 import { longDay, shortDay, tileOf, type InsightNote } from '@/lib/insights/view'
 import { cn } from '@/lib/utils'
 
-const TILE = 'flex h-[98px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[26px] px-1 text-center md:h-[84px] md:flex-row md:justify-start md:gap-3 md:px-3.5 md:text-left wide:gap-3.5 wide:px-5'
+const TILE = 'flex h-[98px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[26px] px-1 text-center md:h-[84px] md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-left wide:gap-3.5 wide:px-5'
 const FACE = 'flex size-[34px]! shrink-0 items-center justify-center rounded-[11px] text-[13px] font-semibold md:size-[46px]! md:rounded-[14px]'
 const DAY = 'block truncate text-[13px] leading-[18px] font-semibold md:text-[15px] md:leading-[21px]'
-const LINE = 'tabular block truncate text-[11.5px] leading-4 tracking-[-0.02em] text-muted-foreground md:text-[13px] md:leading-[18px] md:tracking-normal'
+const LINE = 'tabular block truncate text-[11.5px] leading-4 tracking-[-0.02em] text-muted-foreground md:text-[13px] md:leading-[18px] wide:tracking-normal'
 
 /** A month's check-ins, oldest first, and when the next one comes. */
 export function CheckInTiles({ month, notes, chosen, next, colors, onPick }: {
@@ -35,11 +35,11 @@ export function CheckInTiles({ month, notes, chosen, next, colors, onPick }: {
   }, [chosen, notes.length])
 
   return (
-    // Four share the row on phones and five elsewhere. More slide sideways.
+    // Four share the row, or five from 1241px. More slide sideways.
     <ul
       ref={row}
       aria-label={`Check-ins in ${month}`}
-      className="-mx-5 mt-2.5 grid auto-cols-[minmax(calc((100%-24px)/4),1fr)] grid-flow-col gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:mt-3 md:auto-cols-[minmax(calc((100%-48px)/5),1fr)] md:gap-3 md:px-0"
+      className="-mx-5 mt-2.5 grid auto-cols-[minmax(calc((100%-24px)/4),1fr)] grid-flow-col gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:mt-3 md:auto-cols-[minmax(calc((100%-36px)/4),1fr)] wide:auto-cols-[minmax(calc((100%-48px)/5),1fr)] md:gap-3 md:px-0"
     >
       {notes.map((note) => {
         const tile = tileOf(note)
@@ -64,7 +64,10 @@ export function CheckInTiles({ month, notes, chosen, next, colors, onPick }: {
               <span className="w-full min-w-0 md:w-auto">
                 <b className={DAY}>{tile.day}</b>
                 <small className={cn(LINE, 'wide:hidden')}>{tile.short}</small>
-                <small className={cn(LINE, 'max-wide:hidden')}>{tile.line}</small>
+                {/* A long name gives way, never its amount. */}
+                <small className={cn(LINE, 'max-wide:hidden', tile.category && 'flex gap-1')}>
+                  {tile.category ? <><span className="truncate">{tile.category.name}</span><span className="shrink-0">{tile.category.change}</span></> : tile.line}
+                </small>
               </span>
             </button>
           </li>
