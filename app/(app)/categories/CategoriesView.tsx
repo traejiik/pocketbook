@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { fmtAnchor } from '@/lib/format'
 import { useFabContext } from '@/components/providers/fab-context'
 import { hexToRgba } from '@/lib/colors'
+import { notify } from '@/lib/ui-notify'
 import type { CategoryKindName } from '@/lib/transactions/type'
 import { CategoryForm, type CategoryFormTarget, type CategoryRow } from '@/components/categories/CategoryForm'
 
@@ -34,17 +35,20 @@ function kindLabel(kind: CategoryKindName) {
   return KIND_LABELS[kind]
 }
 
-interface DeleteState {
-  id: string
-  name: string
-  txCount: number
+/** What still uses a category: "3 transactions and 1 recurring rule", or null. */
+function usageText({ txCount, ruleCount }: CategoryRow): string | null {
+  const parts = [
+    txCount > 0 && `${txCount} transaction${txCount === 1 ? '' : 's'}`,
+    ruleCount > 0 && `${ruleCount} recurring rule${ruleCount === 1 ? '' : 's'}`,
+  ].filter(Boolean)
+  return parts.length > 0 ? parts.join(' and ') : null
 }
 
 export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
   // The target stays set after closing, so the sheet slides away with its content.
   const [form, setForm] = useState<CategoryFormTarget | null>(null)
   const [formOpen, setFormOpen] = useState(false)
-  const [deleteDialog, setDeleteDialog] = useState<DeleteState | null>(null)
+  const [deleteDialog, setDeleteDialog] = useState<CategoryRow | null>(null)
   const [replacementId, setReplacementId] = useState('')
   const [isPending, startTransition] = useTransition()
   const moveLabelId = useId()
@@ -63,19 +67,28 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
   const groups: CategoryKindName[] = ['INCOME', 'EXPENSE', 'SAVINGS']
 
   function openDelete(c: CategoryRow) {
-    setDeleteDialog({ id: c.id, name: c.name, txCount: c.txCount })
+    setDeleteDialog(c)
     setReplacementId('')
   }
+
+  const usage = deleteDialog && usageText(deleteDialog)
+  // Only the same kind: a row's type and its category's kind have to agree.
+  const replacements = categories.filter((c) => c.kind === deleteDialog?.kind && c.id !== deleteDialog.id)
 
   function submitDelete() {
     if (!deleteDialog) return
     startTransition(async () => {
-      await deleteCategory(
-        deleteDialog.id,
-        deleteDialog.txCount > 0 ? replacementId : undefined,
-      )
-      setDeleteDialog(null)
-      setFormOpen(false)
+      try {
+        const result = await deleteCategory(deleteDialog.id, usage ? replacementId : undefined)
+        if ('error' in result) {
+          notify.error(result.error)
+          return
+        }
+        setDeleteDialog(null)
+        setFormOpen(false)
+      } catch {
+        notify.error('Could not delete the category')
+      }
     })
   }
 
@@ -211,29 +224,31 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
             <DialogTitle>Delete &ldquo;{deleteDialog?.name}&rdquo;</DialogTitle>
           </DialogHeader>
           <div className="px-4 pb-2 space-y-3">
-            {(deleteDialog?.txCount ?? 0) > 0 ? (
+            {deleteDialog && usage && replacements.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">
+                This category has {usage}. Add another {deleteDialog.kind.toLowerCase()} category to move them to
+                before deleting it.
+              </p>
+            ) : usage ? (
               <>
                 <p className="text-[13px] text-muted-foreground">
-                  This category has {deleteDialog?.txCount} transaction{deleteDialog?.txCount === 1 ? '' : 's'}.
-                  Choose a replacement category before deleting.
+                  This category has {usage}. Choose a replacement category before deleting.
                 </p>
                 <div className="space-y-1.5">
-                  <Label id={moveLabelId}>Move transactions to</Label>
+                  <Label id={moveLabelId}>Move them to</Label>
                   <Select value={replacementId} onValueChange={(v) => setReplacementId(v ?? '')}>
                     <SelectTrigger aria-labelledby={moveLabelId}><SelectValue placeholder="Select replacement" /></SelectTrigger>
                     <SelectContent>
-                      {categories
-                        .filter((c) => c.id !== deleteDialog?.id)
-                        .map((c) => (
-                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                        ))}
+                      {replacements.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
               </>
             ) : (
               <p className="text-[13px] text-muted-foreground">
-                This category has no transactions and will be permanently deleted.
+                Nothing uses this category. It will be permanently deleted.
               </p>
             )}
           </div>
@@ -243,7 +258,7 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
               variant="destructive"
               size="sm"
               onClick={submitDelete}
-              disabled={isPending || ((deleteDialog?.txCount ?? 0) > 0 && !replacementId)}
+              disabled={isPending || (!!usage && !replacementId)}
             >
               Delete
             </Button>

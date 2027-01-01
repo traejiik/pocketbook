@@ -37,6 +37,8 @@ export interface CategoryRow {
   includeInSavings: boolean
   txCount: number
   txTotalHUF: number
+  /** Recurring rules filed here, archived ones included. */
+  ruleCount: number
   rules: AutoFileRule[]
 }
 
