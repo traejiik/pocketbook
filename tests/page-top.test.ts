@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { PageTop } from '@/components/shell/PageTop'
-import { barOver } from '@/lib/hooks/use-theme-color'
+import { barOver, settled, showsBehind } from '@/lib/hooks/use-theme-color'
 
 const source = (file: string) => readFileSync(file, 'utf8')
 
@@ -71,5 +71,41 @@ describe('the bar over a coloured top', () => {
 
   it('is the plain bar on a page without a top', () => {
     expect(barOver(null, 72)).toEqual({ mix: 0, past: false })
+  })
+})
+
+describe('the bounce at either end of the page, on phones', () => {
+  it('shows the bar’s colour above the page and the page’s own below it', () => {
+    const page = { height: 800, length: 2000 }
+    expect(showsBehind({ ...page, y: 0 })).toBe('bar')
+    expect(showsBehind({ ...page, y: -60 })).toBe('bar')
+    expect(showsBehind({ ...page, y: 600 })).toBe('bar')
+    expect(showsBehind({ ...page, y: 1200 })).toBe('page')
+    expect(showsBehind({ ...page, y: 1260 })).toBe('page')
+    // A page too short to scroll can only be pulled from the top or pushed past the end.
+    expect(showsBehind({ height: 800, length: 800, y: 0 })).toBe('bar')
+    expect(showsBehind({ height: 800, length: 800, y: 30 })).toBe('page')
+  })
+
+  it('keeps what iOS copies in place until the page has come back', () => {
+    // iOS does not look while the page is pulled down, so taking the strip away then loses the colour.
+    const y = [20, -5, -40, -12, 0, 0, 0]
+    const frames: (() => void)[] = []
+    const done = vi.fn()
+    settled(() => y[0], done, (next) => frames.push(next))
+    const doneAt: number[] = []
+    while (frames.length && y.length) {
+      frames.shift()!()
+      if (done.mock.calls.length && !doneAt.length) doneAt.push(y[0])
+      y.shift()
+    }
+    expect(done).toHaveBeenCalledOnce()
+    expect(doneAt).toEqual([0])
+    expect(y).toHaveLength(1)
+  })
+
+  it('sends the colour the bar is going to, not one from halfway through its fade', () => {
+    expect(source('app/globals.css')).toMatch(/@property --bar \{[^}]*syntax: '<color>'/)
+    expect(source('lib/hooks/use-theme-color.ts')).toContain("getPropertyValue('--bar')")
   })
 })
