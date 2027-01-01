@@ -158,9 +158,9 @@ export function SetupForm({ initialCodeExpiry }: { initialCodeExpiry: number | n
             <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="code">Setup code</Label>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Input ref={codeInput} id="code" name="code" type="password" autoComplete="off" required readOnly={busy}
-                    className="h-11 flex-1 rounded-[12px]" aria-describedby="code-feedback" aria-invalid={codeRejected}
+                    className="h-11 min-w-[200px] flex-1 rounded-[12px]" aria-describedby="code-feedback" aria-invalid={codeRejected}
                     onChange={() => setCodeRejected(false)} />
                   {codeExpiry === null && (
                     <Button type="button" variant="secondary" onClick={refreshCode} disabled={busy}>
