@@ -42,7 +42,7 @@ export function BackupSettings({ status, nextRun, dim }: { status: BackupStatus 
           Never: 'None yet',
         }[health]}
         action="Back up now"
-        disabled={health === 'Running'}
+        disabled={pending}
         onPress={backUpNow}
       />
       {health === 'Failed' && status?.error && <CardNote className="text-destructive [overflow-wrap:anywhere]">{status.error}</CardNote>}

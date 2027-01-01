@@ -1,4 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
@@ -14,7 +17,7 @@ vi.mock('@/components/import/RecurringImportReview', () => ({ RecurringImportRev
 
 import { AutoFileRulesSettings } from '@/app/(app)/settings/AutoFileRulesSettings'
 import { DataSettings } from '@/app/(app)/settings/DataSettings'
-import type { BackupStatus } from '@/lib/operations/backup'
+import { readBackupStatus, type BackupStatus } from '@/lib/operations/backup'
 
 const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replaceAll('\u00a0', ' ').replaceAll('&#x27;', "'").replace(/\s+/g, ' ')
 const render = (backupStatus: BackupStatus | null) =>
@@ -37,10 +40,10 @@ describe('backups', () => {
     for (const part of ['The last try failed.', 'Last good one', 'pg_dump: disk full', 'Last attempt']) expect(text).toContain(part)
   })
 
-  it('cannot be started twice', () => {
-    const button = (html: string) => html.match(/<button[^>]*id="back-up"[^>]*>/)![0]
-    expect(button(render({ ...good, status: 'running' }))).toContain('disabled=""')
-    expect(button(render(good))).not.toContain('disabled=""')
+  it('says when one is running, and leaves the button on: the page may be old, and the server refuses a second one', () => {
+    const html = render({ ...good, status: 'running' })
+    expect(words(html)).toContain('Backing up now')
+    expect(html.match(/<button[^>]*id="back-up"[^>]*>/)![0]).not.toContain('disabled=""')
   })
 
   it('says so when there is none', () => expect(words(render(null))).toContain('None yet'))
@@ -59,6 +62,17 @@ it('clears nothing without asking, and keeps the question when it fails', () => 
   expect(clear.slice(clear.indexOf('catch'))).not.toContain('setAsking')
   expect(source).toContain('and your auto-file rules. Your profile and settings stay. This cannot be undone.')
   expect(readFileSync('server-actions/settings.ts', 'utf8')).toMatch(/prisma\.\$transaction\(\[\s+prisma\.aiInsight\.deleteMany/)
+})
+
+it('one cut short by a restart counts as failed, not as still running', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'backup-'))
+  const running = { ...good, status: 'running', source: 'manual', attemptedAt: '2027-01-02T10:00:00.000Z' }
+  await writeFile(path.join(dir, 'last-backup.json'), JSON.stringify(running))
+  expect(await readBackupStatus(dir, new Date('2027-01-02T10:20:00Z'))).toMatchObject({ status: 'running' })
+  expect(await readBackupStatus(dir, new Date('2027-01-02T10:40:00Z'))).toMatchObject({
+    status: 'failed', error: 'It stopped before it finished.', successfulAt: good.successfulAt,
+  })
+  await rm(dir, { recursive: true })
 })
 
 describe('auto-file rules', () => {
