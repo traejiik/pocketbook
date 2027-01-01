@@ -257,6 +257,18 @@ export async function clearOpeningBalance() {
   revalidatePath('/', 'layout');
 }
 
+/** Which expense category's rules Recurring groups as subscriptions. */
+export async function setSubscriptionsCategory(id: string): Promise<Done> {
+  await requireAuthenticatedUser();
+  const category = await prisma.category.findUnique({ where: { id: z.string().parse(id) }, select: { kind: true } });
+  if (category?.kind !== 'EXPENSE') return { error: 'Pick an expense category.' };
+  await prisma.appSettings.update({ where: { id: 'singleton' }, data: { subscriptionsCategoryId: id } });
+  log.info('setting changed', { setting: 'subscriptionsCategoryId', value: id });
+  revalidatePath('/settings', 'layout');
+  revalidatePath('/recurring');
+  return { ok: true };
+}
+
 export async function setOllamaModel(model: string) {
   await requireAuthenticatedUser();
   await prisma.appSettings.update({

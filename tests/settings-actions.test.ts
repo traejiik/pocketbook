@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const authMock = vi.fn()
 const deleteMany = vi.fn()
 const settingsUpdate = vi.fn()
+const categoryFind = vi.fn()
+const revalidatePath = vi.fn()
 const ownerLookup = vi.fn()
 const ownerUpdate = vi.fn()
 
@@ -13,14 +15,14 @@ vi.mock('@/lib/prisma', () => ({
     aiInsight: { deleteMany },
     transaction: { deleteMany },
     recurringRule: { deleteMany },
-    category: { deleteMany },
+    category: { deleteMany, findUnique: categoryFind },
     appSettings: { update: settingsUpdate, findUnique: vi.fn() },
     exchangeRate: { upsert: vi.fn(), deleteMany: vi.fn() },
     user: { findUnique: ownerLookup, updateMany: ownerUpdate },
   },
 }))
 vi.mock('@/lib/frankfurter', () => ({ syncAllAutoRates: vi.fn() }))
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock('next/cache', () => ({ revalidatePath, revalidateTag: vi.fn() }))
 
 describe('clearAllData', () => {
   beforeEach(() => {
@@ -87,6 +89,39 @@ describe('opening balance', () => {
       where: { id: 'singleton' },
       data: { openingBalance: 0, openingBalanceMonth: null },
     })
+  })
+})
+
+describe('setSubscriptionsCategory', () => {
+  beforeEach(() => {
+    authMock.mockResolvedValue({ user: { id: 'u1' } })
+    settingsUpdate.mockReset()
+    categoryFind.mockReset()
+    revalidatePath.mockClear()
+    vi.resetModules()
+  })
+
+  it('saves an expense category and refreshes both pages', async () => {
+    categoryFind.mockResolvedValue({ kind: 'EXPENSE' })
+    const { setSubscriptionsCategory } = await import('@/server-actions/settings')
+    await expect(setSubscriptionsCategory('c1')).resolves.toEqual({ ok: true })
+    expect(settingsUpdate).toHaveBeenCalledWith({ where: { id: 'singleton' }, data: { subscriptionsCategoryId: 'c1' } })
+    expect(revalidatePath).toHaveBeenCalledWith('/settings', 'layout')
+    expect(revalidatePath).toHaveBeenCalledWith('/recurring')
+  })
+
+  it.each([null, { kind: 'INCOME' }, { kind: 'SAVINGS' }])('refuses a category that is gone or not an expense: %j', async (found) => {
+    categoryFind.mockResolvedValue(found)
+    const { setSubscriptionsCategory } = await import('@/server-actions/settings')
+    await expect(setSubscriptionsCategory('c1')).resolves.toEqual({ error: 'Pick an expense category.' })
+    expect(settingsUpdate).not.toHaveBeenCalled()
+  })
+
+  it('rejects unauthenticated callers', async () => {
+    authMock.mockResolvedValue(null)
+    const { setSubscriptionsCategory } = await import('@/server-actions/settings')
+    await expect(setSubscriptionsCategory('c1')).rejects.toThrow('Unauthorised')
+    expect(categoryFind).not.toHaveBeenCalled()
   })
 })
 

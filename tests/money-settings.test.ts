@@ -5,10 +5,11 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => '/settings/money' }))
 vi.mock('@/server-actions/settings', () => {
   const save = vi.fn()
-  return { setFxAutoSync: save, forceFxSync: save, followDailyRate: save, removeTrackedCurrency: save, setManualRate: save }
+  return { setSubscriptionsCategory: save, setFxAutoSync: save, forceFxSync: save, followDailyRate: save, removeTrackedCurrency: save, setManualRate: save }
 })
 
 import { MoneySettings } from '@/app/(app)/settings/money/MoneySettings'
+import { SubscriptionsPicker } from '@/app/(app)/settings/money/SubscriptionsPicker'
 import { stopTrackingText } from '@/app/(app)/settings/money/CurrencyRate'
 import { parseSignedAmount, signedAmountText } from '@/lib/transactions/amount-input'
 import { fmtRate } from '@/lib/format'
@@ -18,6 +19,7 @@ const at = '2027-01-01T03:00:00.000Z'
 const base = {
   anchor: 'HUF',
   fxAutoSync: true,
+  subscriptions: null as string | null,
   opening: null as { amount: number; currency: string; month: string } | null,
   lastSync: at as string | null,
   nextSync: at,
@@ -34,7 +36,7 @@ const row = (html: string, code: string) => html.match(new RegExp(`<a[^>]*href="
 
 describe('Money', () => {
   it('leads to every page inside it', () => {
-    for (const to of ['main-currency', 'starting-balance', 'add-currency', 'rates/EUR']) expect(render()).toContain(`href="/settings/money/${to}"`)
+    for (const to of ['main-currency', 'starting-balance', 'subscriptions', 'add-currency', 'rates/EUR']) expect(render()).toContain(`href="/settings/money/${to}"`)
   })
 
   it('says how each rate is set, and what it is', () => {
@@ -51,6 +53,22 @@ describe('Money', () => {
     const set = render({ opening: { amount: -50_000, currency: 'HUF', month: '2026-07' } })
     expect(set).toContain('From 1 July 2026')
     expect(set).toMatch(/−50\s000\sFt/)
+  })
+
+  it('names the category that holds subscriptions', () => {
+    const link = (html: string) => html.match(/<a[^>]*href="\/settings\/money\/subscriptions".*?<\/a>/)![0]
+    expect(link(render())).toContain('Not set')
+    expect(link(render({ subscriptions: 'Digital' }))).toContain('Digital')
+  })
+
+  it('offers each expense category, with the current one chosen', () => {
+    const pick = (categories: { id: string; name: string }[], inUse: string | null) =>
+      renderToStaticMarkup(h(SubscriptionsPicker, { categories, inUse }))
+    const html = pick([{ id: 'a', name: 'Rent' }, { id: 'b', name: 'Digital' }], 'b')
+    expect(html.match(/type="radio"/g)).toHaveLength(2)
+    expect(html).toMatch(/<input(?=[^>]*value="b")(?=[^>]*checked)[^>]*>/)
+    expect(html).toContain('Recurring groups this category’s rules together.')
+    expect(pick([], null)).toContain('Add an expense category first.')
   })
 
   it('ends with one line that says when it synced, and a link to do it now', () => {

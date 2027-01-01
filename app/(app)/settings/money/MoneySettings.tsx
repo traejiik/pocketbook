@@ -14,6 +14,8 @@ interface MoneySettingsProps {
   anchor: string;
   fxAutoSync: boolean;
   opening: OpeningBalance | null;
+  /** The name of the category that holds subscriptions. */
+  subscriptions: string | null;
   currencies: Tracked[];
   /** When a rate last arrived by itself. */
   lastSync: string | null;
@@ -21,7 +23,7 @@ interface MoneySettingsProps {
   nextSync: string;
 }
 
-export function MoneySettings({ anchor, fxAutoSync, opening, currencies, lastSync, nextSync }: MoneySettingsProps) {
+export function MoneySettings({ anchor, fxAutoSync, opening, subscriptions, currencies, lastSync, nextSync }: MoneySettingsProps) {
   const [auto, setAuto] = useSavedSwitch(fxAutoSync, setFxAutoSync);
   const [syncing, startSync] = useTransition();
 
@@ -45,6 +47,7 @@ export function MoneySettings({ anchor, fxAutoSync, opening, currencies, lastSyn
           sub={opening ? `From 1 ${monthTitle(opening.month)}` : 'Totals start from zero'}
           value={opening ? fmtAnchor(opening.amount, opening.currency) : 'Not set'}
         />
+        <LinkRow href="/settings/money/subscriptions" label="Subscriptions" sub="Grouped on Recurring" value={subscriptions ?? 'Not set'} />
       </SettingsCard>
 
       <SettingsCard title="Exchange rates">

@@ -93,7 +93,7 @@ Real streaming tokens from your Ollama model, saved to the database with a feedb
 
 ### Settings — operations, notifications, FX, security & the local LLM
 
-Pick your main currency, set a starting balance, choose which currencies to track and whether each rate updates daily or is set by hand, choose which messages go to Discord and who they are from, inspect or run verified backups, change your password, connect devices for iOS Shortcuts, and choose which Ollama model writes your insights.
+Pick your main currency, set a starting balance, say which category holds your subscriptions, choose which currencies to track and whether each rate updates daily or is set by hand, choose which messages go to Discord and who they are from, inspect or run verified backups, change your password, connect devices for iOS Shortcuts, and choose which Ollama model writes your insights.
 
 ![Settings](docs/screenshots/settings.png)
 
