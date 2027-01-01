@@ -18,11 +18,12 @@ export function NavPill({ index }: { index: number }) {
   );
 }
 
-/** How many renewals are due soon, at the end of the Renewals row. */
-export function RenewalsBadge({ count }: { count: number }) {
+/** A row's name, with what is coming up under it. Both lines fit in the row's 44px. */
+export function NavLabel({ label, note }: { label: string; note?: string }) {
   return (
-    <span className="renewal-badge inline-flex h-[22px] min-w-6 shrink-0 items-center justify-center rounded-full px-[7px] text-[12px] leading-none font-medium tabular">
-      {count}
+    <span className="min-w-0 flex-1">
+      <span className={note ? 'block leading-[18px]' : undefined}>{label}</span>
+      {note && <span className="tabular block truncate text-[11.5px] leading-[14px] text-warning-ink">{note}</span>}
     </span>
   );
 }

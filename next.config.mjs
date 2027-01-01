@@ -2,11 +2,13 @@
 const nextConfig = {
   output: 'standalone',
   allowedDevOrigins: ['192.168.0.58'],
-  // The Settings sections before they were regrouped. Bookmarks and the docs of older releases use them.
+  // Addresses that moved. Bookmarks and the docs of older releases use them.
   redirects: async () => [
     { source: '/settings/general', destination: '/settings/money', permanent: true },
     { source: '/settings/ai-insights', destination: '/settings/insights', permanent: true },
     { source: '/settings/security', destination: '/settings/devices', permanent: true },
+    // Renewals became part of Recurring.
+    { source: '/renewals', destination: '/recurring', permanent: true },
   ],
   experimental: {
     // React <ViewTransition> between Settings subpages — see components/shell/SectionTransition.tsx.

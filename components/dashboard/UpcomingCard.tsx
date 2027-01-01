@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 
 const DAYS = 30
 
-/** The next charges. The total is the Renewals page's 30-day one, repeats and installments included. */
+/** The next charges. The total is the Recurring page's 30-day one, repeats and installments included. */
 export function UpcomingCard({ upcoming, anchor, className }: { upcoming: UpcomingRenewal[]; anchor: string; className?: string }) {
   const summary = summariseRenewalHorizon(
     upcoming.map((r) => ({ ...r, rule: { ...r.rule, nextDue: r.rule.nextDue.toISOString().slice(0, 10) } })),
@@ -19,7 +19,7 @@ export function UpcomingCard({ upcoming, anchor, className }: { upcoming: Upcomi
     <DashboardSection
       title="Upcoming renewals"
       sub={`Next ${DAYS} days · ${known ? fmtAnchor(summary.total, anchor) : 'FX unavailable'}${missing}`}
-      href="/renewals"
+      href="/recurring"
       link="View all"
       className={className}
     >

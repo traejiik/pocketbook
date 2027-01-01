@@ -286,7 +286,6 @@ describe('upsertRecurringRule', () => {
 
     expect(revalidatePathMock).toHaveBeenCalledWith('/transactions')
     expect(revalidatePathMock).toHaveBeenCalledWith('/dashboard')
-    expect(revalidatePathMock).toHaveBeenCalledWith('/renewals')
     expect(revalidatePathMock).toHaveBeenCalledWith('/recurring')
   })
 })

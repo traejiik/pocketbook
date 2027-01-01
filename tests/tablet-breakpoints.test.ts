@@ -56,7 +56,7 @@ describe('tablet breakpoint contract', () => {
     expect(sidebar).toContain("'w-[224px] shrink-0 flex-col bg-background px-3 pt-5 pb-4'");
     expect(sidebar).toContain("import { LogoMark } from '@/components/shell/LogoMark';");
     expect(sidebar).toContain('text-[15px] font-semibold tracking-tight');
-    expect(sidebar).toContain('<RenewalsBadge count={upcomingRenewalsCount} />');
+    expect(sidebar).toContain('<NavLabel label={item.label} note={note?.text} />');
     expect(sidebar).toContain('aria-label="Add transaction (N)"');
 
     // One row: five equal tabs, then a round Add with nothing reserved around it.
@@ -85,11 +85,11 @@ describe('tablet breakpoint contract', () => {
     expect(mobileNav).not.toContain('innerWidth');
     expect(holdList).not.toContain('innerWidth');
 
-    // The renewals count rides Recurring on mobile only. The sidebar and rail
-    // show Renewals as its own item, so there the badge stays put.
-    expect(mobileNav).toContain("id === 'recurring' && upcomingRenewalsCount > 0");
-    expect(sidebar).toContain("item.id === 'renewals' && upcomingRenewalsCount > 0");
-    expect(tabletRail).toContain("item.id === 'renewals' && upcomingRenewalsCount > 0");
+    // What is due soon rides Recurring in every menu: words where there is room, a dot where there is not.
+    expect(mobileNav).toContain("const note = id === 'recurring' ? coming : null;");
+    expect(sidebar).toContain("const note = item.id === 'recurring' ? coming : null;");
+    expect(tabletRail).toContain("const note = item.id === 'recurring' ? coming : null;");
+    expect(tabletRail).toContain('{collapsed && note && (');
 
     // Named layers are lifted above a Settings page that is leaving, and no two tiers
     // may share a name.
@@ -182,7 +182,6 @@ describe('tablet breakpoint contract', () => {
   });
 
   test('supporting pages keep their padding', () => {
-    expect(source('app/(app)/renewals/RenewalsView.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
     expect(source('app/(app)/categories/CategoriesView.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
     expect(source('app/(app)/insights/page.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
   });
@@ -253,12 +252,6 @@ describe('tablet breakpoint contract', () => {
   });
 
   test('focused v5 polish contracts stay in place across supporting screens', () => {
-    const timeline = source('components/finance/TimelineStrip.tsx');
-    expect(timeline).toContain('calm-card p-6');
-    expect(timeline).toContain('text-[11px] mono uppercase tracking-[0.12em]');
-    expect(timeline).toContain('Math.min(98');
-    expect(timeline).toContain('boxShadow: \'0 0 0 3px hsl(var(--card))\'');
-
     const categories = source('app/(app)/categories/CategoriesView.tsx');
     // 4e7eeff removed the fixed max-w-[860px] inner column so categories now
     // flows in the shared responsive page container.

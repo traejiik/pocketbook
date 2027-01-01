@@ -12,7 +12,9 @@ vi.mock('@/server-actions/recurring', () => ({
 
 import { RecurringView } from '@/app/(app)/recurring/RecurringView'
 import { ArchivedRules } from '@/components/recurring/ArchivedRules'
+import { GroupTotal } from '@/components/recurring/GroupTile'
 import { FabProvider } from '@/components/providers/fab-context'
+import type { RuleGroup } from '@/lib/recurring/overview'
 import type { SerialisedRule } from '@/lib/recurring/view-model'
 
 /** Figures hold no-break spaces. */
@@ -64,6 +66,19 @@ describe('the dial', () => {
 
   it('offers a first rule when the filter has none', () => {
     expect(readFileSync('components/recurring/RecurringHero.tsx', 'utf8')).toContain('No {KIND[filter]} rules yet.')
+  })
+})
+
+describe('a group\'s total', () => {
+  const total = (withoutFx: number) => words(renderToStaticMarkup(h(GroupTotal, {
+    anchor: 'HUF',
+    group: { id: 'subscriptions', title: 'Subscriptions', rules: Array(3).fill(null), monthly: 4_000, foreign: withoutFx > 0, withoutFx } as unknown as RuleGroup,
+  })))
+
+  it('counts the rules it has no rate for, and never drops them silently', () => {
+    expect(total(1)).toContain('1 without FX')
+    expect(total(0)).not.toContain('without FX')
+    expect(total(3)).toBe('|No rate|')
   })
 })
 

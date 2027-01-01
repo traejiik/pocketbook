@@ -13,15 +13,18 @@ import { FabProvider } from '@/components/providers/fab-context';
 import { notify } from '@/lib/ui-notify';
 import { useGlobalKeys } from '@/lib/hooks/use-global-keys';
 import type { AnchorRates } from '@/lib/fx';
+import { countdown } from '@/lib/recurring/countdown';
 import { useDrawOnce } from '@/lib/hooks/use-draw-once';
 import { useThemeColor } from '@/lib/hooks/use-theme-color';
+import { useToday } from '@/lib/hooks/use-today';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
 import { upsertTransaction, type TxInput } from '@/server-actions/transactions';
 import { syncDueRecurringRulesAction } from '@/server-actions/recurring-sync';
 
 interface AppShellProps {
   children: React.ReactNode;
-  upcomingRenewalsCount?: number;
+  /** The server's day, `YYYY-MM-DD`. */
+  today: string;
   categories: SerializedCategory[];
   recurringRules: SerializedRecurringRule[];
   rates: AnchorRates;
@@ -32,7 +35,7 @@ interface AppShellProps {
 
 export function AppShell({
   children,
-  upcomingRenewalsCount = 0,
+  today,
   categories,
   recurringRules,
   rates,
@@ -42,6 +45,8 @@ export function AppShell({
   const { openNew, close } = useTransactionSheet();
   const pathname = usePathname();
   const [, startTransition] = useTransition();
+  const day = useToday(today);
+  const coming = useMemo(() => countdown(recurringRules.map((r) => r.nextDue), day), [recurringRules, day]);
 
   const keyHandlers = useMemo(() => ({ n: openNew, N: openNew }), [openNew]);
   useGlobalKeys(keyHandlers);
@@ -104,13 +109,13 @@ export function AppShell({
             its collapsed width — opening it never reflows the content. */}
         <div className="hidden md:block min-[1025px]:!hidden relative w-[76px] shrink-0">
           <TabletRail
-            upcomingRenewalsCount={upcomingRenewalsCount}
+            coming={coming}
             onQuickAdd={openNew}
             className="flex"
           />
         </div>
         <Sidebar
-          upcomingRenewalsCount={upcomingRenewalsCount}
+          coming={coming}
           onQuickAdd={openNew}
           className="hidden min-[1025px]:flex"
         />
@@ -124,7 +129,7 @@ export function AppShell({
             {children}
           </main>
         </div>
-        <MobileNav onAdd={openNew} upcomingRenewalsCount={upcomingRenewalsCount} shortcuts={shortcuts} />
+        <MobileNav onAdd={openNew} coming={coming} shortcuts={shortcuts} />
         {showGlobalSheet && (
           <TransactionForm
             categories={categories}

@@ -142,6 +142,8 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
 
   it('the current page reads on its pill', () => {
     expect(contrast(theme, 'foreground', 'background', 'nav-current')).toBeGreaterThanOrEqual(4.5);
+    // The countdown under Recurring, on and off that page.
+    expect(contrast(theme, 'warning-ink', 'background', 'nav-current')).toBeGreaterThanOrEqual(4.5);
   });
 });
 

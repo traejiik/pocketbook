@@ -30,6 +30,5 @@ function revalidateRecurringSyncPaths() {
   revalidatePath('/transactions')
   revalidatePath('/dashboard')
   revalidatePath('/savings')
-  revalidatePath('/renewals')
   revalidatePath('/recurring')
 }

@@ -101,6 +101,7 @@ export function GroupTotal({ group, anchor, className }: { group: RuleGroup; anc
       <span className="text-[26px] leading-[34px] font-medium tracking-[-0.035em]">{near}{fmtAnchor(group.monthly, anchor)}</span>
       <span className={small}>a month</span>
       <span className={cn(small, 'ml-auto')}>{near}{fmtAnchor(group.monthly * 12, anchor)} a year</span>
+      {group.withoutFx > 0 && <span className={cn(small, 'w-full font-medium text-warning-ink')}>{group.withoutFx} without FX</span>}
     </div>
   )
 }
