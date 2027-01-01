@@ -111,6 +111,9 @@ describe('tablet breakpoint contract', () => {
     expect(header).toContain('h-[68px] shrink-0 items-center gap-4 pl-7 pr-6');
     expect(header).toContain('w-[148px] shrink-0');
     expect(header).toContain('max-w-[400px]');
+    // The search field is for desktop; ⌘K leaves the key alone where it does not show.
+    expect(header).toContain('<label className="hidden min-[1025px]:flex');
+    expect(header).toContain('searchRef.current?.offsetParent');
     expect(header).toContain('<NotificationsBell />');
     expect(header).toContain('<ProfileMenu displayName={displayName} />');
   });

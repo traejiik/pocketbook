@@ -13,6 +13,7 @@ import { FabProvider } from '@/components/providers/fab-context';
 import { notify } from '@/lib/ui-notify';
 import { useGlobalKeys } from '@/lib/hooks/use-global-keys';
 import { useDrawOnce } from '@/lib/hooks/use-draw-once';
+import { useThemeColor } from '@/lib/hooks/use-theme-color';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
 import { upsertTransaction, type TxInput } from '@/server-actions/transactions';
 import { syncDueRecurringRulesAction } from '@/server-actions/recurring-sync';
@@ -45,6 +46,7 @@ export function AppShell({
   const keyHandlers = useMemo(() => ({ n: openNew, N: openNew }), [openNew]);
   useGlobalKeys(keyHandlers);
   useDrawOnce(pathname);
+  useThemeColor();
 
   // On mobile the document scrolls; on desktop <main> scrolls. Reset both.
   useEffect(() => {
@@ -110,12 +112,12 @@ export function AppShell({
           onQuickAdd={openNew}
           className="hidden min-[1025px]:flex"
         />
-        <div className="flex flex-col min-w-0 bg-background md:flex-1 md:min-h-0 md:overflow-hidden">
+        <div className="shell-page flex flex-col min-w-0 bg-background md:flex-1 md:min-h-0 md:overflow-hidden">
           <Header displayName={displayName} className="hidden md:flex" />
           <MobileTopBar displayName={displayName} />
           <main
             id="main-content"
-            className="pt-2 pb-[calc(6.5rem+env(safe-area-inset-bottom))] overflow-x-hidden md:pb-0 md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain"
+            className="pt-2 has-[[data-top]]:pt-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))] overflow-x-hidden md:pb-0 md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain"
           >
             {children}
           </main>

@@ -123,6 +123,29 @@
   --balance-ink: 160 30% 12%;
   --balance-sub: 160 12% 32%;
 
+  /* The coloured top a page may start with (`PageTop`): `a` is its upper colour and the
+     header's, `b` its lower one, `field` sits behind buttons on it. */
+  --top-green-a: color-mix(in srgb, hsl(var(--balance-glow)) 62%, hsl(var(--balance-a)));
+  --top-green-b: hsl(var(--balance-a));
+  --top-green-ink: hsl(var(--balance-ink));
+  --top-green-sub: color-mix(in srgb, hsl(var(--balance-ink)) 86%, hsl(var(--balance-glow)));
+  --top-green-field: color-mix(in srgb, hsl(var(--balance-ink)) 9%, transparent);
+  --top-green-line: color-mix(in srgb, hsl(var(--balance-ink)) 14%, transparent);
+  --top-orange-a: color-mix(in srgb, hsl(var(--balance-neg-glow)) 52%, hsl(var(--balance-neg-a)));
+  --top-orange-b: hsl(var(--balance-neg-a));
+  --top-orange-ink: hsl(var(--balance-ink));
+  --top-orange-sub: color-mix(in srgb, hsl(var(--balance-ink)) 88%, hsl(var(--balance-neg-glow)));
+  --top-orange-field: color-mix(in srgb, hsl(var(--balance-ink)) 9%, transparent);
+  --top-orange-line: color-mix(in srgb, hsl(var(--balance-ink)) 14%, transparent);
+  --top-blue-a: hsl(var(--primary));
+  --top-blue-b: hsl(var(--primary));
+  --top-blue-ink: hsl(var(--primary-foreground));
+  --top-blue-sub: color-mix(in srgb, hsl(var(--primary-foreground)) 88%, hsl(var(--primary)));
+  --top-blue-field: color-mix(in srgb, hsl(var(--foreground)) 20%, transparent);
+  --top-blue-line: color-mix(in srgb, hsl(var(--primary-foreground)) 20%, transparent);
+  --top-blue-pos: color-mix(in srgb, hsl(var(--income)) 34%, hsl(var(--primary-foreground)));
+  --top-blue-neg: color-mix(in srgb, hsl(var(--expense)) 34%, hsl(var(--primary-foreground)));
+
   --radius: 0.625rem;
   --shadow-1: 0 1px 2px rgba(20, 22, 28, 0.06);
   --shadow-2: 0 8px 28px rgba(20, 22, 28, 0.14);
@@ -182,6 +205,27 @@
   --balance-neg-glow: 14 75% 50%;
   --balance-ink: 60 20% 95%;
   --balance-sub: 150 10% 72%;
+
+  --top-green-a: color-mix(in srgb, hsl(var(--balance-glow)) 34%, hsl(var(--balance-a)));
+  --top-green-b: hsl(var(--balance-a));
+  --top-green-ink: hsl(var(--balance-ink));
+  --top-green-sub: color-mix(in srgb, hsl(var(--balance-ink)) 78%, hsl(var(--balance-glow)));
+  --top-green-field: color-mix(in srgb, hsl(var(--balance-a)) 52%, transparent);
+  --top-green-line: color-mix(in srgb, hsl(var(--balance-ink)) 16%, transparent);
+  --top-orange-a: color-mix(in srgb, hsl(var(--balance-neg-glow)) 30%, hsl(var(--balance-neg-a)));
+  --top-orange-b: hsl(var(--balance-neg-a));
+  --top-orange-ink: hsl(var(--balance-ink));
+  --top-orange-sub: color-mix(in srgb, hsl(var(--balance-ink)) 80%, hsl(var(--balance-neg-glow)));
+  --top-orange-field: color-mix(in srgb, hsl(var(--balance-neg-a)) 52%, transparent);
+  --top-orange-line: color-mix(in srgb, hsl(var(--balance-ink)) 16%, transparent);
+  --top-blue-a: color-mix(in srgb, hsl(var(--primary)) 62%, hsl(var(--background)));
+  --top-blue-b: color-mix(in srgb, hsl(var(--primary)) 42%, hsl(var(--background)));
+  --top-blue-ink: hsl(var(--foreground));
+  --top-blue-sub: color-mix(in srgb, hsl(var(--foreground)) 90%, hsl(var(--primary)));
+  --top-blue-field: color-mix(in srgb, hsl(var(--background)) 34%, transparent);
+  --top-blue-line: color-mix(in srgb, hsl(var(--foreground)) 16%, transparent);
+  --top-blue-pos: color-mix(in srgb, hsl(var(--income)) 62%, hsl(var(--foreground)));
+  --top-blue-neg: color-mix(in srgb, hsl(var(--expense)) 62%, hsl(var(--foreground)));
 
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-2: 0 10px 32px rgba(0, 0, 0, 0.5);
@@ -280,6 +324,60 @@
   .calm-inset {
     background: hsl(var(--foreground) / 0.06);
     border-radius: 26px;
+  }
+
+  /* ── Coloured tops ──
+     A page starts with `<PageTop tone>`, and the shell takes its colours from there, so the
+     header and the page read as one surface without either knowing about the other. Without
+     a top, every fallback below is the plain look. Keep a class first in each selector:
+     Tailwind drops utility-layer rules that open with an attribute. */
+  .shell-page:has([data-top='green']) {
+    --top-a: var(--top-green-a);
+    --top-b: var(--top-green-b);
+    --top-ink: var(--top-green-ink);
+    --top-sub: var(--top-green-sub);
+    --top-field: var(--top-green-field);
+    --top-line: var(--top-green-line);
+  }
+  .shell-page:has([data-top='orange']) {
+    --top-a: var(--top-orange-a);
+    --top-b: var(--top-orange-b);
+    --top-ink: var(--top-orange-ink);
+    --top-sub: var(--top-orange-sub);
+    --top-field: var(--top-orange-field);
+    --top-line: var(--top-orange-line);
+  }
+  .shell-page:has([data-top='blue']) {
+    --top-a: var(--top-blue-a);
+    --top-b: var(--top-blue-b);
+    --top-ink: var(--top-blue-ink);
+    --top-sub: var(--top-blue-sub);
+    --top-field: var(--top-blue-field);
+    --top-line: var(--top-blue-line);
+  }
+  .page-top {
+    background: linear-gradient(180deg, var(--top-a), var(--top-b));
+    color: var(--top-ink);
+  }
+  .shell-bar {
+    background: var(--top-a, hsl(var(--background)));
+    color: var(--top-ink, hsl(var(--foreground)));
+  }
+  .shell-bar-phone {
+    background: var(--top-a, hsl(var(--background) / 0.9));
+    color: var(--top-ink, hsl(var(--foreground)));
+    border-bottom: 1px solid var(--top-a, hsl(var(--border) / 0.55));
+  }
+  .shell-field {
+    background-color: var(--top-field, hsl(var(--card)));
+    border-color: var(--top-line, hsl(var(--border) / 0.5));
+  }
+  button.shell-field:hover,
+  button:hover > .shell-field {
+    background-image: linear-gradient(color-mix(in srgb, currentColor 9%, transparent) 0 0);
+  }
+  .shell-sub {
+    color: var(--top-sub, hsl(var(--muted-foreground)));
   }
 
   /* Dashboard Balance hero. Tone swaps to the expense hue when the balance is negative. */

@@ -102,6 +102,23 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
     },
   );
 
+  it.each(['green', 'orange', 'blue'])('text reads on the %s top, and on its buttons', (tone) => {
+    for (const text of ['ink', 'sub']) {
+      for (const end of ['a', 'b']) {
+        const on = (...layers: string[]) =>
+          contrast(theme, `top-${tone}-${text}`, `top-${tone}-${end}`, ...layers.map((l) => `top-${tone}-${l}`));
+        expect(on(), `${text} on ${end}`).toBeGreaterThanOrEqual(4.5);
+        expect(on('field'), `${text} on a button on ${end}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  // Only ever a large + or −, so 3:1 is the bar.
+  it.each(['top-blue-pos', 'top-blue-neg'])('%s reads on the blue top', (sign) => {
+    expect(contrast(theme, sign, 'top-blue-a')).toBeGreaterThanOrEqual(3);
+    expect(contrast(theme, sign, 'top-blue-b')).toBeGreaterThanOrEqual(3);
+  });
+
   it('the count badge reads on a card and on the page', () => {
     expect(contrast(theme, 'warning-ink', 'card', 'count')).toBeGreaterThanOrEqual(4.5);
     expect(contrast(theme, 'warning-ink', 'background', 'count')).toBeGreaterThanOrEqual(4.5);

@@ -14,7 +14,8 @@ interface HeaderProps {
   className?: string;
 }
 
-// Desktop / tablet header (md+): fixed title slot, centred search, right cluster.
+// Desktop / tablet header (md+): fixed title slot, search (desktop only), right cluster.
+// Its colours come from the page's top, when it has one (`PageTop`).
 export function Header({ displayName = 'User', className }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -26,7 +27,8 @@ export function Header({ displayName = 'User', className }: HeaderProps) {
 
   useEffect(() => {
     const handler = (e: globalThis.KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      // The field shows on desktop only; elsewhere the browser keeps its own shortcut.
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k' && searchRef.current?.offsetParent) {
         e.preventDefault();
         searchRef.current?.focus();
       }
@@ -48,7 +50,7 @@ export function Header({ displayName = 'User', className }: HeaderProps) {
   }
 
   return (
-    <header className={cn('h-[68px] shrink-0 items-center gap-4 pl-7 pr-6 relative z-30 bg-background [view-transition-name:shell-header]', className)}>
+    <header className={cn('h-[68px] shrink-0 items-center gap-4 pl-7 pr-6 relative z-30 shell-bar [view-transition-name:shell-header]', className)}>
       {/* Fixed-width title slot — keeps search aligned across screens */}
       <div className="w-[148px] shrink-0">
         <h1 className="text-[17px] font-semibold tracking-tight whitespace-nowrap truncate">
@@ -58,17 +60,17 @@ export function Header({ displayName = 'User', className }: HeaderProps) {
 
       {/* Search */}
       <div className="flex-1 max-w-[400px]">
-        <label className="flex items-center gap-2.5 h-9 px-3.5 rounded-[10px] bg-card border border-border/50 focus-within:border-ring/50 transition-colors cursor-text">
-          <Search className="w-[15px] h-[15px] text-muted-foreground" />
+        <label className="hidden min-[1025px]:flex items-center gap-2.5 h-9 px-3.5 rounded-[10px] border shell-field shell-sub focus-within:ring-2 focus-within:ring-current cursor-text">
+          <Search className="w-[15px] h-[15px]" />
           <input
             ref={searchRef}
-            className="flex-1 bg-transparent outline-none text-[12.5px] placeholder:text-muted-foreground min-w-0"
+            className="flex-1 bg-transparent outline-none text-[12.5px] text-[var(--top-ink,hsl(var(--foreground)))] placeholder:text-[var(--top-sub,hsl(var(--muted-foreground)))] min-w-0"
             placeholder="Search this month’s transactions…"
             value={searchValue}
             onChange={(e) => setSearchValue(e.target.value)}
             onKeyDown={handleSearchKey}
           />
-          <span className="mono text-[10px] text-muted-foreground">⌘K</span>
+          <span className="mono text-[10px]">⌘K</span>
         </label>
       </div>
 
