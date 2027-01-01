@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CATEGORY_COLORS, CATEGORY_PALETTE, freeCategoryColors, parseHexColor, randomCategoryColor } from '@/lib/colors'
+import { CATEGORY_COLORS, CATEGORY_PALETTE, freeCategoryColors, luminance, parseHexColor, randomCategoryColor, readableOn } from '@/lib/colors'
 
 describe('category palette', () => {
   it('offers 24 different colours with 24 different names', () => {
@@ -41,5 +41,20 @@ describe('parseHexColor', () => {
     for (const text of ['', '#', '#FFF', '#3FBF7', '#3FBF7FF', '#GGGGGG', 'green']) {
       expect(parseHexColor(text)).toBeNull()
     }
+  })
+})
+
+describe('text on a category colour', () => {
+  it('is the easier of the two to read, and at least 4:1 on all 24', () => {
+    for (const hex of CATEGORY_PALETTE) {
+      // The app's own near-black and near-white (#1D1D21 and #F6F5F3).
+      const dark = (luminance(hex) + 0.05) / (luminance('#1D1D21') + 0.05)
+      const light = (luminance('#F6F5F3') + 0.05) / (luminance(hex) + 0.05)
+      const chosen = readableOn(hex) === 'dark' ? dark : light
+      expect(chosen, hex).toBeGreaterThanOrEqual(Math.min(4.5, Math.max(dark, light)) - 0.01)
+      expect(chosen, hex).toBeGreaterThan(4)
+    }
+    expect(readableOn('#FFD700')).toBe('dark')
+    expect(readableOn('#9A4FD6')).toBe('light')
   })
 })

@@ -21,7 +21,7 @@ export function fitTiles(cols: TileColumns, { group, singles, plans }: TileCount
   let row = 0
   let left: number = side ? 2 : cols
   const width = () => (row < side ? 2 : cols)
-  const use = (n: number) => {
+  const take = (n: number) => {
     left -= n
     if (left === 0) {
       row++
@@ -31,18 +31,18 @@ export function fitTiles(cols: TileColumns, { group, singles, plans }: TileCount
 
   // Alone beside the headline, one single tile would leave a gap next to it.
   const firstSingle = side === 2 && singles === 1 ? 2 : 1
-  for (let i = 0; i < singles; i++) use(i === 0 ? firstSingle : 1)
+  for (let i = 0; i < singles; i++) take(i === 0 ? firstSingle : 1)
 
   // A plan is at least two wide, so New rule takes a last single cell.
   const hole = plans > 0 && left === 1
-  if (hole) use(1)
+  if (hole) take(1)
 
   const planWidths: number[] = []
   for (let i = 0; i < plans; i++) {
     const last = i === plans - 1
     const w = last && hole ? left : last && left > 4 ? left - 2 : left === 3 ? 3 : 2
     planWidths.push(w)
-    use(w)
+    take(w)
   }
 
   if (hole) return { firstSingle, planWidths, add: 1, addRows: 1 }

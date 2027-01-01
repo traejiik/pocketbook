@@ -101,8 +101,8 @@ export function recurringOverview(rules: SerialisedRule[], { filter, subscriptio
   const singles = shown.filter((r) => r !== lead && !grouped.has(r))
 
   return {
-    income, expenses, savings, net, shares, lead, groups, plans, singles,
-    count: shown.length,
+    income, expenses, savings, net, shares, shown, lead, groups, plans, singles,
+    incomeRules: all.filter((r) => r.kind === 'INCOME').length,
     withoutFx: withoutRate(shown),
     asking: subscriptionsId === null ? categoriesInUse(shown.filter((r) => r.kind === 'EXPENSE' && !isPlan(r))) : null,
   }

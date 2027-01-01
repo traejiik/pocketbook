@@ -50,6 +50,7 @@ export type EditableRule = Cadence & {
   installmentTotal: number | null
   installmentEndsOn: string | null
   hasTransactions: boolean
+  archived: boolean
 }
 
 /** What the sheet was opened for: an existing rule, or a new one of a kind. */
@@ -481,7 +482,7 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
       )}>
         <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
           {/* A rule with charges is archived, which Restore undoes; one without is deleted. */}
-          {saved && (saved.hasTransactions ? (
+          {saved && !(saved.archived && saved.hasTransactions) && (saved.hasTransactions ? (
             <Button
               type="button"
               variant="ghost"
