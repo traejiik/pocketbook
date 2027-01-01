@@ -15,8 +15,6 @@ const KIND: Record<CategoryKindName, { title: string; word: string; Icon: Lucide
   SAVINGS: { title: 'Savings', word: 'savings', Icon: ArrowDown, tone: 'text-savings' },
 }
 
-/** How long a drawer moves, with room to spare. */
-const MOVING_MS = 480
 const MOVE = 'ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none'
 const ICON_BUTTON = 'flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60'
 
@@ -37,7 +35,7 @@ export function CategoryDrawers({ drawers, open, anchor, ...actions }: Actions &
   anchor: string
 }) {
   return (
-    <div className="flex flex-col gap-2.5 md:gap-3 wide:h-[680px] wide:flex-row">
+    <div data-drawers className="flex flex-col gap-2.5 md:gap-3 wide:h-[680px] wide:flex-row">
       {drawers.map((d) => <Drawer key={d.kind} drawer={d} open={open === d.kind} grows={open === null || open === d.kind} anchor={anchor} {...actions} />)}
     </div>
   )
@@ -53,20 +51,25 @@ function Drawer({ drawer, open, grows, anchor, onToggle, onEdit, onDelete, onNew
   const { kind, rows, missing } = drawer
   const { title, word, Icon, tone } = KIND[kind]
   const total = fmtAnchor(drawer.total, anchor)
+  // A total this long would be cut off, so it gets smaller instead.
+  const fit = { '--fit': Math.min(1, 13 / total.length).toFixed(3) } as CSSProperties
   const listId = useId()
 
-  // A longer drawer above this one may be closing, which pulls the page up. Until that is
-  // over, this header is kept in sight.
+  // A longer drawer above this one may be closing, which pulls the page up. While any of them
+  // is still moving, this header is kept in sight.
   const headerRef = useRef<HTMLButtonElement>(null)
   const was = useRef(open)
   useEffect(() => {
     if (was.current === open) return
     was.current = open
     if (!open) return
-    const until = performance.now() + MOVING_MS
-    let frame = requestAnimationFrame(function keep(now) {
-      headerRef.current?.scrollIntoView({ block: 'nearest' })
-      if (now < until) frame = requestAnimationFrame(keep)
+    let frame = requestAnimationFrame(function keep() {
+      const header = headerRef.current
+      if (!header) return
+      header.scrollIntoView({ block: 'nearest' })
+      const moving = header.closest('[data-drawers]')?.getAnimations({ subtree: true })
+        .some((a) => (a as CSSTransition).transitionProperty === 'grid-template-rows')
+      if (moving) frame = requestAnimationFrame(keep)
     })
     return () => cancelAnimationFrame(frame)
   }, [open])
@@ -98,7 +101,7 @@ function Drawer({ drawer, open, grows, anchor, onToggle, onEdit, onDelete, onNew
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-base leading-5 font-medium">{title}</span>
-          <span className="tabular block truncate text-[13px] leading-5">
+          <span className={cn('tabular block truncate leading-5', open ? 'text-[13px]' : 'text-[length:calc(13px*var(--fit))]')} style={fit}>
             {open ? `${rows.length} ${rows.length === 1 ? 'category' : 'categories'}` : total}
           </span>
         </span>
@@ -106,7 +109,7 @@ function Drawer({ drawer, open, grows, anchor, onToggle, onEdit, onDelete, onNew
           <span className="motion-swap shrink-0 pr-1.5 text-right whitespace-nowrap">
             <b
               className="tabular block text-[length:calc(var(--fig)*var(--fit))] leading-7 font-semibold tracking-[-0.045em] [--fig:23px] md:[--fig:26px] wide:leading-10 wide:[--fig:36px]"
-              style={{ '--fit': Math.min(1, 13 / total.length).toFixed(3) } as CSSProperties}
+              style={fit}
             >
               {total}
             </b>
@@ -173,18 +176,18 @@ function Avatars({ rows, shown }: { rows: DrawerRow[]; shown: boolean }) {
 /** On phones the whole row edits, and the pencil only says so. Deleting is then in the sheet. */
 function Row({ row, anchor, onEdit, onDelete }: { row: DrawerRow; anchor: string } & Pick<Actions, 'onEdit' | 'onDelete'>) {
   const { category, total, count, missing } = row
-  const notes = [
-    count === 0 ? 'No transactions' : `${count} ${count === 1 ? 'transaction' : 'transactions'}`,
-    missing > 0 && `${missing} without FX`,
-    !category.includeInBalance && 'Not in balance',
-    !category.includeInSavings && 'Not in savings',
-  ].filter(Boolean)
+  const counted = count === 0 ? 'No transactions' : `${count} ${count === 1 ? 'transaction' : 'transactions'}`
+  const leftOut = [!category.includeInBalance && 'balance', !category.includeInSavings && 'savings'].filter(Boolean)
+  const notes = [missing > 0 && `${missing} without FX`, leftOut.length > 0 && `Not in ${leftOut.join(' or ')}`].filter(Boolean).join(' · ')
   return (
     <li className="relative flex h-14 items-center gap-3 rounded-[18px] pl-3.5 transition-colors hover:bg-accent/40 md:h-[54px] md:pl-5">
       <CategoryAvatar solid name={category.name} color={category.color} className="rounded-xl" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm leading-5 font-medium">{category.name}</span>
-        <span className="tabular block truncate text-[12.5px] leading-[18px] text-muted-foreground">{notes.join(', ')}</span>
+        <span className="tabular block truncate text-[12.5px] leading-[18px] text-muted-foreground">
+          {/* Phones have room for one of the two. */}
+          <span className={cn(notes && 'max-md:hidden')}>{counted}{notes && ' · '}</span>{notes}
+        </span>
       </span>
       <span className={cn('tabular shrink-0 text-[14.5px] font-medium whitespace-nowrap md:pr-2', total < 0 && 'text-expense', count === 0 && 'text-muted-foreground')}>
         {count === 0 ? '—' : fmtAnchor(total, anchor)}

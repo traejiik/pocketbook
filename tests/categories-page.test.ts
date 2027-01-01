@@ -64,9 +64,10 @@ describe('the drawers', () => {
   it('list each category with its count, amount and what it is left out of', () => {
     const html = words(section(drawers('SAVINGS'), 'Savings'))
     expect(html).toContain('|Emergency fund|3 transactions|450 000 Ft|')
-    expect(html).toContain('|Coin jar|3 transactions, Not in savings|3000 Ft|')
+    expect(html).toContain('|Coin jar|3 transactions · |Not in savings|3000 Ft|')
     const gifts = words(drawers('EXPENSE', [category('Gifts', 'EXPENSE', { includeInBalance: false })], []))
-    expect(gifts).toContain('|Gifts|No transactions, Not in balance|—|')
+    expect(gifts).toContain('|Gifts|No transactions · |Not in balance|—|')
+    expect(words(drawers('SAVINGS', [category('Jar', 'SAVINGS', { includeInBalance: false, includeInSavings: false })], []))).toContain('|Not in balance or savings|')
     expect(words(drawers('EXPENSE', [category('Rent')], [did('Rent', '2026-12', 5)]))).toContain('|1 transaction|')
   })
 
@@ -85,7 +86,7 @@ describe('the drawers', () => {
   it('say when a rate is missing', () => {
     const html = drawers('EXPENSE', [category('Rent')], [did('Rent', '2026-12', 1_000, 2, 1)])
     expect(words(html)).toMatch(/1000 Ft\|1 without FX\|/)
-    expect(words(html)).toContain('|2 transactions, 1 without FX|')
+    expect(words(html)).toContain('|2 transactions · |1 without FX|')
   })
 
   it('below zero uses a real minus', () => {
