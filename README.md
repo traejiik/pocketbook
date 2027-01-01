@@ -81,7 +81,7 @@ Expenses, Income and Savings open like drawers, each with its last three months 
 
 ### AI Insights — your month, narrated locally
 
-Real streaming tokens from your Ollama model, saved to the database with a feedback control and a running history of previous notes.
+Each note is three cards: what moved, what was behind it, and what to do, with the figures drawn beside the words. Choose how many you get a month, step back through earlier months, or write one now and watch it arrive as your Ollama model streams it.
 
 ![AI Insights](docs/screenshots/insights.png)
 
@@ -219,7 +219,7 @@ PB_OLLAMA_BASE_URL=http://homelab.local:11434
 
 Recommended models to pull on your Ollama host: `llama3.1:8b`, `mistral:7b`, `qwen2.5:14b`.
 
-If Ollama is unreachable the app still works — the Insights screen shows **"Unreachable"** and the Generate button is disabled. Nothing about your finances ever leaves your network.
+If Ollama is unreachable the app still works — your earlier notes stay, and Insights says so when a new one can't be written. Nothing about your finances ever leaves your network.
 
 ---
 
