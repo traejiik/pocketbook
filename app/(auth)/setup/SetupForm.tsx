@@ -111,7 +111,7 @@ export function SetupForm({ initialCodeExpiry }: { initialCodeExpiry: number | n
     }
     startTransition(async () => {
       const result = await createOwner(form);
-      if (result.error) {
+      if (result) {
         if (result.field === 'code') {
           setCodeRejected(true);
           codeInput.current?.focus();
