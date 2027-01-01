@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState, useTransition, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, useTransition, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import dynamic from 'next/dynamic'
 import { Grip, Pipette, Trash2, XIcon } from 'lucide-react'
@@ -9,6 +9,7 @@ import { AutoFileRules, type AutoFileRule } from '@/components/categories/AutoFi
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
 import { KindStrip } from '@/components/finance/KindStrip'
 import { Button } from '@/components/ui/button'
+import { useDiscardGuard } from '@/components/ui/discard-guard'
 import { Input } from '@/components/ui/input'
 import { OptionSwitch } from '@/components/ui/option-switch'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -17,6 +18,7 @@ import { balanceEffect, savingsEffect } from '@/lib/categories/balance-effect'
 import type { CategoryKindName } from '@/lib/transactions/type'
 import { CATEGORY_COLORS, freeCategoryColors, parseHexColor } from '@/lib/colors'
 import { fmtAnchor } from '@/lib/format'
+import { hasUnsavedInput } from '@/lib/forms/unsaved'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { cn } from '@/lib/utils'
 
@@ -61,9 +63,11 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
 }) {
   const useBottomSheet = useIsMobile('(max-width: 1024px)', true)
   const nameRef = useRef<HTMLInputElement>(null)
+  const dirtyRef = useRef(false)
+  const guard = useDiscardGuard({ open, isDirty: () => dirtyRef.current, onClose: props.onClose })
 
   return (
-    <Sheet open={open} onOpenChange={(o) => { if (!o) props.onClose() }}>
+    <Sheet open={open} onOpenChange={guard.onOpenChange}>
       <SheetContent
         side={useBottomSheet ? 'bottom' : 'right'}
         showCloseButton={false}
@@ -86,14 +90,16 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
             <span className="sr-only">Close</span>
           </SheetClose>
         </SheetHeader>
-        {target && <FormBody key={target.key} target={target} nameRef={nameRef} {...props} />}
+        {target && <FormBody key={target.key} target={target} nameRef={nameRef} dirtyRef={dirtyRef} {...props} />}
       </SheetContent>
+      {guard.dialog}
     </Sheet>
   )
 }
 
-function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDelete }: FormProps & {
+function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, onClose, onDelete }: FormProps & {
   nameRef: RefObject<HTMLInputElement | null>
+  dirtyRef: RefObject<boolean>
 }) {
   const saved = target.category
   const id = useId()
@@ -135,6 +141,16 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
   const savingsChange = saved?.kind === 'SAVINGS' && savingsEffect({
     total: saved.txTotalHUF, saved: saved.includeInSavings, next: includeInSavings,
   })
+
+  const dirty = hasUnsavedInput(
+    { name, color, kind, includeInBalance, includeInSavings },
+    saved && {
+      name: saved.name, color: saved.color.toUpperCase(), kind: saved.kind,
+      includeInBalance: saved.includeInBalance, includeInSavings: saved.includeInSavings,
+    },
+    ['name'],
+  )
+  useEffect(() => { dirtyRef.current = dirty }, [dirtyRef, dirty])
 
   function applyColor(hex: string) {
     setColor(hex)

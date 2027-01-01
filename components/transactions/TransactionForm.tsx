@@ -9,13 +9,15 @@ import { toast } from 'sonner';
 import { notify } from '@/lib/ui-notify';
 
 import { deleteTransaction, type TxInput } from '@/server-actions/transactions';
-import { useTransactionSheet } from '@/components/providers/sheet-context';
+import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
 import { useIsMobile } from '@/lib/hooks/use-is-mobile';
 import { cn } from '@/lib/utils';
 import { fmtOriginal, fmtOriginalRate } from '@/lib/foreign-currencies';
 import { dayKeyOf, fmtAnchor, fmtDate, todayIso } from '@/lib/format';
+import { hasUnsavedInput } from '@/lib/forms/unsaved';
 import { addCycles, parseDateOnly, formatDateOnly, type Cadence } from '@/lib/recurring/dates';
 import { Button } from '@/components/ui/button';
+import { useDiscardGuard } from '@/components/ui/discard-guard';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -113,6 +115,21 @@ const SAVINGS_DIRECTION = [
   { value: 'WITHDRAWAL' as const, label: 'Withdraw' },
 ];
 
+/** The form's values for a stored transaction, which an edit starts from and is compared with. */
+function valuesOf(tx: EditingTx): FormValues {
+  return {
+    date: tx.date,
+    description: tx.description,
+    note: tx.note ?? '',
+    amount: Math.abs(tx.amount).toString(),
+    currency: tx.currency as FormValues['currency'],
+    type: tx.type,
+    categoryId: tx.categoryId,
+    recurringRuleId: tx.recurringRuleId,
+    logEarly: tx.coversDueDate != null,
+  };
+}
+
 export function TransactionForm({
   categories,
   recurringRules,
@@ -130,6 +147,7 @@ export function TransactionForm({
     handleSubmit,
     watch,
     setValue,
+    getValues,
     reset,
     formState: { errors },
   } = useForm<FormValues>({
@@ -160,17 +178,7 @@ export function TransactionForm({
     setAutoFiled(null);
     setSuggestedId(null);
     if (open && editingTx) {
-      reset({
-        date: editingTx.date,
-        description: editingTx.description,
-        note: editingTx.note ?? '',
-        amount: Math.abs(editingTx.amount).toString(),
-        currency: editingTx.currency as FormValues['currency'],
-        type: editingTx.type,
-        categoryId: editingTx.categoryId,
-        recurringRuleId: editingTx.recurringRuleId,
-        logEarly: editingTx.coversDueDate != null,
-      });
+      reset(valuesOf(editingTx));
     } else if (open && !editingTx) {
       reset({
         date: todayIso(),
@@ -372,10 +380,15 @@ export function TransactionForm({
   }
 
   const amountField = register('amount');
+  const guard = useDiscardGuard({
+    open,
+    isDirty: () => hasUnsavedInput(getValues(), editingTx ? valuesOf(editingTx) : null, ['amount', 'description', 'note']),
+    onClose: close,
+  });
 
   return (
     <>
-      <Sheet open={open} onOpenChange={o => { if (!o) close(); }}>
+      <Sheet open={open} onOpenChange={guard.onOpenChange}>
         <SheetContent
           side={useBottomSheet ? 'bottom' : 'right'}
           showCloseButton={false}
@@ -621,6 +634,7 @@ export function TransactionForm({
             </div>
           </form>
         </SheetContent>
+        {guard.dialog}
       </Sheet>
 
       {/* Delete confirmation */}
