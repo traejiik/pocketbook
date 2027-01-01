@@ -20,6 +20,11 @@ const buttonVariants = cva(
         /** Every other action on the page or a grey list, where grey would not show. */
         surface:
           "bg-card text-foreground hover:bg-accent aria-expanded:bg-accent",
+        /** The main action on a blue tile, where blue would not show, and the one beside it. */
+        tile:
+          "bg-tile-foreground text-tile hover:bg-tile-foreground/90 focus-visible:ring-tile-foreground/50",
+        "tile-quiet":
+          "bg-tile-foreground/10 text-tile-foreground hover:bg-tile-foreground/16 focus-visible:ring-tile-foreground/50 dark:bg-background/34 dark:hover:bg-background/45",
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:

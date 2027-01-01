@@ -4,12 +4,17 @@ import { prisma } from '@/lib/prisma'
 import { originalOf } from '@/lib/foreign-currencies'
 import { frozenToAnchor, type Currency } from '@/lib/fx'
 import { getAnchorCurrency, getSavingsSummary } from '@/lib/aggregations'
-import { SavingsView, type SavingsMovement } from '@/components/savings/SavingsView'
+import { getCategoryRows } from '@/lib/categories/rows'
+import { civilTodayUtc } from '@/lib/format'
+import type { SavingsMovement } from '@/lib/savings/year'
+import { SavingsView } from '@/components/savings/SavingsView'
 
 export default async function SavingsPage() {
-  const [summary, anchorCurrency, rows] = await Promise.all([
+  const [summary, anchorCurrency, categories, rows] = await Promise.all([
     getSavingsSummary(),
     getAnchorCurrency(),
+    // New pot opens the category sheet, which needs to know the colours in use.
+    getCategoryRows(),
     // Every deposit and withdrawal, for the History list. Savings is a low-volume
     // ledger (a handful of rows a month), so the page sends them all and the client
     // groups and filters them — no client-side fetching (rule 4).
@@ -45,5 +50,13 @@ export default async function SavingsPage() {
     })
   }
 
-  return <SavingsView summary={summary} movements={movements} anchorCurrency={anchorCurrency} />
+  return (
+    <SavingsView
+      summary={summary}
+      movements={movements}
+      categories={categories}
+      todayMonth={civilTodayUtc().toISOString().slice(0, 7)}
+      anchorCurrency={anchorCurrency}
+    />
+  )
 }

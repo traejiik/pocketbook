@@ -67,7 +67,12 @@ export function buildSavingsSummary(
   groups: SavingsGroup[],
   pots: SavingsPotInput[],
   todayMonth: string,
+  anchor = 'HUF',
 ): SavingsSummary {
+  // Whole forints, cents for every other currency. Sums are rounded again, or adding
+  // cents would show errors such as 0.30000000000000004.
+  const unit = anchor === 'HUF' ? 1 : 100
+  const round = (n: number) => Math.round(n * unit) / unit
   const potTotals = new Map<string, { deposited: number; withdrawn: number; thisMonth: number }>()
   const monthTotals = new Map<string, { in: number; out: number }>()
   const jars = new Set(pots.filter((p) => !p.includeInSavings).map((p) => p.id))
@@ -94,7 +99,7 @@ export function buildSavingsSummary(
   const counted = [...potTotals].filter(([id]) => !jars.has(id)).map(([, p]) => p)
   const deposited = round(counted.reduce((s, p) => s + p.deposited, 0))
   const withdrawn = round(counted.reduce((s, p) => s + p.withdrawn, 0))
-  const total = deposited - withdrawn
+  const total = round(deposited - withdrawn)
 
   const keys = [...monthTotals.keys()].sort()
   const since = keys[0] ?? null
@@ -106,8 +111,9 @@ export function buildSavingsSummary(
       const t = monthTotals.get(m) ?? { in: 0, out: 0 }
       const inflow = round(t.in)
       const outflow = round(t.out)
-      running += inflow - outflow
-      months.push({ month: m, in: inflow, out: outflow, net: inflow - outflow, totalAfter: running })
+      const net = round(inflow - outflow)
+      running = round(running + net)
+      months.push({ month: m, in: inflow, out: outflow, net, totalAfter: running })
     }
   }
 
@@ -115,7 +121,7 @@ export function buildSavingsSummary(
 
   const potRows: SavingsPot[] = pots.map((p) => {
     const t = potTotals.get(p.id) ?? { deposited: 0, withdrawn: 0, thisMonth: 0 }
-    const balance = round(t.deposited) - round(t.withdrawn)
+    const balance = round(round(t.deposited) - round(t.withdrawn))
     return {
       ...p,
       balance,
@@ -129,8 +135,4 @@ export function buildSavingsSummary(
     Number(b.includeInSavings) - Number(a.includeInSavings) || b.balance - a.balance || a.name.localeCompare(b.name))
 
   return { total, deposited, withdrawn, thisMonth, since, pots: potRows, months, unconvertibleCount }
-}
-
-function round(n: number): number {
-  return Math.round(n)
 }

@@ -49,7 +49,7 @@ describe('the button', () => {
     expect(buttonVariants({ variant: 'destructive' })).toContain('bg-destructive-solid');
     // `secondary` is 1.03:1 on the light page: a grey button there would be loose text.
     expect(buttonVariants({ variant: 'surface' })).toContain('bg-card');
-    expect(source('components/savings/SavingsView.tsx')).toContain('<Button variant="surface"');
+    expect(source('components/insights/InsightCard.tsx')).toContain('<Button variant="surface"');
     expect(source('components/insights/InsightCard.tsx')).not.toContain('variant="secondary"');
   });
 });

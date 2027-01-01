@@ -154,7 +154,7 @@ describe('cache tag matrix', () => {
     // `categories` because `includeInBalance` filters the carry-over sum.
     ['cumulative-net-v3', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
     // `categories` because pots are SAVINGS-kind categories (names, colours, kind).
-    ['savings-summary-v2', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
+    ['savings-summary-v3', [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx]],
   ])('%s is invalidated by the right tags', (key, tags) => {
     expect(registrationFor(key)?.options.tags).toEqual(tags)
   })

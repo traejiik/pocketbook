@@ -27,6 +27,11 @@ for (const theme of Object.values(THEMES)) {
   theme.inset = `color-mix(in srgb, hsl(var(--foreground)) ${Number(inset![1])}%, transparent)`;
 }
 
+// So are the shares in the quiet button on a blue tile.
+const quiet = readFileSync('components/ui/button.tsx', 'utf8').match(/"bg-tile-foreground\/(\d+) text-tile-foreground [^"]* dark:bg-background\/(\d+) /);
+THEMES.light['tile-quiet'] = `color-mix(in srgb, hsl(var(--tile-foreground)) ${Number(quiet![1])}%, transparent)`;
+THEMES.dark['tile-quiet'] = `color-mix(in srgb, hsl(var(--background)) ${Number(quiet![2])}%, transparent)`;
+
 function hsl(triplet: string): Rgba {
   const [h, s, l] = triplet.split(/\s+/).map(parseFloat);
   const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
@@ -101,6 +106,11 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
       expect(contrast(theme, text, 'card', 'inset')).toBeGreaterThanOrEqual(4.5);
     },
   );
+
+  it('both buttons read on a blue tile', () => {
+    expect(contrast(theme, 'tile-foreground', 'tile', 'tile-quiet')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(theme, 'tile', 'tile-foreground')).toBeGreaterThanOrEqual(4.5);
+  });
 
   it('text reads on the raised panel, and on a picker in it', () => {
     for (const text of ['foreground', 'muted-foreground', 'destructive']) {
