@@ -41,7 +41,8 @@ export function StartingBalance({ saved, anchor }: { saved: OpeningBalance | nul
     <SettingsCard title="What you had">
       <form onSubmit={submit}>
         <div className="grid gap-x-4 md:grid-cols-2">
-          <SettingsField id="opening-amount" label="Amount" inputMode="decimal" autoComplete="off" placeholder="0"
+          {/* No `inputMode`: the iPhone's number pad has no minus. */}
+          <SettingsField id="opening-amount" label="Amount" autoComplete="off" placeholder="0"
             value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.,\s\-−]/g, ''))} readOnly={pending} />
           <SettingsField id="opening-month" label="From the start of">
             {/* The calendar works in days; any day picked stands for its month. */}

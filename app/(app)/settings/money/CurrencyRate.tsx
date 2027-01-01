@@ -16,11 +16,13 @@ import { followDailyRate, removeTrackedCurrency, setManualRate } from '@/server-
 /** What stopping a currency does. Only the four main ones can have recurring rules. */
 export function stopTrackingText(code: string, openingCurrency: string | null): string {
   return [
-    MAIN_CURRENCIES.some((c) => c.code === code) && `Recurring rules in ${code} drop out of your totals until you add it again.`,
+    MAIN_CURRENCIES.some((c) => c.code === code) && `Recurring rules and new payments in ${code} drop out of your totals until you add it again.`,
     'Past transactions keep their value.',
     openingCurrency === code && `Your starting balance is in ${code}, so your balance can’t be worked out until then.`,
   ].filter(Boolean).join(' ');
 }
+
+const rateText = (rate: number | null) => (rate === null ? '' : String(Number(rate.toPrecision(8))));
 
 export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: {
   currency: Tracked;
@@ -31,7 +33,7 @@ export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: 
 }) {
   const { code, rate, mode, updatedAt } = currency;
   const [byHand, setByHand] = useState(mode === 'MANUAL');
-  const [text, setText] = useState(rate === null ? '' : String(Number(rate.toPrecision(8))));
+  const [text, setText] = useState(rateText(rate));
   const [asking, setAsking] = useState(false);
   const [pending, startTransition] = useTransition();
   const backToMoney = useBackTo('/settings/money');
@@ -48,12 +50,15 @@ export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: 
   });
 
   const pick = (how: 'day' | 'hand') => {
-    if (how === 'hand') return setByHand(true);
+    if (how === 'hand') {
+      setText(rateText(rate));
+      return setByHand(true);
+    }
     // Nothing was saved by hand yet, so there is nothing to undo.
     if (mode === 'AUTO') return setByHand(false);
     run(() => followDailyRate(code), () => {
       setByHand(false);
-      notify.success(`${code} follows the daily rate`);
+      notify.success(fxAutoSync ? `${code} follows the daily rate` : `${code} has today’s rate`);
     });
   };
 

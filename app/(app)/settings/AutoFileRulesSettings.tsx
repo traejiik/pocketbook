@@ -1,6 +1,6 @@
 'use client';
 
-import { type MouseEvent, useState, useTransition } from 'react';
+import { type MouseEvent, useRef, useState, useTransition } from 'react';
 import { X } from 'lucide-react';
 import { MATCH_LABEL, hitsLabel, type AutoFileRule } from '@/components/categories/AutoFileRules';
 import { CardNote, SETTINGS_ROW, SettingsCard, SettingsField } from '@/components/settings/rows';
@@ -19,17 +19,19 @@ const HOW_TO_ADD = 'Add rules from a category, or tick Remember while reviewing 
 export function AutoFileRulesSettings({ rules: saved }: { rules: AutoFileRuleRow[] }) {
   const [removed, setRemoved] = useState<readonly string[]>([]);
   const [query, setQuery] = useState('');
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
+  const removing = useRef(new Set<string>());
   const rules = saved.filter((r) => !removed.includes(r.id));
 
-  if (rules.length === 0) return <SettingsCard title="No rules yet"><CardNote>{HOW_TO_ADD}</CardNote></SettingsCard>;
+  if (rules.length === 0) return <SettingsCard title="No rules yet"><CardNote id="no-rules" tabIndex={-1} className="outline-hidden">{HOW_TO_ADD}</CardNote></SettingsCard>;
 
   const q = query.trim().toLowerCase();
   const found = rules.filter((r) => r.pattern.toLowerCase().includes(q) || r.category.name.toLowerCase().includes(q));
 
   function remove(rule: AutoFileRuleRow, event: MouseEvent<HTMLButtonElement>) {
-    // Not switched off while it saves: the next one takes the focus.
-    if (pending) return;
+    // Not switched off while it saves, because the next one takes the focus. Only a second press on this one is ignored.
+    if (removing.current.has(rule.id)) return;
+    removing.current.add(rule.id);
     const row = event.currentTarget.closest('li');
     const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector('button');
     startTransition(async () => {
@@ -38,8 +40,12 @@ export function AutoFileRulesSettings({ rules: saved }: { rules: AutoFileRuleRow
         // An error here means it was gone already, so the row goes either way.
         if ('error' in result) notify.error(result.error);
         setRemoved((ids) => [...ids, rule.id]);
-        requestAnimationFrame(() => next?.focus());
+        requestAnimationFrame(() => {
+          // Another row may have gone in the meantime.
+          (next?.isConnected ? next : document.getElementById('rule-search') ?? document.getElementById('no-rules'))?.focus();
+        });
       } catch {
+        removing.current.delete(rule.id);
         notify.error('Could not remove that rule. Try again.');
       }
     });
