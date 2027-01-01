@@ -406,6 +406,72 @@ describe('notification settings actions', () => {
     })
   })
 
+  describe('one switch at a time', () => {
+    const load = () => import('@/server-actions/notifications')
+
+    it('asks for sign-in first', async () => {
+      await writeNotificationConfig(verifiedConfig())
+      authMock.mockResolvedValue(null)
+      const { setNotificationSwitch } = await load()
+      await expect(setNotificationSwitch({ enabled: false })).rejects.toThrow('Unauthorised')
+      expect((await storedConfig()).config.enabled).toBe(true)
+    })
+
+    it('does not turn on without a tested webhook, and writes nothing', async () => {
+      const { setNotificationSwitch } = await load()
+      await expect(setNotificationSwitch({ enabled: true })).resolves.toEqual({ ok: false, error: 'Connect a webhook first.' })
+      expect((await storedConfig()).status).toBe('missing')
+      await writeNotificationConfig({ ...verifiedConfig(), enabled: false, verification: null })
+      await expect(setNotificationSwitch({ enabled: true })).resolves.toMatchObject({ ok: false })
+      expect((await storedConfig()).config.enabled).toBe(false)
+    })
+
+    it('always turns off', async () => {
+      await writeNotificationConfig({ ...verifiedConfig(), verification: null })
+      const { setNotificationSwitch } = await load()
+      await expect(setNotificationSwitch({ enabled: false })).resolves.toMatchObject({ ok: true, settings: { enabled: false } })
+    })
+
+    it('changes only its own message, and keeps two sent together', async () => {
+      const before = verifiedConfig()
+      await writeNotificationConfig(before)
+      const { setNotificationSwitch } = await load()
+      await Promise.all([
+        setNotificationSwitch({ event: 'backupCompleted', on: !before.events.backupCompleted }),
+        setNotificationSwitch({ event: 'systemAlerts', on: !before.events.systemAlerts }),
+      ])
+      expect((await storedConfig()).config).toEqual({
+        ...before,
+        events: { ...before.events, backupCompleted: !before.events.backupCompleted, systemAlerts: !before.events.systemAlerts },
+      })
+    })
+
+    it('refuses anything else', async () => {
+      await writeNotificationConfig(verifiedConfig())
+      const { setNotificationSwitch } = await load()
+      await expect(setNotificationSwitch({ event: 'webhookUrl', on: true } as never)).resolves.toMatchObject({ ok: false })
+      await expect(storedConfig()).resolves.toMatchObject({ config: verifiedConfig() })
+    })
+  })
+
+  it('a webhook saved without switches keeps the stored ones, and the first one turns Discord on', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))
+    const { disconnectDiscordNotifications, saveNotificationSettings, sendTestNotification, setNotificationSwitch } = await import('@/server-actions/notifications')
+    const test = async (identity: typeof validIdentity) => {
+      const result = await sendTestNotification(identity)
+      if (!result.ok) throw new Error(result.error)
+      return result.receipt
+    }
+    await expect(saveNotificationSettings(validIdentity, await test(validIdentity))).resolves.toMatchObject({ ok: true, settings: { enabled: true } })
+
+    await setNotificationSwitch({ enabled: false })
+    const renamed = { ...validIdentity, username: 'Ledger' }
+    await expect(saveNotificationSettings(renamed, await test(renamed))).resolves.toMatchObject({ ok: true, settings: { enabled: false, username: 'Ledger' } })
+
+    await disconnectDiscordNotifications()
+    await expect(saveNotificationSettings(renamed, await test(renamed))).resolves.toMatchObject({ ok: true, settings: { enabled: true } })
+  })
+
   it.each([
     [401, 'Discord rejected this webhook. Check the URL and try again.'],
     [404, 'Discord rejected this webhook. Check the URL and try again.'],
