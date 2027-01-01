@@ -278,8 +278,9 @@ describe('the month\'s last note', () => {
     expect(moved).toContain('Other Expense: 120 734 Ft, up 112 771 Ft (1416%) from 7963 Ft last month.')
     expect(behind).toContain('Most of the rise in Other Expense was one purchase: AirPods Pro 3, 89 897 Ft on 22 August. It was not a recurring charge.')
     expect(behind).toContain('Also: Food & Groceries: 86 165 Ft, up 47 218 Ft (121%) from 38 947 Ft last month.')
-    expect(behind).toContain('Start with the largest expense in Other Expense, then the other change.')
-    expect(advice).toContain('Recommend leaving the AirPods Pro 3 purchase (89 897 Ft) as it is')
+    expect(behind).toContain('Start with the largest expense in Other Expense, giving it only its own amount, then go on to the other change.')
+    expect(behind).toContain('The reader already knows what Other Expense came to and how that compares, so say neither again.')
+    expect(advice).toContain('There is nothing to cancel or change: AirPods Pro 3 (89 897 Ft) was a single purchase, not a recurring cost.')
   })
 
   it('states the direction, with only the figures a steady frame needs', () => {
@@ -306,7 +307,7 @@ describe('the month\'s last note', () => {
 
   it('names the next month in the advice', () => {
     const spread = { ...august, categoryDetail: [detail('Other Expense', 20_000, {}, 11)] }
-    expect(cards(spread)[2]).toContain('Recommend watching Other Expense in September: 120 734 Ft this month against 7963 Ft last month')
+    expect(cards(spread)[2]).toContain('Watch Other Expense in September: 120 734 Ft this month against 7963 Ft last month')
   })
 
   it('mentions missing rates once, in the first card', () => {
@@ -351,7 +352,7 @@ describe('before the month is over', () => {
     expect(moved).toContain('Groceries: 72 100 Ft, up 38 200 Ft (113%) from 33 900 Ft by 10 December.')
     expect(moved).toContain('The month is not over: these figures cover the first 10 days of January. Say so in the first sentence.')
     expect(behind).toContain('Groceries was spread across 6 expenses; the largest was Spar weekly shop, 16 200 Ft on 8 January.')
-    expect(advice).toContain('Recommend watching Groceries for the rest of January: 72 100 Ft so far, against 33 900 Ft by 10 December, with no single expense to cancel.')
+    expect(advice).toContain('Watch Groceries for the rest of January: 72 100 Ft so far, against 33 900 Ft by 10 December, with no single expense to cancel.')
     expect(cards(january).join('\n')).not.toMatch(/last month|next month|overspen|Running balance|NET BY MONTH|COMMITTED VERSUS ACTUAL/)
   })
 
@@ -431,8 +432,8 @@ describe('advice in a month that overspent or nearly did', () => {
     })
     const prompt = cards(deficit)[2]
     expect(prompt).toContain('Expenses ran 2203 Ft over income')
-    expect(prompt).toContain('Recommend holding off on other one-off purchases in Other Expense in September.')
-    expect(prompt).not.toContain('leaving the AirPods Pro 3 purchase')
+    expect(prompt).toContain('Hold off on other one-off purchases in Other Expense in September.')
+    expect(prompt).not.toContain('nothing to cancel')
   })
 
   it('names a renewal due in the category that moved as the lever', () => {
@@ -453,15 +454,15 @@ describe('advice in a month that overspent or nearly did', () => {
       const { headline, action } = pickStory(s)!
       expect(headline).toBeNull()
       expect(action).toMatchObject({ kind: 'close-gap', category: 'Food & Groceries', rose: true })
-      expect(cards(s)[2]).toContain("Recommend bringing Food & Groceries back toward last month's")
-      expect(cards(s)[2]).not.toContain('bringing Housing')
+      expect(cards(s)[2]).toContain("Bring Food & Groceries back toward last month's")
+      expect(cards(s)[2]).not.toContain('Bring Housing')
       expect(cards(s)[0]).not.toContain('it is what drove the shortfall')
     })
 
     it('trims the largest day-to-day category when none rose', () => {
       const s = { ...deficit, categories: byName({}) }
       expect(pickStory(s)!.action).toMatchObject({ kind: 'close-gap', category: 'Other Expense', rose: false })
-      expect(cards(s)[2]).toContain('Recommend trimming Other Expense, the largest day-to-day category at 120 734 Ft this month, by 2203 Ft in September.')
+      expect(cards(s)[2]).toContain('Trim Other Expense, the largest day-to-day category at 120 734 Ft this month, by 2203 Ft in September.')
       expect(cards(s)[2]).not.toContain('back toward')
     })
 
@@ -472,7 +473,7 @@ describe('advice in a month that overspent or nearly did', () => {
         categoryDetail: deficit.categoryDetail.map((d) => ({ ...d, largest: { ...d.largest, recurring: true } })),
       }
       expect(pickStory(s)!.action).toMatchObject({ kind: 'close-gap', category: null })
-      expect(cards(s)[2]).toContain('Recommend trimming 2203 Ft from day-to-day spending in September, not from fixed costs.')
+      expect(cards(s)[2]).toContain('Trim 2203 Ft from day-to-day spending in September, not from fixed costs.')
     })
   })
 
@@ -484,5 +485,47 @@ describe('advice in a month that overspent or nearly did', () => {
 
   it('leaves surplus months on the earlier rules', () => {
     expect(pickStory(august)!.action.kind).toBe('leave-alone')
+  })
+})
+
+describe('the app\'s own words, for when the model gets its figures wrong', () => {
+  const plain = (s: InsightSnapshot) => buildRequests(s, pickStory(s)).plain
+
+  it('say what each card is for', () => {
+    expect(plain(august)).toEqual([
+      '116 658 Ft of income was left after expenses. The main change was in Other Expense: 120 734 Ft, up 112 771 Ft (1416%) from 7963 Ft last month.',
+      'Most of the rise in Other Expense was one purchase: AirPods Pro 3, 89 897 Ft on 22 August. It was not a recurring charge. The other change was in Food & Groceries: 86 165 Ft, up 47 218 Ft (121%) from 38 947 Ft last month.',
+      'There is nothing to cancel or change: AirPods Pro 3 (89 897 Ft) was a single purchase, not a recurring cost.',
+    ])
+  })
+
+  it('say when more went out than came in, and when amounts are missing', () => {
+    const kpis = { ...august.kpis, operatingNet: -40_000, unconvertibleCount: 1 }
+    expect(plain({ ...august, verdict: 'deficit', kpis })[0]).toBe(
+      'Expenses were 40 000 Ft more than income. The main change was in Other Expense: 120 734 Ft, up 112 771 Ft (1416%) from 7963 Ft last month. 1 transaction without an exchange rate is not counted.',
+    )
+  })
+
+  it('say that the month is not over', () => {
+    expect(plain(january)[0]).toMatch(/^In the first 10 days of January, /)
+  })
+
+  it('say that nothing moved much', () => {
+    const [moved, behind, advice] = plain(quietAugust)
+    expect(moved).toBe('116 658 Ft of income was left after expenses. Nothing moved much: expenses were 468 482 Ft against 289 708 Ft last month.')
+    expect(behind).toMatch(/^The largest category was Housing at 150 000 Ft, 32% of expenses\. The largest changes were small: /)
+    expect(behind).not.toContain('  ')
+    expect(advice).toMatch(/^Nothing needs changing\. Leave spending as it is;/)
+  })
+
+  // They must pass the check they stand in for, and never read as an instruction to a model.
+  it.each([['august', august], ['january', january], ['quiet', quietAugust]] as const)('use only what each card was given: %s', (_, s) => {
+    const prompts = cards(s)
+    plain(s).forEach((text, i) => expect(findInventedFigures(text, prompts[i])).toEqual([]))
+    expect(plain(s).join(' ')).not.toMatch(/recommend/i)
+  })
+
+  it('are not there for a plain note', () => {
+    expect(buildRequests({ ...august, verdict: 'sparse' }, null).plain).toEqual([])
   })
 })

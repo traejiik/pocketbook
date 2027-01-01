@@ -61,7 +61,10 @@ function dataOf(prompt: string): string {
  * would mean guessing, and the errors that mattered were never among them.
  */
 export function findInventedFigures(note: string, prompt: string): string[] {
-  const known = new Set(figuresIn(dataOf(prompt)).map((f) => f.key))
+  const data = dataOf(prompt)
+  const known = new Set(figuresIn(data).map((f) => f.key))
+  // "Nothing in it last month" is fairly said as "0 Ft".
+  if (/\bnothing in\b|: nothing\b/.test(data)) known.add('amount:0')
   const invented = new Map<string, string>()
   for (const f of figuresIn(note)) {
     if (!known.has(f.key) && !invented.has(f.key)) invented.set(f.key, f.text.trim())

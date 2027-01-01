@@ -77,6 +77,44 @@ describe('writeNote', () => {
     expect(mocks.asked).toHaveLength(1)
   })
 
+  // The first real note said "the largest expense was 56 876 Ft". That was the whole
+  // category, read from the card before; the expense was 33 453 Ft.
+  describe('an amount the card was not given', () => {
+    const wrong = 'The largest expense in Groceries was 72 100 Ft.'
+
+    it('asks for that card again, saying why', async () => {
+      expect(await finish(['A.', wrong, 'The Spar weekly shop was 16 200 Ft.', 'C.'])).toEqual(['A.', 'The Spar weekly shop was 16 200 Ft.', 'C.'])
+      expect(mocks.asked[1]).not.toContain('last version')
+      expect(mocks.asked[2]).toContain('The last version used an amount that is not in the figures above.')
+      expect(mocks.asked[2]).not.toContain(wrong)
+      expect(events.filter((e) => 'card' in e)).toEqual([{ card: 0 }, { card: 1 }, { card: 1 }, { card: 2 }])
+    })
+
+    it('says it in the app\'s own words when the second try is wrong too', async () => {
+      const ours = 'Groceries was spread across 6 expenses; the largest was Spar weekly shop, 16 200 Ft on 8 January.'
+      const texts = await finish(['A.', wrong, wrong, 'C.'])
+      expect(texts[1].startsWith(ours)).toBe(true)
+      expect(mocks.asked).toHaveLength(4)
+      expect(mocks.asked[3]).toContain(ours)
+      expect(mocks.asked[3]).not.toContain(wrong)
+      // The reader sees it too, in place of what was streamed.
+      const at = events.findLastIndex((e) => 'card' in e && e.card === 1)
+      expect(events.slice(at, at + 2)).toEqual([{ card: 1 }, { delta: texts[1] }])
+    })
+
+    it('does the same when one try is wrong and the other empty', async () => {
+      for (const tries of [[wrong, ''], ['', wrong]]) {
+        expect((await finish(['A.', ...tries, 'C.']))[1]).toContain('Groceries was spread across 6 expenses')
+      }
+    })
+
+    it('only reports it in a plain note, which has no such words', async () => {
+      mocks.snapshot.mockResolvedValue({ ...january, verdict: 'sparse' })
+      expect(await finish(['You spent 999 Ft.'])).toEqual(['You spent 999 Ft.'])
+      expect(mocks.asked).toHaveLength(1)
+    })
+  })
+
   it('puts back the thousands grouping the model dropped', async () => {
     expect(await finish(['Groceries took 72100 Ft.', 'B.', 'C.'])).toEqual(['Groceries took 72 100 Ft.', 'B.', 'C.'])
   })
