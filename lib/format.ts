@@ -19,6 +19,11 @@ export function fmtAnchor(n: number, anchor: string, opts?: { signed?: boolean }
   return fmtCur(n, anchor as 'USD' | 'EUR' | 'GBP')
 }
 
+/** A change: `+` or `−` in front, and nothing in front of zero. */
+export function fmtSigned(n: number, anchor: string): string {
+  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtAnchor(Math.abs(n), anchor)}`;
+}
+
 /** What one unit of a currency is worth in the main one. A small rate keeps the digits that matter. */
 export function fmtRate(rate: number, anchor: string): string {
   const figure = rate >= 10

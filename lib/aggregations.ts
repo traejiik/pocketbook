@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { prisma } from './prisma';
-import { toAnchor, frozenToAnchor } from './fx';
+import { toAnchor, frozenToAnchor, getAnchorCurrency } from './fx';
 import { CACHE_TAGS, cachedAggregation } from './cache';
 import { monthlyEquivalent } from './recurring/dates';
 import { civilTodayUtc } from './format';
@@ -768,7 +768,7 @@ type SavingsStatGroup = {
   n: string;       // COUNT(*)         — bigint
 };
 
-async function savingsSummary(todayMonth: string): Promise<SavingsSummary> {
+async function savingsSummary(todayMonth: string, anchor: string): Promise<SavingsSummary> {
   const [pots, groups] = await Promise.all([
     prisma.category.findMany({ where: { kind: 'SAVINGS' }, select: { id: true, name: true, color: true, includeInSavings: true }, orderBy: { name: 'asc' } }),
     prisma.$queryRaw<SavingsStatGroup[]>`
@@ -792,13 +792,14 @@ async function savingsSummary(todayMonth: string): Promise<SavingsSummary> {
       n: Number(g.n),
     });
   }
-  return buildSavingsSummary(converted, pots, todayMonth);
+  return buildSavingsSummary(converted, pots, todayMonth, anchor);
 }
 
-// The current month is an argument so it lands in the cache key (rule 5c). The
+// The current month is an argument so it lands in the cache key (rule 5c), and so is
+// the main currency, which decides whether cents are kept. The
 // result is plain numbers and strings, so it survives the JSON round trip as is.
 const cachedSavingsSummary = cachedAggregation(
-  ['savings-summary-v2'],
+  ['savings-summary-v3'],
   [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx],
   savingsSummary,
 );
@@ -809,7 +810,7 @@ function isoMonthKeyUtc(d: Date): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-export const getSavingsSummary = cache(() => cachedSavingsSummary(isoMonthKeyUtc(civilTodayUtc())));
+export const getSavingsSummary = cache(async () => cachedSavingsSummary(isoMonthKeyUtc(civilTodayUtc()), await getAnchorCurrency()));
 
 /** Each savings pot's balance, for the transaction sheet's withdraw picker. */
 export const getPotBalances = cache(async () => (await getSavingsSummary()).pots);

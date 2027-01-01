@@ -3,10 +3,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { BigAmount } from '@/components/finance/BigAmount'
 import { PageTop } from '@/components/shell/PageTop'
-import { fmtAnchor } from '@/lib/format'
+import { fmtSigned } from '@/lib/format'
 import { trendPath } from '@/lib/transactions/ledger'
 
-const signed = (v: number, anchor: string) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${fmtAnchor(Math.abs(v), anchor)}`
 
 /** `trendPath` draws between 4 and 56, and that is all the chart shows. */
 const down = (y: number) => `${((y - 4) / 52) * 100}%`
@@ -37,7 +36,7 @@ export function StatementTop({
   const sign = total < 0
     ? <span style={{ color: 'var(--top-blue-neg)' }}>−</span>
     : total > 0 && !savings ? <span style={{ color: 'var(--top-blue-pos)' }}>+</span> : ''
-  const words = `${heading.trend.replace(/ Trend$/, '')} through ${monthName}, ending at ${signed(total, anchor)}. Highest ${signed(Math.max(0, ...steps), anchor)}, lowest ${signed(Math.min(0, ...steps), anchor)}.`
+  const words = `${heading.trend.replace(/ Trend$/, '')} through ${monthName}, ending at ${fmtSigned(total, anchor)}. Highest ${fmtSigned(Math.max(0, ...steps), anchor)}, lowest ${fmtSigned(Math.min(0, ...steps), anchor)}.`
 
   return (
     <PageTop tone="blue">
