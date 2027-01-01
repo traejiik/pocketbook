@@ -332,8 +332,9 @@ Deployment specifics live in [`DEPLOY.md`](DEPLOY.md).
 ### Releases
 
 Work happens on short-lived `feat/`, `fix/`, `docs/`, `test/` and `chore/` branches that PR into
-`development`, which is protected: the **Build and test** check must pass. Every merge
-that can change the app rebuilds the rolling `beta` image; documentation-only changes skip both.
+`development`, which is protected: the **Build and test** check must pass. For now every merge into
+`feat/ui-rework` that can change the app rebuilds the rolling `beta` image; documentation-only
+changes skip both.
 Pushing a `vX.Y.Z` tag on `development` publishes the stable image and the GitHub release. See [`docs/releasing.md`](docs/releasing.md).
 
 ---

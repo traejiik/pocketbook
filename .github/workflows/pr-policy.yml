@@ -2,7 +2,7 @@ name: PR policy
 
 on:
   pull_request:
-    branches: [development, 'feat/phase-*']
+    branches: [development, feat/ui-rework, 'feat/phase-*']
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
 
 permissions:
