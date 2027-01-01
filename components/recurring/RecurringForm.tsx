@@ -163,7 +163,7 @@ export function RecurringForm({ open, target, ...props }: Omit<FormProps, 'targe
       >
         <SheetHeader className="flex-row items-center justify-between gap-2 py-1 pl-5 pr-2 min-[1025px]:pt-3">
           <SheetTitle className="text-[15px]">{target?.rule ? 'Edit recurring rule' : 'New recurring rule'}</SheetTitle>
-          <SheetClose render={<Button variant="ghost" className="size-11 p-0 text-muted-foreground" />}>
+          <SheetClose render={<Button variant="ghost" size="icon" className="text-muted-foreground" />}>
             <XIcon className="size-[18px]" />
             <span className="sr-only">Close</span>
           </SheetClose>
@@ -486,11 +486,12 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
             <Button
               type="button"
               variant="ghost"
+              size="icon"
               aria-label="Archive this rule"
               title="Archive"
               disabled={isPending}
               onClick={() => startTransition(() => onArchive(saved))}
-              className="-ml-2.5 h-12 w-10 shrink-0 p-0 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent xl:h-10"
+              className="-ml-2.5 self-center text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
             >
               <Archive className="size-[18px]" />
             </Button>
@@ -498,17 +499,18 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
             <Button
               type="button"
               variant="ghost"
+              size="icon"
               aria-label="Delete this rule"
               title="Delete"
               disabled={isPending}
               onClick={() => setConfirmDelete(true)}
-              className="-ml-2.5 h-12 w-10 shrink-0 p-0 text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent xl:h-10"
+              className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
             >
               <Trash2 className="size-[18px]" />
             </Button>
           ))}
-          <Button type="submit" disabled={isPending} className="h-12 flex-1 rounded-[12px] text-[15px] xl:h-10 xl:text-sm">
-            {saved ? 'Save changes' : `Add recurring ${kind.toLowerCase()}`}
+          <Button type="submit" size="sheet" disabled={isPending} className="min-w-0 flex-1 shrink">
+            <span className="truncate">{saved ? 'Save changes' : `Add recurring ${kind.toLowerCase()}`}</span>
             <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
           </Button>
         </div>

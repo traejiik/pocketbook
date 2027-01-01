@@ -99,13 +99,9 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
         <div className="text-[12.5px] text-muted-foreground">
           <span className="text-foreground font-medium tabular">{categories.length}</span> categories · 3 kinds
         </div>
-        <button
-          type="button"
-          onClick={openNewExpense}
-          className="inline-flex items-center gap-2 h-9 px-4 rounded-[10px] bg-primary text-primary-foreground font-medium text-[12.5px] hover:opacity-90 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-        >
-          <Plus className="w-3.5 h-3.5" /> New category
-        </button>
+        <Button onClick={openNewExpense}>
+          <Plus /> New category
+        </Button>
       </div>
 
       {groups.map((g) => {

@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buttonVariants } from '@/components/ui/button';
 
@@ -38,5 +39,51 @@ describe('the button', () => {
     expect(buttonVariants({ variant: 'surface' })).toContain('bg-card');
     expect(source('components/savings/SavingsView.tsx')).toContain('<Button variant="surface"');
     expect(source('components/insights/InsightCard.tsx')).not.toContain('variant="secondary"');
+  });
+});
+
+const FORMS = [
+  'components/transactions/TransactionForm.tsx',
+  'components/recurring/RecurringForm.tsx',
+  'components/categories/CategoryForm.tsx',
+];
+
+/** The opening tag of every `<Button>` in a file, braces and all. */
+function buttonTags(file: string): string[] {
+  const text = source(file);
+  return [...text.matchAll(/<Button(?=[\s/>])/g)].map(({ index }) => {
+    let depth = 0;
+    let end = index;
+    for (; text[end] !== '>' || depth > 0; end++) {
+      if (text[end] === '{') depth++;
+      if (text[end] === '}') depth--;
+    }
+    return text.slice(index, end + 1);
+  });
+}
+
+describe('places that use the button', () => {
+  it.each(FORMS)('%s: the footer is a 44px bin and one main button that can shrink', (file) => {
+    const save = buttonTags(file).filter((tag) => tag.includes('type="submit"'));
+    expect(save).toHaveLength(1);
+    expect(save[0]).toContain('size="sheet"');
+    expect(save[0]).toContain('className="min-w-0 flex-1 shrink"');
+    expect(source(file)).toContain('<span className="truncate">');
+    const bins = buttonTags(file).filter((tag) => /aria-label="(?:Delete|Archive) this/.test(tag));
+    expect(bins.length).toBeGreaterThan(0);
+    for (const bin of bins) expect(bin).toContain('size="icon"');
+  });
+
+  it('set neither a height nor corners', () => {
+    const files = ['app', 'components'].flatMap((folder) =>
+      readdirSync(folder, { recursive: true, encoding: 'utf8' })
+        .filter((file) => file.endsWith('.tsx'))
+        .map((file) => path.join(folder, file)),
+    );
+    const own = files
+      .filter((file) => file !== path.join('components', 'ui', 'calendar.tsx'))
+      .flatMap((file) => buttonTags(file).map((tag) => ({ file, tag })))
+      .filter(({ tag }) => /className=(?:"|\{cn\()[^}]*?[\s"':!](?:h|size|rounded)-/.test(tag));
+    expect(own).toEqual([]);
   });
 });
