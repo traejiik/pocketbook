@@ -32,11 +32,11 @@ export function SpendingBreakdown({ month, previous, anchor, className }: {
           No expenses in {name} yet
         </DashboardEmpty>
       ) : (
-        <ul key={month.key} className="motion-swap mt-3 grid gap-2 md:max-[1240px]:grid-cols-2">
+        <ul key={month.key} className="motion-swap mt-3 grid gap-2 md:max-wide:grid-cols-2">
           {rows.map((r) => {
             const color = r.color ?? 'hsl(var(--neutral))'
             return (
-              <li key={r.name} className={cn(DASHBOARD_ROW, 'min-w-0 md:max-[1240px]:first:col-span-2')}>
+              <li key={r.name} className={cn(DASHBOARD_ROW, 'min-w-0 md:max-wide:first:col-span-2')}>
                 <span
                   className="flex size-12 shrink-0 items-center justify-center rounded-full"
                   style={{ background: `conic-gradient(${color} ${r.share}%, color-mix(in srgb, ${color} 22%, transparent) 0)` }}

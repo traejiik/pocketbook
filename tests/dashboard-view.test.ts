@@ -86,7 +86,7 @@ describe('the month on the Dashboard', () => {
   })
 
   it('lays the cards out per width', () => {
-    expect(render()).toContain('col-span-12 min-[1241px]:col-span-4')
+    expect(render()).toContain('col-span-12 wide:col-span-4')
     expect(render()).toContain('the rest')
   })
 })

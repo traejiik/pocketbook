@@ -4,6 +4,11 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+  /* Desktop from 1025px and wide from 1241px. In rem like Tailwind's own, because rules are
+     sorted by unit first: `min-[1025px]:` lands before `md:` and loses to it. */
+  --breakpoint-desk: 64.0625rem;
+  --breakpoint-wide: 77.5625rem;
+
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
@@ -349,6 +354,10 @@
     --top-field: var(--top-blue-field);
     --top-line: var(--top-blue-line);
   }
+  /* Lines the phone's title up with the top's own sides. */
+  .shell-page:has([data-top]) {
+    --shell-side: 1.25rem;
+  }
   .page-top {
     background: linear-gradient(180deg, var(--top-a), var(--top-b));
     color: var(--top-ink);
@@ -356,6 +365,8 @@
   .shell-bar {
     background: var(--top-a, hsl(var(--background)));
     color: var(--top-ink, hsl(var(--foreground)));
+    /* Covers the hairline a zoomed browser leaves between the bar and the top. */
+    box-shadow: 0 1px 0 var(--top-a, transparent);
   }
   .shell-bar-phone {
     background: var(--top-a, hsl(var(--background) / 0.9));

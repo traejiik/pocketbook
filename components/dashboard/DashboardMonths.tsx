@@ -33,14 +33,14 @@ export function DashboardMonths({ months, anchor, notes, children }: {
   return (
     <>
       <PageTop tone={month.balance !== null && month.balance < 0 ? 'orange' : 'green'}>
-        <div className="mx-auto grid max-w-[1320px] gap-5 px-5 pt-3 pb-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:items-end md:gap-x-6 md:px-7 md:pt-5 md:pb-8 min-[1025px]:gap-x-10">
+        <div className="mx-auto grid max-w-[1320px] gap-5 px-5 pt-3 pb-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:items-end md:gap-x-6 md:px-7 md:pt-5 md:pb-8 desk:gap-x-10">
           <div className="min-w-0 max-md:text-center" aria-live="polite">
             <div className="text-[15px] leading-normal text-[var(--top-sub)]">
               {chosen === shown.length - 1 ? 'Balance' : `Balance at the end of ${name}`}
             </div>
             {month.balance === null ? <NoBalance /> : (
               <>
-                <div className="mt-1.5 mb-4 [--fig:52px] md:mt-2.5 md:mb-5 md:[--fig:46px] min-[1025px]:[--fig:60px] min-[1241px]:[--fig:84px]">
+                <div className="mt-1.5 mb-4 [--fig:52px] md:mt-2.5 md:mb-5 md:[--fig:46px] desk:[--fig:60px] wide:[--fig:84px]">
                   <BigAmount value={month.balance} anchor={anchor} />
                 </div>
                 <Movement month={month} name={name} anchor={anchor} />
@@ -63,7 +63,7 @@ export function DashboardMonths({ months, anchor, notes, children }: {
               month={month}
               previous={months[chosen]}
               anchor={anchor}
-              className="col-span-12 min-[1241px]:col-span-4"
+              className="col-span-12 wide:col-span-4"
             />
             {children}
           </div>
@@ -88,7 +88,7 @@ function Movement({ month, name, anchor }: { month: DashboardMonth; name: string
 function NoBalance() {
   return (
     <>
-      <div className="mt-3 mb-1 text-[34px] font-medium leading-[1.15] tracking-[-0.035em] md:text-[32px] min-[1025px]:text-[40px]">Not available</div>
+      <div className="mt-3 mb-1 text-[34px] font-medium leading-[1.15] tracking-[-0.035em] md:text-[32px] desk:text-[40px]">Not available</div>
       <p className="mb-4 text-[14px] leading-normal text-[var(--top-sub)]">The starting balance has no exchange rate.</p>
       <Link
         href="/settings/general"

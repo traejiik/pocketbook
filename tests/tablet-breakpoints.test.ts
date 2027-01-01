@@ -127,18 +127,22 @@ describe('tablet breakpoint contract', () => {
 
     // Source order is the order on every width, so nothing is reordered with `order-*`.
     expect(months).toContain('mt-8 grid grid-cols-12 gap-x-5 gap-y-7');
-    expect(months).toContain('className="col-span-12 min-[1241px]:col-span-4"');
+    expect(months).toContain('className="col-span-12 wide:col-span-4"');
     expectBefore(dashboard, '<UpcomingCard', '<RecentCard');
     expectBefore(dashboard, '<RecentCard', '<SavedStrip');
     expectBefore(dashboard, '<SavedStrip', '<InsightsLink');
-    expect(occurrences(dashboard, 'col-span-12 md:col-span-6 min-[1241px]:col-span-4')).toBe(2);
-    expect(dashboard).toContain('className="col-span-12 min-[1241px]:col-span-8"');
-    expect(dashboard).toContain("'col-span-12 min-[1241px]:col-span-4'");
+    expect(occurrences(dashboard, 'col-span-12 md:col-span-6 wide:col-span-4')).toBe(2);
+    expect(dashboard).toContain('className="col-span-12 wide:col-span-8"');
+    expect(dashboard).toContain("'col-span-12 wide:col-span-4'");
 
     // From 768 to 1240 the spending rows sit two across, the biggest over both.
     const spending = source('components/dashboard/SpendingBreakdown.tsx');
-    expect(spending).toContain('md:max-[1240px]:grid-cols-2');
-    expect(spending).toContain('md:max-[1240px]:first:col-span-2');
+    expect(spending).toContain('md:max-wide:grid-cols-2');
+    expect(spending).toContain('md:max-wide:first:col-span-2');
+
+    // A width in px is sorted before `md:`, so it would lose to it; these are in rem.
+    expect(source('app/globals.css')).toMatch(/--breakpoint-desk: 64\.0625rem;\s+--breakpoint-wide: 77\.5625rem;/);
+    for (const text of [dashboard, months, figures, spending]) expect(text).not.toContain('min-[');
 
     // `lg:` starts at 1024, where the tablet layout still shows.
     for (const text of [dashboard, months, figures, spending]) expect(text).not.toMatch(/\b(lg|xl):/);

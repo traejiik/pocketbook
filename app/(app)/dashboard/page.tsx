@@ -41,12 +41,12 @@ export default async function DashboardPage() {
       anchor={anchor}
       notes={owner && (!settings?.instanceName || !owner.displayName) ? <NamesNote /> : null}
     >
-      <UpcomingCard upcoming={upcoming} anchor={anchor} className="col-span-12 md:col-span-6 min-[1241px]:col-span-4" />
-      <RecentCard transactions={recent} className="col-span-12 md:col-span-6 min-[1241px]:col-span-4" />
-      {hasSavings && <SavedStrip savings={savings} anchor={anchor} className="col-span-12 min-[1241px]:col-span-8" />}
+      <UpcomingCard upcoming={upcoming} anchor={anchor} className="col-span-12 md:col-span-6 wide:col-span-4" />
+      <RecentCard transactions={recent} className="col-span-12 md:col-span-6 wide:col-span-4" />
+      {hasSavings && <SavedStrip savings={savings} anchor={anchor} className="col-span-12 wide:col-span-8" />}
       <InsightsLink
         last={lastInsight?.generatedAt ?? null}
-        className={hasSavings ? 'col-span-12 min-[1241px]:col-span-4' : 'col-span-12'}
+        className={hasSavings ? 'col-span-12 wide:col-span-4' : 'col-span-12'}
       />
     </DashboardMonths>
   )

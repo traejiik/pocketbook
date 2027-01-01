@@ -17,8 +17,8 @@ export function MonthFigures({ month, anchor }: { month: DashboardMonth; anchor:
         <div
           key={f.label}
           className={cn(
-            'min-w-0 border-border max-md:pl-5 md:px-4 md:py-1 min-[1025px]:px-6',
-            i === 0 ? 'max-md:pl-0 md:pl-0' : 'md:border-l',
+            'min-w-0 border-border max-md:pl-5 md:px-4 md:py-1 desk:px-6',
+            i === 0 ? 'md:pl-0 desk:pl-0' : 'md:border-l',
             i % 2 === 0 ? 'max-md:pl-0' : 'max-md:border-l',
           )}
         >
@@ -26,7 +26,7 @@ export function MonthFigures({ month, anchor }: { month: DashboardMonth; anchor:
             <span className="size-2 shrink-0 rounded-full" style={{ background: `hsl(var(${f.tone}))` }} aria-hidden="true" />
             {f.label}
           </div>
-          <div className="mt-2 mb-3 flex h-[35px] items-center [--fig:26px] md:[--fig:24px] min-[1025px]:[--fig:26px] min-[1241px]:[--fig:32px]">
+          <div className="mt-2 mb-3 flex h-[35px] items-center [--fig:26px] md:[--fig:24px] desk:[--fig:26px] wide:[--fig:32px]">
             <BigAmount value={f.value} anchor={anchor} />
           </div>
           <span
