@@ -144,6 +144,11 @@ export type PromptVariants = {
  */
 export const PRIOR_OPENINGS_HEADING = 'YOU ALREADY WROTE THESE'
 
+/** "15 January", for a date the reader may meet weeks after the note was written. */
+function dayAndMonth(day: string): string {
+  return new Date(`${day.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+}
+
 /** `up 34% from 120 000 Ft`, `down 8% from …`, `new this month`, or empty. */
 function deltaOf(
   current: number,
@@ -240,7 +245,7 @@ function actionLine(story: Story, money: (n: number) => string): string {
     case 'leave-alone':
       return `Recommend leaving the ${a.description} purchase (${money(a.amount)}) as it is: it was a single purchase, not a recurring cost, so there is nothing to cancel.`
     case 'renewal':
-      return `${a.name} renews in ${a.daysAway} day(s) for ${money(a.amount)}. Recommend deciding before then whether it is still worth that, and changing or cancelling it if not.`
+      return `${a.name} renews on ${dayAndMonth(a.dueOn)} for ${money(a.amount)}. Recommend deciding before then whether it is still worth that, and changing or cancelling it if not.`
     case 'watch':
       return a.prevValue === null || a.prevValue === 0
         ? `Recommend watching ${a.category} next month: ${money(a.value)} this month, with nothing in it last month and no single expense to cancel.`
@@ -253,7 +258,7 @@ function actionLine(story: Story, money: (n: number) => string): string {
           ? `Expenses ran ${money(a.gap)} over income, so spending needs to come down next month.`
           : `The month kept only ${money(a.gap)} of its income, so there is little room next month.`
       if (a.renewal) {
-        return `${gap} ${a.renewal.name} renews in ${a.renewal.daysAway} day(s) for ${money(a.renewal.amount)}. Recommend deciding before then whether it is still worth that, and cancelling or changing it if not.`
+        return `${gap} ${a.renewal.name} renews on ${dayAndMonth(a.renewal.dueOn)} for ${money(a.renewal.amount)}. Recommend deciding before then whether it is still worth that, and cancelling or changing it if not.`
       }
       if (a.purchase) {
         return `${gap} The ${a.purchase.description} purchase (${money(a.purchase.amount)}) was a one-off, not a recurring cost. Recommend holding off on other one-off purchases in ${a.category} next month.`
@@ -381,7 +386,9 @@ export function buildPromptFromSnapshot(
     `  Expense transactions recorded: ${s.expenseCount}`,
   ]
 
-  const categories = s.categories.map(
+  // Largest first, and only what was spent on.
+  const spending = s.categories.filter((c) => c.value > 0).sort((a, b) => b.value - a.value).slice(0, 6)
+  const categories = spending.map(
     (c) => `  - ${c.name}: ${money(c.value)}${delta(c.value, c.prevValue)}`,
   )
 
@@ -415,7 +422,7 @@ export function buildPromptFromSnapshot(
 
   const upcoming = s.upcoming.map(
     (u) =>
-      `  - ${u.name}: due in ${u.daysAway} day(s), ${
+      `  - ${u.name}: due on ${dayAndMonth(u.dueOn)}, ${
         u.amount === null ? 'amount unavailable (no exchange rate)' : money(u.amount)
       }`,
   )
@@ -453,7 +460,7 @@ export function buildPromptFromSnapshot(
       ...(balanceLine ? [balanceLine] : []),
     ]
     const context = lean ? [] : contextLines(s, money, trendNets.length >= 3 ? average : null)
-    const brief = `Monthly note for ${s.monthName}. All amounts are in ${s.anchor} and are already formatted — reproduce them exactly as written.
+    const brief = `Monthly note for ${s.period.title}. All amounts are in ${s.anchor} and are already formatted — reproduce them exactly as written.
 
 THE MONTH IN FIGURES
 ${storyFigures.join('\n')}
@@ -473,7 +480,7 @@ Write the note now. Plain paragraphs, no headings, and close with the recommenda
     return { system: INSIGHT_SYSTEM_PROMPT, prompt: brief }
   }
 
-  const prompt = `Monthly note for ${s.monthName}. All amounts are in ${s.anchor} and are already formatted — reproduce them exactly as written.
+  const prompt = `Monthly note for ${s.period.title}. All amounts are in ${s.anchor} and are already formatted — reproduce them exactly as written.
 
 THE MONTH IN FIGURES
 ${headline.join('\n')}

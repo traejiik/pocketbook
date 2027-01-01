@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { InsightSnapshot } from '@/lib/insights/data'
 import { findInventedFigures } from '@/lib/insights/figures'
 import { buildPromptFromSnapshot } from '@/lib/insights/prompt'
-import { pickStory, RENEWAL_WINDOW_DAYS } from '@/lib/insights/story'
-import { august } from './fixtures/insight-august-2026'
+import { pickStory, RENEWAL_WINDOW_DAYS, smallMoves } from '@/lib/insights/story'
+import { august, cat, january } from './fixtures/insight-august-2026'
 
 type Detail = InsightSnapshot['categoryDetail'][number]
 
@@ -65,7 +65,7 @@ describe('pickStory', () => {
     })
 
     it('says nothing about a fall', () => {
-      const s = withCategories([{ name: 'Housing', value: 50_000, prevValue: 150_000 }], {
+      const s = withCategories([cat('Housing', 50_000, 150_000)], {
         categoryDetail: [detail('Housing', 50_000)],
       })
       const story = pickStory(s)!
@@ -86,6 +86,7 @@ describe('pickStory', () => {
     it('watches a spread-out rise when nothing in it can be cancelled', () => {
       expect(pickStory(foodMonth([]))!.action).toEqual({
         kind: 'watch',
+        categoryId: 'Food & Groceries',
         category: 'Food & Groceries',
         value: 86_165,
         prevValue: 38_947,
@@ -94,17 +95,17 @@ describe('pickStory', () => {
 
     it('prefers a renewal in that category due soon', () => {
       const story = pickStory(
-        foodMonth([{ name: 'Grocery box', category: 'Food & Groceries', daysAway: 6, amount: 12_990 }]),
+        foodMonth([{ name: 'Grocery box', category: 'Food & Groceries', daysAway: 6, dueOn: '2026-09-06', amount: 12_990 }]),
       )!
-      expect(story.action).toEqual({ kind: 'renewal', name: 'Grocery box', amount: 12_990, daysAway: 6 })
+      expect(story.action).toEqual({ kind: 'renewal', name: 'Grocery box', amount: 12_990, dueOn: '2026-09-06' })
     })
 
     it('ignores renewals beyond the window, without an amount, or in other categories', () => {
       const story = pickStory(
         foodMonth([
-          { name: 'Later box', category: 'Food & Groceries', daysAway: RENEWAL_WINDOW_DAYS + 1, amount: 9_000 },
-          { name: 'No rate', category: 'Food & Groceries', daysAway: 3, amount: null },
-          { name: 'Rent', category: 'Housing', daysAway: 2, amount: 150_000 },
+          { name: 'Later box', category: 'Food & Groceries', daysAway: RENEWAL_WINDOW_DAYS + 1, dueOn: '2026-09-15', amount: 9_000 },
+          { name: 'No rate', category: 'Food & Groceries', daysAway: 3, dueOn: '2026-09-03', amount: null },
+          { name: 'Rent', category: 'Housing', daysAway: 2, dueOn: '2026-09-02', amount: 150_000 },
         ]),
       )!
       expect(story.action.kind).toBe('watch')
@@ -115,7 +116,7 @@ describe('pickStory', () => {
     it('never recommends a bill from a category that did not move', () => {
       const story = pickStory({
         ...august,
-        upcoming: [{ name: 'Rent', category: 'Housing', daysAway: 2, amount: 150_000 }],
+        upcoming: [{ name: 'Rent', category: 'Housing', daysAway: 2, dueOn: '2026-09-02', amount: 150_000 }],
       })!
       expect(JSON.stringify(story.action)).not.toContain('Rent')
     })
@@ -123,8 +124,8 @@ describe('pickStory', () => {
 
   describe('ranking', () => {
     const mixed = [
-      { name: 'Travel', value: 20_000, prevValue: 120_000 },
-      { name: 'Groceries', value: 90_000, prevValue: 50_000 },
+      cat('Travel', 20_000, 120_000),
+      cat('Groceries', 90_000, 50_000),
     ]
 
     it('lets a steady month headline a fall', () => {
@@ -141,8 +142,46 @@ describe('pickStory', () => {
       const flat = august.categories.map((c) => ({ ...c, prevValue: c.value - 1_000 }))
       const story = pickStory(withCategories(flat))!
       expect(story.headline).toBeNull()
-      expect(story.action).toEqual({ kind: 'no-change', category: 'Housing', value: 150_000 })
+      expect(story.action).toEqual({ kind: 'no-change', categoryId: 'Housing', category: 'Housing', value: 150_000 })
     })
+  })
+
+  describe('before the month is over', () => {
+    const part = (categories: InsightSnapshot['categories'], counts: Record<string, number>) => ({
+      ...january,
+      categories,
+      categoryDetail: Object.entries(counts).map(([name, count]) => detail(name, 20_000, {}, count)),
+    })
+
+    it('a bill paid early or late is not the story', () => {
+      const groceries = cat('Groceries', 60_000, 30_000)
+      const early = cat('Housing', 210_000, null, { prevCount: 0, prevMonthCount: 1 })
+      expect(pickStory(part([early, groceries], { Housing: 1, Groceries: 5 }))?.headline?.name).toBe('Groceries')
+      const late = cat('Housing', 0, 210_000, { prevCount: 1, prevMonthCount: 1 })
+      expect(pickStory(part([late, groceries], { Groceries: 5 }))?.headline?.name).toBe('Groceries')
+    })
+
+    it('nor is it one of the small changes', () => {
+      const early = cat('Housing', 210_000, null, { prevCount: 0, prevMonthCount: 1 })
+      expect(smallMoves(part([early, cat('Groceries', 30_100, 30_000)], { Housing: 1, Groceries: 5 })).map((m) => m.name)).toEqual(['Groceries'])
+    })
+
+    it('a first purchase is', () => {
+      const s = part([cat('Travel', 90_000, null)], { Travel: 1 })
+      expect(pickStory(s)?.headline?.name).toBe('Travel')
+    })
+
+    it('a whole month still counts a bill that changed', () => {
+      const s = withCategories([cat('Housing', 210_000, 150_000, { prevCount: 1, prevMonthCount: 1 })], { categoryDetail: [detail('Housing', 210_000, { recurring: true }, 1)] })
+      expect(pickStory(s)?.headline?.name).toBe('Housing')
+    })
+  })
+
+  it('can pick a category that fell to nothing, and then advises no change', () => {
+    const s = withCategories([cat('Housing', 150_000, 150_000), cat('Travel', 0, 50_000)])
+    const story = pickStory(s)!
+    expect(story.headline).toMatchObject({ name: 'Travel', value: 0, change: -50_000, largest: null })
+    expect(story.action).toMatchObject({ kind: 'no-change', category: 'Housing', value: 150_000 })
   })
 
   it('has no story for a sparse month or one with nothing to compare against', () => {
@@ -296,8 +335,8 @@ describe('advice in a month that overspent or nearly did', () => {
   })
 
   it('names a renewal due in the category that moved as the lever', () => {
-    const s = { ...deficit, upcoming: [{ name: 'Gadget plan', category: 'Other Expense', daysAway: 4, amount: 3_990 }] }
-    expect(pickStory(s)!.action).toMatchObject({ kind: 'close-gap', renewal: { name: 'Gadget plan', amount: 3_990, daysAway: 4 } })
+    const s = { ...deficit, upcoming: [{ name: 'Gadget plan', category: 'Other Expense', daysAway: 4, dueOn: '2026-09-04', amount: 3_990 }] }
+    expect(pickStory(s)!.action).toMatchObject({ kind: 'close-gap', renewal: { name: 'Gadget plan', amount: 3_990, dueOn: '2026-09-04' } })
   })
 
   describe('when nothing moved enough to headline', () => {

@@ -1,7 +1,7 @@
 import type { InsightSnapshot } from './data'
 
 /**
- * Deciding what a monthly note is about, in code, so the model only has to say it.
+ * Deciding what a note is about, in code, so the model only has to say it.
  *
  * Sixteen notes read by hand showed a 3B model reliably copies figures and reliably
  * fails to *choose* among them: it headlined the category with the biggest
@@ -26,11 +26,12 @@ export const ONE_PURCHASE_SHARE = 0.5
 export const RENEWAL_WINDOW_DAYS = 14
 
 export type CategoryMove = {
+  id: string
   name: string
   value: number
-  /** Last month's total, or null when the category had no spending then. */
+  /** The total it is compared with, or null when the category had no spending then. */
   prevValue: number | null
-  /** `value − prevValue`, with a missing last month counted as zero. */
+  /** `value − prevValue`, with a missing one counted as zero. */
   change: number
   /** Expense rows in the category this month. */
   count: number | null
@@ -52,11 +53,11 @@ export type StoryAction =
   /** A one-off does not recur; the advice is not to chase it. */
   | { kind: 'leave-alone'; description: string; amount: number }
   /** A renewal in the category that moved lands soon; it can still be changed. */
-  | { kind: 'renewal'; name: string; amount: number; daysAway: number }
+  | { kind: 'renewal'; name: string; amount: number; dueOn: string }
   /** Spread across many expenses, with nothing to cancel: the figure to watch. */
-  | { kind: 'watch'; category: string; value: number; prevValue: number | null }
-  /** Nothing moved enough to act on; the note names the largest category instead. */
-  | { kind: 'no-change'; category: string; value: number }
+  | { kind: 'watch'; categoryId: string; category: string; value: number; prevValue: number | null }
+  /** Nothing moved enough to act on, or spending fell; the note names the largest category instead. */
+  | { kind: 'no-change'; categoryId: string; category: string; value: number }
   /**
    * A deficit or tight month: the advice is about the gap, never "leave it alone".
    * `gap` is the shortfall (deficit) or the margin left (tight), both from the
@@ -70,12 +71,13 @@ export type StoryAction =
       kind: 'close-gap'
       verdict: 'deficit' | 'tight'
       gap: number
+      categoryId: string | null
       category: string | null
       value: number | null
       prevValue: number | null
       rose: boolean
       purchase: { description: string; amount: number } | null
-      renewal: { name: string; amount: number; daysAway: number } | null
+      renewal: { name: string; amount: number; dueOn: string } | null
     }
 
 export type Story = {
@@ -99,6 +101,7 @@ function moveOf(s: InsightSnapshot, c: InsightSnapshot['categories'][number]): C
           ? 'recurring-charge'
           : 'one-purchase'
   return {
+    id: c.id,
     name: c.name,
     value: c.value,
     prevValue: c.prevValue,
@@ -109,6 +112,20 @@ function moveOf(s: InsightSnapshot, c: InsightSnapshot['categories'][number]): C
   }
 }
 
+/**
+ * Every category's move, without the ones that only look like one. Before the month
+ * is over, a bill paid a few days earlier or later than last month reads as a large
+ * rise or a fall to nothing. Those are the categories with at most one expense in
+ * both periods, unless there was none in the whole month before: then it is new.
+ */
+function movesOf(s: InsightSnapshot): CategoryMove[] {
+  return s.categories
+    .map((c) => ({ move: moveOf(s, c), before: c }))
+    .filter(({ move, before }) =>
+      s.period.whole || (move.count ?? 0) > 1 || before.prevCount > 1 || before.prevMonthCount === 0)
+    .map(({ move }) => move)
+}
+
 function renewalIn(s: InsightSnapshot, category: string) {
   // Only renewals in the category that moved. This is what keeps "pay your rent"
   // out of the note: rent can only come up when Housing itself is the story.
@@ -116,7 +133,7 @@ function renewalIn(s: InsightSnapshot, category: string) {
     .filter((u) => u.category === category && u.amount !== null)
     .filter((u) => u.daysAway >= 0 && u.daysAway <= RENEWAL_WINDOW_DAYS)
     .sort((a, b) => a.daysAway - b.daysAway)[0]
-  return r ? { name: r.name, amount: r.amount as number, daysAway: r.daysAway } : null
+  return r ? { name: r.name, amount: r.amount as number, dueOn: r.dueOn } : null
 }
 
 /**
@@ -126,8 +143,7 @@ function renewalIn(s: InsightSnapshot, category: string) {
  * more than 14 485 Ft" as "Housing increased by 14 485 Ft".
  */
 export function smallMoves(s: InsightSnapshot): CategoryMove[] {
-  return s.categories
-    .map((c) => moveOf(s, c))
+  return movesOf(s)
     .filter((m) => m.change !== 0)
     .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
     .slice(0, 2)
@@ -141,9 +157,14 @@ export function smallMoves(s: InsightSnapshot): CategoryMove[] {
  * moved at all.
  */
 function gapLever(s: InsightSnapshot): CategoryMove | null {
-  const dayToDay = s.categories.map((c) => moveOf(s, c)).filter((m) => !m.largest?.recurring)
+  const dayToDay = s.categories.map((c) => moveOf(s, c)).filter((m) => m.value > 0 && !m.largest?.recurring)
   const rise = dayToDay.filter((m) => m.change > 0).sort((a, b) => b.change - a.change)[0]
   return rise ?? [...dayToDay].sort((a, b) => b.value - a.value)[0] ?? null
+}
+
+/** The category with the most spending now. `categories` may lead with one that fell to nothing. */
+export function largestCategory(s: InsightSnapshot): InsightSnapshot['categories'][number] {
+  return s.categories.reduce((a, b) => (b.value > a.value ? b : a))
 }
 
 function actionFor(s: InsightSnapshot, headline: CategoryMove | null, gapAction: boolean): StoryAction {
@@ -157,6 +178,7 @@ function actionFor(s: InsightSnapshot, headline: CategoryMove | null, gapAction:
       kind: 'close-gap',
       verdict: s.verdict,
       gap: Math.abs(s.kpis.operatingNet),
+      categoryId: lever?.id ?? null,
       category: lever?.name ?? null,
       value: lever?.value ?? null,
       prevValue: lever?.prevValue ?? null,
@@ -168,34 +190,32 @@ function actionFor(s: InsightSnapshot, headline: CategoryMove | null, gapAction:
       renewal: lever ? renewalIn(s, lever.name) : null,
     }
   }
-  if (!headline) {
-    const biggest = s.categories[0]
-    return { kind: 'no-change', category: biggest.name, value: biggest.value }
-  }
-  if (headline.explainedBy === 'one-purchase' && headline.largest) {
+  if (headline?.explainedBy === 'one-purchase' && headline.largest) {
     return {
       kind: 'leave-alone',
       description: headline.largest.description,
       amount: headline.largest.amount,
     }
   }
-  const renewal = renewalIn(s, headline.name)
+  const renewal = headline && renewalIn(s, headline.name)
   if (renewal) return { kind: 'renewal', ...renewal }
-  return { kind: 'watch', category: headline.name, value: headline.value, prevValue: headline.prevValue }
+  // A category that fell needs no watching.
+  if (!headline || headline.change < 0) {
+    const biggest = largestCategory(s)
+    return { kind: 'no-change', categoryId: biggest.id, category: biggest.name, value: biggest.value }
+  }
+  return { kind: 'watch', categoryId: headline.id, category: headline.name, value: headline.value, prevValue: headline.prevValue }
 }
 
 /**
  * Choose the note's content, or return null when there is no story to tell: a
- * sparse month (nothing has happened yet) or no previous month to compare with.
+ * sparse month (nothing has happened yet) or no earlier days to compare with.
  *
  * Deficit, tight and strong months rank rises only — they are what consumed the
  * money, or what is still drifting. A steady month ranks by size either way, so a
  * category that fell sharply can be the thing that moved. Ranking is by amount,
  * never percentage: Fitness's 2385% was 28 380 Ft; Other Expense's 1416% was
  * 112 771 Ft.
- *
- * Only the categories the snapshot carries are ranked (the month's six largest),
- * so a category that fell to nothing is not considered.
  *
  * `gapAction: false` restores the pre-2.19.3 advice (no `close-gap`), for the
  * probe's lean-story control arm.
@@ -205,8 +225,7 @@ export function pickStory(s: InsightSnapshot, opts: { gapAction?: boolean } = {}
 
   const floor = s.kpis.expense * HEADLINE_FLOOR_SHARE
   const risesOnly = s.verdict !== 'steady'
-  const ranked = s.categories
-    .map((c) => moveOf(s, c))
+  const ranked = movesOf(s)
     .filter((m) => (risesOnly ? m.change > 0 : m.change !== 0))
     .filter((m) => Math.abs(m.change) >= floor)
     .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))

@@ -1,5 +1,6 @@
 import { prisma } from '../prisma'
 import { logger } from '../logger'
+import { lastDayOf } from '../checkpoints'
 import { fmtHUF, monthKeyOf } from '../format'
 import { collectInsightSnapshot } from './data'
 import { findInventedFigures } from './figures'
@@ -103,7 +104,7 @@ export async function buildInsightPrompt(
   variants?: PromptVariants,
 ): Promise<{ system: string; prompt: string; anchor: string }> {
   const monthKey = monthCovered ?? monthKeyOf(new Date())
-  const snapshot = await collectInsightSnapshot(monthKey)
+  const snapshot = await collectInsightSnapshot(lastDayOf(monthKey))
   return { ...buildPromptFromSnapshot(snapshot, variants), anchor: snapshot.anchor }
 }
 

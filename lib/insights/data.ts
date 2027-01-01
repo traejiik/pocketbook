@@ -1,12 +1,11 @@
 import { prisma } from '../prisma'
-import { shiftMonthKey } from '../format'
 import { toAnchor } from '../fx'
 import { cadenceLabel } from '../recurring/cadence'
 import {
   getAnchorCurrency,
-  getMonthKpis,
-  getMonthExpensesByCategory,
-  getMonthExpenseHighlights,
+  getKpisBetween,
+  getExpensesByCategoryBetween,
+  getExpenseHighlightsBetween,
   getMonthTrend,
   getUpcomingRenewals,
   getRecurringRules,
@@ -15,6 +14,7 @@ import {
   getBalanceMonthNet,
   type RecurringBudgetSummary,
 } from '../aggregations'
+import { periodFor, type InsightPeriod } from './period'
 
 /**
  * How the month went, decided in TypeScript rather than left to the model to
@@ -43,12 +43,23 @@ export type InsightKpis = {
 }
 
 export type InsightSnapshot = {
-  monthKey: string
-  monthName: string
+  /** What the note covers and what it is compared with. Every `prev` below is for `period.prev`. */
+  period: InsightPeriod
   anchor: string
   kpis: InsightKpis
   prev: { income: number; expense: number; savings: number; operatingNet: number } | null
-  categories: { name: string; value: number; prevValue: number | null }[]
+  /** By the larger of the two values, so one that fell to nothing is still here with a `value` of 0. */
+  categories: {
+    id: string
+    name: string
+    value: number
+    prevValue: number | null
+    /** Expenses in `period.prev`. */
+    prevCount: number
+    /** Expenses in the whole month before, which tells a late bill from a new kind of spending. */
+    prevMonthCount: number
+  }[]
+  /** The six months up to this one. Empty before the month is over, when the last of them is not a month. */
   trend: { month: string; net: number }[]
   largest: { description: string; category: string; amount: number; date: string }[]
   /** Per category this month: expense count and the single largest expense. */
@@ -58,14 +69,16 @@ export type InsightSnapshot = {
     largest: { description: string; amount: number; date: string; recurring: boolean }
   }[]
   expenseCount: number
-  upcoming: { name: string; category: string; daysAway: number; amount: number | null }[]
+  /** Due after the last day covered; `daysAway` counts from it. `dueOn` is `YYYY-MM-DD`. */
+  upcoming: { name: string; category: string; daysAway: number; dueOn: string; amount: number | null }[]
   installments: { name: string; paid: number; total: number; endsOn: string | null; cadence: string; perChargeAmount: number | null }[]
   committed: RecurringBudgetSummary
   priorNotes: { monthName: string; opening: string }[]
   /**
    * Month-to-month carry-over: what the month opened with and where it closed
    * (`carriedIn + kpis.net`). Absent/null when the Settings starting balance has
-   * no FX path — no line beats a wrong one. Optional so fixtures predating the
+   * no FX path — no line beats a wrong one — and before the month is over, which
+   * has no close yet. Optional so fixtures predating the
    * carry-over keep rendering their prompts unchanged.
    */
   balance?: { carriedIn: number; closing: number } | null
@@ -87,13 +100,20 @@ export function monthNameOf(monthKey: string): string {
  * savings shows a negative net while having spent well within its income. Those
  * two situations want opposite openings, and the old prompt could not tell them
  * apart because it only ever saw `net`.
+ *
+ * Before the month is over there is no verdict to give: most bills can fall before
+ * the salary does, so expenses over income say nothing yet. Such a note is either
+ * `sparse` or an ordinary `steady` one about what moved.
  */
 export function classifyMonth(input: {
   kpis: { income: number; expense: number; savings: number }
   expenseCount: number
+  whole: boolean
 }): MonthVerdict {
   const { income, expense, savings } = input.kpis
   const operatingNet = income - expense
+
+  if (!input.whole) return input.expenseCount < 3 ? 'sparse' : 'steady'
 
   if (input.expenseCount < 5 || income <= 0) return 'sparse'
   if (operatingNet < 0) return 'deficit'
@@ -109,8 +129,16 @@ function openingOf(content: string): string {
   return sentence.length > 140 ? `${sentence.slice(0, 137)}…` : sentence
 }
 
-export async function collectInsightSnapshot(monthKey: string): Promise<InsightSnapshot> {
-  const prevKey = shiftMonthKey(monthKey, -1)
+const DAY_MS = 86_400_000
+
+/** Eight categories are enough to hold the month's moves without touring every one. */
+const MAX_CATEGORIES = 8
+
+/** Everything a note up to and including `coversTo` (`YYYY-MM-DD`) may draw on. */
+export async function collectInsightSnapshot(coversTo: string): Promise<InsightSnapshot> {
+  const period = periodFor(coversTo)
+  const { month, whole, cur, prev: before } = period
+  const monthBefore = { start: before.start, end: cur.start }
 
   const [
     anchor,
@@ -120,6 +148,8 @@ export async function collectInsightSnapshot(monthKey: string): Promise<InsightS
     prevCategories,
     trend,
     highlights,
+    prevHighlights,
+    prevMonthHighlights,
     upcomingRaw,
     rules,
     committed,
@@ -128,25 +158,31 @@ export async function collectInsightSnapshot(monthKey: string): Promise<InsightS
     balanceNet,
   ] = await Promise.all([
     getAnchorCurrency(),
-    getMonthKpis(monthKey),
-    getMonthKpis(prevKey),
-    getMonthExpensesByCategory(monthKey),
-    getMonthExpensesByCategory(prevKey),
-    getMonthTrend(monthKey, 6),
-    getMonthExpenseHighlights(monthKey, 3),
+    getKpisBetween(cur.start, cur.end),
+    getKpisBetween(before.start, before.end),
+    getExpensesByCategoryBetween(cur.start, cur.end),
+    getExpensesByCategoryBetween(before.start, before.end),
+    whole ? getMonthTrend(month, 6) : [],
+    getExpenseHighlightsBetween(cur.start, cur.end, 3),
+    getExpenseHighlightsBetween(before.start, before.end, 3),
+    getExpenseHighlightsBetween(monthBefore.start, monthBefore.end, 3),
     getUpcomingRenewals(30),
     getRecurringRules(),
     getRecurringBudgetSummary(),
     // Not routed through `unstable_cache`, for the same reason the other AI-insight
     // reads are not: a `take: 3` lookup costs less than the incremental cache does.
+    // One from each of the three months before, its last. None from this month: they
+    // are only there to vary the opening, and figures from ten days ago beside
+    // today's would invite mix-ups.
     prisma.aiInsight.findMany({
-      where: { monthCovered: { not: monthKey } },
-      orderBy: { monthCovered: 'desc' },
+      where: { monthCovered: { lt: month } },
+      distinct: ['monthCovered'],
+      orderBy: [{ monthCovered: 'desc' }, { generatedAt: 'desc' }],
       take: 3,
       select: { monthCovered: true, content: true },
     }),
-    getOpeningBalance(monthKey),
-    getBalanceMonthNet(monthKey),
+    whole ? getOpeningBalance(month) : { opening: null },
+    whole ? getBalanceMonthNet(month) : 0,
   ])
 
   const kpis: InsightKpis = {
@@ -173,7 +209,26 @@ export async function collectInsightSnapshot(monthKey: string): Promise<InsightS
       }
     : null
 
-  const prevByName = new Map(prevCategories.map((c) => [c.name, c.value]))
+  const countIn = (h: { byCategory: { category: string; count: number }[] }, name: string) =>
+    h.byCategory.find((c) => c.category === name)?.count ?? 0
+  const spentNow = new Map(categories.map((c) => [c.categoryId, c]))
+  const spentBefore = new Map(prevCategories.map((c) => [c.categoryId, c]))
+  const spending = [...new Set([...spentNow.keys(), ...spentBefore.keys()])]
+    .map((id) => {
+      const now = spentNow.get(id)
+      const then = spentBefore.get(id)
+      const name = (now ?? then)!.name
+      return {
+        id,
+        name,
+        value: now?.value ?? 0,
+        prevValue: then?.value ?? null,
+        prevCount: countIn(prevHighlights, then?.name ?? name),
+        prevMonthCount: countIn(prevMonthHighlights, then?.name ?? name),
+      }
+    })
+    .sort((a, b) => Math.max(b.value, b.prevValue ?? 0) - Math.max(a.value, a.prevValue ?? 0))
+    .slice(0, MAX_CATEGORIES)
 
   const installmentRules = rules.filter(
     (r) => r.installmentTotal != null && r.installmentPaid != null,
@@ -194,28 +249,29 @@ export async function collectInsightSnapshot(monthKey: string): Promise<InsightS
   )
 
   const snapshot: Omit<InsightSnapshot, 'verdict'> = {
-    monthKey,
-    monthName: monthNameOf(monthKey),
+    period,
     anchor,
     kpis,
     prev,
-    categories: categories.slice(0, 6).map((c) => ({
-      name: c.name,
-      value: c.value,
-      prevValue: prevByName.get(c.name) ?? null,
-    })),
+    categories: spending,
     trend,
     largest: highlights.largest,
     categoryDetail: highlights.byCategory,
     expenseCount: highlights.expenseCount,
-    upcoming: upcomingRaw.slice(0, 5).map((u) => ({
-      name: u.rule.name,
-      category: u.rule.category.name,
-      daysAway: u.daysAway,
-      // Stays null when no FX path exists. The old prompt coerced this to 0 and
-      // told the model the renewal was free.
-      amount: u.hufEquivalent,
-    })),
+    // Counted from the last day covered, not from today: a past month written again
+    // later has nothing to say about what renews this week.
+    upcoming: upcomingRaw
+      .map((u) => ({
+        name: u.rule.name,
+        category: u.rule.category.name,
+        daysAway: Math.round((u.rule.nextDue.getTime() - Date.parse(coversTo)) / DAY_MS),
+        dueOn: u.rule.nextDue.toISOString().slice(0, 10),
+        // Stays null when no FX path exists. The old prompt coerced this to 0 and
+        // told the model the renewal was free.
+        amount: u.hufEquivalent,
+      }))
+      .filter((u) => u.daysAway >= 0 && u.daysAway <= 30)
+      .slice(0, 5),
     installments,
     committed,
     priorNotes: priorRows.map((r) => ({
@@ -231,5 +287,5 @@ export async function collectInsightSnapshot(monthKey: string): Promise<InsightS
           },
   }
 
-  return { ...snapshot, verdict: classifyMonth(snapshot) }
+  return { ...snapshot, verdict: classifyMonth({ kpis, expenseCount: snapshot.expenseCount, whole }) }
 }
