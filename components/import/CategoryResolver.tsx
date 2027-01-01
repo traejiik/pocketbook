@@ -125,7 +125,7 @@ export function CategoryResolver({
                 </Select>
                 {suggested ? (
                   <Button
-                    variant="secondary"
+                    variant="surface"
                     className="w-full"
                     disabled={disabled}
                     aria-label={`Use ${suggested.name} for ${title ?? 'these rows'}`}
@@ -136,7 +136,7 @@ export function CategoryResolver({
                   </Button>
                 ) : gap.name ? (
                   <Button
-                    variant="secondary"
+                    variant="surface"
                     className="w-full"
                     disabled={disabled}
                     onClick={() => onCreate(gap)}

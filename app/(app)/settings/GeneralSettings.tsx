@@ -322,7 +322,7 @@ export function GeneralSettings({
 
           {/* Tracked currencies */}
           <div className="calm-card p-6">
-            <div className="flex items-baseline justify-between mb-1">
+            <div className="flex items-center justify-between gap-3 mb-1">
               <div>
                 <div className="text-[13px] font-semibold tracking-tight">Tracked currencies</div>
                 <div className="text-[11.5px] text-muted-foreground mt-0.5">Rates expressed as 1 unit → {anchorMeta?.code}.</div>

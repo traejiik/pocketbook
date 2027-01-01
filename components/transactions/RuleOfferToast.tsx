@@ -34,7 +34,7 @@ export function RuleOfferToast({
   onDismiss: () => void;
 }) {
   return (
-    <div className="flex min-h-[54px] items-center gap-2.5 rounded-full border border-border bg-popover py-[5px] pl-5 pr-[5px] text-[13px] font-medium text-popover-foreground shadow-[0_4px_12px_rgba(0,0,0,0.1)] md:pl-4">
+    <div className="flex min-h-[54px] items-center gap-2.5 rounded-full border border-border bg-popover py-1 pl-5 pr-1 text-[13px] font-medium text-popover-foreground shadow-[0_4px_12px_rgba(0,0,0,0.1)] md:pl-4">
       <Wand2 aria-hidden className="hidden h-4 w-4 shrink-0 text-muted-foreground md:block" />
       <p className="min-w-0 text-left leading-[22px] md:whitespace-nowrap">
         File{' '}

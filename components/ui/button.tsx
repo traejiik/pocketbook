@@ -17,7 +17,7 @@ const buttonVariants = cva(
         /** Every other action, on a card or a sheet. */
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-foreground/12 aria-expanded:bg-foreground/12",
-        /** Every other action on the page itself, where grey would not show. */
+        /** Every other action on the page or a grey list, where grey would not show. */
         surface:
           "bg-card text-foreground hover:bg-accent aria-expanded:bg-accent",
         ghost:

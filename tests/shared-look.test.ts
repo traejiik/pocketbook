@@ -23,6 +23,14 @@ describe('cards', () => {
   });
 });
 
+describe('a button on a grey list', () => {
+  it('is card coloured, because grey on grey reads as loose text', () => {
+    const resolver = source('components/import/CategoryResolver.tsx');
+    expect(resolver).not.toContain('variant="secondary"');
+    expect(resolver.match(/variant="surface"/g)).toHaveLength(2);
+  });
+});
+
 describe('the button', () => {
   it('has two sizes, one that steps down on desktop, and a circle', () => {
     expect(buttonVariants()).toMatch(/\brounded-full\b/);
