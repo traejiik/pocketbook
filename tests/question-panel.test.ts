@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { QuestionPanel } from '@/components/ui/question-panel'
+import { QuestionCard, QuestionPanel } from '@/components/ui/question-panel'
 import { closeAttempt, type Question } from '@/lib/forms/close-attempt'
 
 const source = (path: string) => readFileSync(path, 'utf8')
@@ -53,6 +53,23 @@ describe('the question panel', () => {
 
   it('can shrink and scroll, so a short screen still reaches the answers', () => {
     expect(render()).toMatch(/^<div[^>]*class="[^"]*min-h-0 shrink overflow-y-auto/)
+  })
+})
+
+describe('a question on a page', () => {
+  const render = (tone?: 'plain' | 'danger') => renderToStaticMarkup(createElement(QuestionCard, {
+    title: 'Switch to EUR?', description: 'Once.', keepLabel: 'Keep HUF', confirmLabel: 'Switch', tone, returnTo: 'main-EUR', onKeep() {}, onConfirm() {},
+  }))
+
+  it('is blue when nothing is lost, and red otherwise', () => {
+    expect(render('plain')).toContain('bg-question-plain')
+    expect(render('plain')).not.toContain('bg-destructive-solid')
+    expect(render()).toContain('bg-question ')
+    expect(render()).toContain('bg-destructive-solid')
+  })
+
+  it('stops clear of the tab bar when it scrolls into view', () => {
+    expect(render()).toMatch(/^<div[^>]*role="alertdialog"[^>]*class="[^"]*max-md:scroll-mb-/)
   })
 })
 
