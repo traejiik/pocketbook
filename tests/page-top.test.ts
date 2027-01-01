@@ -104,6 +104,14 @@ describe('the bounce at either end of the page, on phones', () => {
     expect(y).toHaveLength(1)
   })
 
+  it('a short page still fills the screen, so the colour behind it stays out of sight', () => {
+    const shell = source('components/shell/AppShell.tsx').match(/className="([^"]*md:h-dvh[^"]*)"/)![1].split(' ')
+    expect(shell).toContain('bg-background')
+    expect(shell).toContain('max-md:min-h-dvh')
+    // Installed on iOS, `dvh` can leave out the status bar.
+    expect(shell).toContain('max-md:[@media(display-mode:standalone)]:min-h-lvh')
+  })
+
   it('sends the colour the bar is going to, not one from halfway through its fade', () => {
     expect(source('app/globals.css')).toMatch(/@property --bar \{[^}]*syntax: '<color>'/)
     expect(source('lib/hooks/use-theme-color.ts')).toContain("getPropertyValue('--bar')")
