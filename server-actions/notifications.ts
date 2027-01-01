@@ -19,7 +19,6 @@ import {
 } from '@/lib/notifications/verification'
 import {
   NOTIFICATION_EVENT_KEYS,
-  type AuthenticatedNotificationSettings,
   type NotificationConfig,
   type NotificationDeliveryResult,
   type NotificationIdentity,
@@ -188,7 +187,7 @@ export async function saveNotificationSettings(
 /** Saves one switch and leaves the rest of the file alone. Writes queue, so two quick presses both stick. */
 export async function setNotificationSwitch(
   change: z.infer<typeof switchSchema>,
-): Promise<{ ok: true; settings: AuthenticatedNotificationSettings } | { ok: false; error: string }> {
+): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireAuthenticatedUser()
   const parsed = switchSchema.safeParse(change)
   if (!parsed.success) return { ok: false, error: firstValidationError(parsed.error) }
@@ -202,13 +201,14 @@ export async function setNotificationSwitch(
         username: config.username,
         avatarUrl: config.avatarUrl,
       })
-      if (!tested) return { ok: false as const, error: 'Connect a webhook first.' }
+      if (!tested) return { ok: false as const, error: config.webhookUrl ? 'Send a test from Webhook and sender first.' : 'Connect a webhook first.' }
     }
     try {
-      const saved = await writeNotificationConfig('enabled' in next
+      await writeNotificationConfig('enabled' in next
         ? { ...config, enabled: next.enabled }
         : { ...config, events: { ...config.events, [next.event]: next.on } })
-      return { ok: true as const, settings: toAuthenticatedNotificationSettings(saved, 'ready') }
+      // Not the settings: they hold the webhook's address, which this page does not need.
+      return { ok: true as const }
     } catch (err) {
       log.error('switch save failed', { reason: 'config file not writable', err })
       return { ok: false as const, error: 'Could not save that. Check that the notification data directory is writable.' }

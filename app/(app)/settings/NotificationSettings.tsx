@@ -43,7 +43,7 @@ export function NotificationSettings({ enabled, events, username, configured, te
         <SwitchRow
           id="discord"
           label="Send to Discord"
-          sub={ready ? undefined : 'Connect a webhook first'}
+          sub={ready ? undefined : configured ? 'Send a test first' : 'Connect a webhook first'}
           checked={on}
           // One that is on can always be turned off.
           disabled={!ready && !on}

@@ -422,14 +422,15 @@ describe('notification settings actions', () => {
       await expect(setNotificationSwitch({ enabled: true })).resolves.toEqual({ ok: false, error: 'Connect a webhook first.' })
       expect((await storedConfig()).status).toBe('missing')
       await writeNotificationConfig({ ...verifiedConfig(), enabled: false, verification: null })
-      await expect(setNotificationSwitch({ enabled: true })).resolves.toMatchObject({ ok: false })
+      await expect(setNotificationSwitch({ enabled: true })).resolves.toEqual({ ok: false, error: 'Send a test from Webhook and sender first.' })
       expect((await storedConfig()).config.enabled).toBe(false)
     })
 
     it('always turns off', async () => {
       await writeNotificationConfig({ ...verifiedConfig(), verification: null })
       const { setNotificationSwitch } = await load()
-      await expect(setNotificationSwitch({ enabled: false })).resolves.toMatchObject({ ok: true, settings: { enabled: false } })
+      await expect(setNotificationSwitch({ enabled: false })).resolves.toEqual({ ok: true })
+      expect((await storedConfig()).config.enabled).toBe(false)
     })
 
     it('changes only its own message, and keeps two sent together', async () => {

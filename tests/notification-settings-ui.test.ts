@@ -303,9 +303,12 @@ describe('the Notifications page', () => {
   })
 
   it('cannot be turned on without a tested webhook, and says why', () => {
-    for (const over of [{ configured: false, tested: false }, { tested: false }]) {
+    for (const [over, why] of [
+      [{ configured: false, tested: false }, 'Connect a webhook first'],
+      [{ tested: false }, 'Send a test first'],
+    ] as const) {
       const html = render({ enabled: false, ...over })
-      expect(html).toContain('Connect a webhook first')
+      expect(html).toContain(why)
       expect(html).toMatch(/aria-disabled="true"|data-disabled/)
     }
   })
