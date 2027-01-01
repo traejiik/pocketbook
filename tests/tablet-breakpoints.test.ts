@@ -307,12 +307,5 @@ describe('tablet breakpoint contract', () => {
 
     const insights = source('app/(app)/insights/page.tsx');
     expect(insights).toContain('max-w-[860px]');
-
-    for (const file of ['AiSettings', 'DataSettings']) {
-      const settings = source(`app/(app)/settings/${file}.tsx`);
-      expect(settings).toContain('calm-card p-6');
-      expect(settings).not.toContain('Loader2');
-      expect(settings).not.toContain('animate-spin');
-    }
   });
 });

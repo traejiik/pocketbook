@@ -2,16 +2,16 @@
 
 import { type FormEvent, useState, useTransition } from 'react';
 import { CardNote, SettingsButtons, SettingsCard, SettingsField } from '@/components/settings/rows';
+import { useBackTo } from '@/components/settings/use-back-to';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/lib/ui-notify';
 import { addTrackedCurrency } from '@/server-actions/settings';
-import { useBackToMoney } from './use-back-to-money';
 
 export function AddCurrency() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
-  const backToMoney = useBackToMoney();
+  const backToMoney = useBackTo('/settings/money');
   const ready = /^[A-Z]{3}$/.test(code);
 
   function submit(event: FormEvent) {

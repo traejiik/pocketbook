@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState, useTransition } from 'react';
 import { ActionRow, CardNote, InfoRow, PickRow, SettingsButtons, SettingsCard, SettingsField } from '@/components/settings/rows';
+import { useBackTo } from '@/components/settings/use-back-to';
 import { Button } from '@/components/ui/button';
 import { QuestionCard } from '@/components/ui/question-panel';
 import { When } from '@/components/ui/when';
@@ -11,7 +12,6 @@ import { MAIN_CURRENCIES } from '@/lib/settings/currencies';
 import { parseRate } from '@/lib/settings/rate-input';
 import { notify } from '@/lib/ui-notify';
 import { followDailyRate, removeTrackedCurrency, setManualRate } from '@/server-actions/settings';
-import { useBackToMoney } from './use-back-to-money';
 
 /** What stopping a currency does. Only the four main ones can have recurring rules. */
 export function stopTrackingText(code: string, openingCurrency: string | null): string {
@@ -34,7 +34,7 @@ export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: 
   const [text, setText] = useState(rate === null ? '' : String(Number(rate.toPrecision(8))));
   const [asking, setAsking] = useState(false);
   const [pending, startTransition] = useTransition();
-  const backToMoney = useBackToMoney();
+  const backToMoney = useBackTo('/settings/money');
   const typed = parseRate(text);
 
   const run = (write: () => Promise<{ ok: true } | { error: string }>, done: () => void) => startTransition(async () => {
