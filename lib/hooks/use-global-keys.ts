@@ -13,6 +13,8 @@ export function useGlobalKeys(handlers: Record<string, () => void>) {
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (isInsideInput(document.activeElement)) return;
+      // A sheet is open: a new entry would take the place of what is typed in it.
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       const handler = handlers[e.key];
       if (handler && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();

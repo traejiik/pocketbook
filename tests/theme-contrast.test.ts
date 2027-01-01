@@ -102,6 +102,12 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
     },
   );
 
+  it('text reads on a question, and on its safe answer', () => {
+    expect(contrast(theme, 'foreground', 'question')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(theme, 'question-ink', 'question')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(theme, 'foreground', 'question', 'question-button')).toBeGreaterThanOrEqual(4.5);
+  });
+
   it.each(['green', 'orange', 'blue'])('text reads on the %s top, and on its buttons', (tone) => {
     for (const text of ['ink', 'sub']) {
       for (const end of ['a', 'b']) {

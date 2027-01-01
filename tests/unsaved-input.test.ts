@@ -36,9 +36,23 @@ describe('bottom sheets', () => {
     'components/recurring/RecurringForm.tsx',
     'components/categories/CategoryForm.tsx',
     'components/import/ImportReviewSheet.tsx',
-  ])('%s asks before losing input', (path) => {
+  ])('%s asks before losing input, at the bottom of the sheet', (path) => {
     expect(source(path)).toContain('onOpenChange={guard.onOpenChange}')
-    expect(source(path)).toContain('{guard.dialog}')
+    expect(source(path)).toContain('<SheetQuestion guard={guard}')
+    // The form fades and cannot be changed meanwhile.
+    expect(source(path)).toContain('inert={!!guard.asking}')
+    // And it gives up its height first, so a phone shows the answers without scrolling.
+    expect(source(path)).toContain('inert:shrink-[99] inert:opacity-[.32]')
+    expect(source(path)).not.toContain('guard.dialog')
+  })
+
+  it.each([
+    'components/transactions/TransactionForm.tsx',
+    'components/recurring/RecurringForm.tsx',
+    'components/categories/CategoryForm.tsx',
+  ])('%s does not save from under a question', (path) => {
+    // The question is inside the form, so ⌘↵ would reach it.
+    expect(source(path)).toMatch(/e\.key === 'Enter'\) \{\s+e\.preventDefault\(\);?\s+if \(guard\.asking\) return/)
   })
 
   it('the shared sheet draws the grab bar, and only from the bottom', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useTransition } from 'react';
 import { usePathname } from 'next/navigation';
 import { Repeat } from 'lucide-react';
 import { Sidebar } from './Sidebar';
@@ -41,7 +41,6 @@ export function AppShell({
 }: AppShellProps) {
   const { openNew, close } = useTransactionSheet();
   const pathname = usePathname();
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [, startTransition] = useTransition();
 
   const keyHandlers = useMemo(() => ({ n: openNew, N: openNew }), [openNew]);
@@ -132,8 +131,6 @@ export function AppShell({
             recurringRules={recurringRules}
             rates={rates}
             onFormSubmit={handleFormSubmit}
-            deleteConfirmOpen={deleteConfirmOpen}
-            setDeleteConfirmOpen={setDeleteConfirmOpen}
             anchorCurrency={shortcuts.anchorCurrency}
           />
         )}
