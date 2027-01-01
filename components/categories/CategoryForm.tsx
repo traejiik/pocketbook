@@ -80,9 +80,6 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
           'min-[1025px]:mx-0 min-[1025px]:h-full min-[1025px]:max-h-none min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px] min-[1025px]:!rounded-none',
         )}
       >
-        <div className="flex justify-center pt-2.5 min-[1025px]:hidden">
-          <div className="h-1.5 w-10 rounded-full bg-border" />
-        </div>
         <SheetHeader className="flex-row items-center justify-between gap-2 py-1 pl-5 pr-2 min-[1025px]:pt-3">
           <SheetTitle className="text-[15px]">{target?.category ? 'Edit category' : 'New category'}</SheetTitle>
           <SheetClose render={<Button variant="ghost" className="size-11 p-0 text-muted-foreground" />}>
@@ -301,7 +298,7 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, onClo
               </SwatchButton>
             </div>
 
-            <div inert={!customOpen} className="category-picker inset-x-0">
+            <div inert={!customOpen} data-base-ui-swipe-ignore="" className="category-picker inset-x-0">
               <HexColorPicker color={color} onChange={(hex) => chooseColor(hex.toUpperCase())} />
               <div className="absolute right-0 bottom-0 flex gap-3">
                 <Input

@@ -28,7 +28,7 @@ describe('hasUnsavedInput', () => {
   })
 })
 
-describe('sheets that take input', () => {
+describe('bottom sheets', () => {
   const source = (path: string) => readFileSync(path, 'utf8')
 
   it.each([
@@ -39,5 +39,17 @@ describe('sheets that take input', () => {
   ])('%s asks before losing input', (path) => {
     expect(source(path)).toContain('onOpenChange={guard.onOpenChange}')
     expect(source(path)).toContain('{guard.dialog}')
+  })
+
+  it('the shared sheet draws the grab bar, and only from the bottom', () => {
+    const sheet = source('components/ui/sheet.tsx')
+    expect(sheet).toContain('const draggable = side === "bottom"')
+    expect(sheet).toMatch(/\{draggable && \([\s\S]{0,200}h-1\.5 w-10 rounded-full bg-border/)
+    // On the viewport, not the popup: a drag that starts beside the panel counts too
+    expect(sheet).toMatch(/Viewport\s+className="fixed inset-0 z-50"\s+data-base-ui-swipe-ignore=\{draggable \? undefined : ""\}/)
+  })
+
+  it('keeps the colour picker out of the drag', () => {
+    expect(source('components/categories/CategoryForm.tsx')).toMatch(/data-base-ui-swipe-ignore="" className="category-picker/)
   })
 })

@@ -102,9 +102,9 @@ describe('tablet breakpoint contract', () => {
     // The date subtitle was removed from the mobile top bar
     expect(mobileTopBar).not.toContain('subtitleForPath');
     expect(source('components/shell/NotificationsBell.tsx')).toContain('!rounded-t-[24px]');
-    expect(source('components/shell/NotificationsBell.tsx')).toContain('h-1.5 w-10 rounded-full bg-border');
+    expect(source('components/shell/NotificationsBell.tsx')).toContain('side="bottom"');
     expect(source('components/shell/ProfileMenu.tsx')).toContain('!rounded-t-[24px]');
-    expect(source('components/shell/ProfileMenu.tsx')).toContain('h-1.5 w-10 rounded-full bg-border');
+    expect(source('components/shell/ProfileMenu.tsx')).toContain('side="bottom"');
 
     expect(header).toContain('h-[68px] shrink-0 items-center gap-4 pl-7 pr-6');
     expect(header).toContain('w-[148px] shrink-0');
@@ -273,7 +273,6 @@ describe('tablet breakpoint contract', () => {
     expect(form).toContain('max-w-[560px]');
     expect(form).toContain('max-h-[92dvh]');
     expect(form).toContain('!rounded-t-[24px]');
-    expect(form).toContain('h-1.5 w-10 rounded-full bg-border');
     // One title for every new entry, a withdrawal included
     expect(form).toContain("{editingTx ? 'Edit transaction' : 'New transaction'}");
     // Type, date and category controls stay touch-sized on mobile/tablet, shrinking only at xl
@@ -329,7 +328,6 @@ describe('tablet breakpoint contract', () => {
     expect(form).toContain('max-w-[560px]');
     expect(form).toContain('max-h-[92dvh]');
     expect(form).toContain('!rounded-t-[24px]');
-    expect(form).toContain('h-1.5 w-10 rounded-full bg-border');
     expect(form).toContain('min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px]');
     expectBefore(form, '<AmountField', '<CategoryPills');
     expectBefore(form, '<CategoryPills', 'label="Repeats every"');

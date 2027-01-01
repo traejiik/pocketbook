@@ -401,9 +401,6 @@ export function TransactionForm({
             'min-[1025px]:mx-0 min-[1025px]:h-full min-[1025px]:max-h-none min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px] min-[1025px]:!rounded-none',
           )}
         >
-          <div className="flex justify-center pt-2.5 min-[1025px]:hidden">
-            <div className="h-1.5 w-10 rounded-full bg-border" />
-          </div>
           <SheetHeader className="flex-row items-center justify-between gap-2 py-1 pl-5 pr-2 min-[1025px]:pt-3">
             <SheetTitle className="text-[15px]">{editingTx ? 'Edit transaction' : 'New transaction'}</SheetTitle>
             <SheetClose render={<Button variant="ghost" className="size-11 p-0 text-muted-foreground" />}>
