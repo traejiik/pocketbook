@@ -205,7 +205,7 @@ export function RecurringImportReview({ open, onOpenChange, filename, rows, cate
       {groups.new.length > 0 && (
         <>
           <ReviewGroupHeading label="New" count={groups.new.length} />
-          <ul className="calm-card divide-y divide-border/40 overflow-hidden">
+          <ul className="calm-inset divide-y divide-border/40 overflow-hidden">
             {groups.new.map((r) => {
               const rule = r.rule!
               const choice = choices[r.line]
@@ -266,7 +266,7 @@ export function RecurringImportReview({ open, onOpenChange, filename, rows, cate
 
       {groups.duplicate.length > 0 && (
         <ReviewDisclosure label="Duplicates — skipped" count={groups.duplicate.length}>
-          <ul className="calm-card divide-y divide-border/40 overflow-hidden">
+          <ul className="calm-inset divide-y divide-border/40 overflow-hidden">
             {groups.duplicate.map((r) => (
               <li key={r.line} className="px-3 py-2 text-[12.5px] text-muted-foreground">
                 <span className="text-foreground/80">{r.rule?.name}</span> · {r.messages[0]}
@@ -278,7 +278,7 @@ export function RecurringImportReview({ open, onOpenChange, filename, rows, cate
 
       {groups.error.length > 0 && (
         <ReviewDisclosure label="Errors — can't import" count={groups.error.length} tone="destructive">
-          <ul className="calm-card divide-y divide-border/40 overflow-hidden">
+          <ul className="calm-inset divide-y divide-border/40 overflow-hidden">
             {groups.error.map((r) => (
               <li key={r.line} className="px-3 py-2 text-[12.5px]">
                 <span className="mono text-[11px] text-muted-foreground mr-2">Line {r.line}</span>

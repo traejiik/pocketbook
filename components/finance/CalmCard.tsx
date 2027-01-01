@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-// v5 surface: 16px radius, hairline border (via the .calm-card utility).
+// The card every page uses: 26px corners, no border (the .calm-card utility).
 export function CalmCard({ className, children, ...rest }: ComponentProps<'div'>) {
   return (
     <div className={cn('calm-card', className)} {...rest}>

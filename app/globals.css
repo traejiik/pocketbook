@@ -270,11 +270,16 @@
     border-color: hsl(var(--ring) / 0.5);
   }
 
-  /* v5 card: 16px radius, hairline border at ~50% opacity instead of heavy shadow. */
+  /* A card on the page. Its colour alone sets it apart, so it has no border. */
   .calm-card {
     background: hsl(var(--card));
-    border: 1px solid hsl(var(--border) / 0.5);
-    border-radius: 16px;
+    border-radius: 26px;
+  }
+
+  /* A card inside a sheet, which already has the card's colour. */
+  .calm-inset {
+    background: hsl(var(--foreground) / 0.06);
+    border-radius: 26px;
   }
 
   /* Dashboard Balance hero. Tone swaps to the expense hue when the balance is negative. */

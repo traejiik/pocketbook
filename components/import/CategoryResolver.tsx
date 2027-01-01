@@ -77,7 +77,7 @@ export function CategoryResolver({
           : <>Each choice applies to every {noun} in the file that used that name.</>}
       </p>
 
-      <ul className="calm-card divide-y divide-border/40 overflow-hidden">
+      <ul className="calm-inset divide-y divide-border/40 overflow-hidden">
         {gaps.map((gap) => {
           const kindCategories = categories.filter((c) => c.kind === gap.kind)
           const suggested = gap.suggestedCategoryId ? kindCategories.find((c) => c.id === gap.suggestedCategoryId) : undefined

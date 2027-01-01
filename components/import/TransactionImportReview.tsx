@@ -210,7 +210,7 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
           </div>
           {/* Every row is the same shape at every width: one line from md, two on
               phones. Nothing per-row can grow it, which keeps the list scannable. */}
-          <ul className="calm-card divide-y divide-border/40 overflow-hidden">
+          <ul className="calm-inset divide-y divide-border/40 overflow-hidden">
             {groups.new.map((r) => {
               const choice = choices[r.line]
               const kindCategories = categories.filter((c) => r.type && c.kind === kindForType(r.type))
@@ -278,7 +278,7 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
 
       {groups.duplicate.length > 0 && (
         <ReviewDisclosure label="Duplicates — skipped" count={groups.duplicate.length}>
-          <ul className="calm-card divide-y divide-border/40 overflow-hidden">
+          <ul className="calm-inset divide-y divide-border/40 overflow-hidden">
             {groups.duplicate.map((r) => (
               <li key={r.line} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 text-[12.5px] text-muted-foreground">
                 <span className="truncate">{fmtDate(r.date, { short: true })} · {r.description}</span>
@@ -292,7 +292,7 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
 
       {groups.error.length > 0 && (
         <ReviewDisclosure label="Errors — can't import" count={groups.error.length} tone="destructive">
-          <ul className="calm-card divide-y divide-border/40 overflow-hidden">
+          <ul className="calm-inset divide-y divide-border/40 overflow-hidden">
             {groups.error.map((r) => (
               <li key={r.line} className="px-3 py-2 text-[12.5px]">
                 <span className="mono text-[11px] text-muted-foreground mr-2">Line {r.line}</span>
