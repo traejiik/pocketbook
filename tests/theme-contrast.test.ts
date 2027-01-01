@@ -96,6 +96,9 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
     ['warning-ink', 'background'],
     ['destructive-foreground', 'destructive-solid'],
     ['tile-foreground', 'tile'],
+    ['destructive', 'background'],
+    ['muted-foreground', 'background'],
+    ['foreground', 'note-good'],
   ])('%s reads on %s', (text, surface) => {
     expect(contrast(theme, text, surface)).toBeGreaterThanOrEqual(4.5);
   });

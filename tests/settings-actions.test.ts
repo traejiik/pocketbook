@@ -65,6 +65,31 @@ describe('insights per month', () => {
   })
 })
 
+describe('the email on the sign-in page', () => {
+  beforeEach(() => {
+    settingsUpdate.mockReset()
+    revalidatePath.mockReset()
+    vi.resetModules()
+  })
+
+  it('rejects unauthenticated callers before writing', async () => {
+    authMock.mockResolvedValue(null)
+    const { setShowFullEmail } = await import('@/server-actions/settings')
+    await expect(setShowFullEmail(true)).rejects.toThrow('Unauthorised')
+    expect(settingsUpdate).not.toHaveBeenCalled()
+  })
+
+  it('saves on or off and nothing else', async () => {
+    authMock.mockResolvedValue({ user: { id: 'u1' } })
+    const { setShowFullEmail } = await import('@/server-actions/settings')
+    await expect(setShowFullEmail('yes' as never)).rejects.toThrow()
+    expect(settingsUpdate).not.toHaveBeenCalled()
+    await setShowFullEmail(true)
+    expect(settingsUpdate).toHaveBeenCalledWith({ where: { id: 'singleton' }, data: { showFullEmail: true } })
+    expect(revalidatePath).toHaveBeenCalledWith('/settings', 'layout')
+  })
+})
+
 describe('opening balance', () => {
   beforeEach(() => {
     settingsUpdate.mockReset()

@@ -1,103 +1,98 @@
 'use client';
 
-import { useState } from 'react';
-import { signIn } from 'next-auth/react';
-import { Eye, EyeOff, Lock, ArrowRight, AlertCircle } from 'lucide-react';
+import { type FormEvent, useRef, useState } from 'react';
+import { AuthField } from '@/components/auth/AuthField';
+import { LogoMark } from '@/components/shell/LogoMark';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card } from '@/components/ui/card';
-import { AuthFrame } from '../AuthFrame';
+import { cn } from '@/lib/utils';
+import { trySignIn } from './sign-in';
 
-export function LoginForm({ displayName, version, instanceName, host, passwordChanged }: { displayName: string | null; version: string; instanceName: string; host: string; passwordChanged: boolean }) {
+interface LoginFormProps {
+  displayName: string | null;
+  /** As it may be shown: already shortened, unless Settings says otherwise. */
+  email: string;
+  version: string;
+  instanceName: string;
+  host: string;
+  passwordChanged: boolean;
+}
+
+const LABEL = { idle: 'Sign in', checking: 'Signing in', done: 'Signed in' } as const;
+
+export function LoginForm({ displayName, email, version, instanceName, host, passwordChanged }: LoginFormProps) {
   const [password, setPassword] = useState('');
-  const [show, setShow] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [state, setState] = useState<keyof typeof LABEL>('idle');
   const [error, setError] = useState('');
+  const field = useRef<HTMLInputElement>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!password) { setError('Enter your password.'); return; }
-    setLoading(true);
+  function fail(message: string) {
+    setError(message);
+    setState('idle');
+    field.current?.focus();
+    field.current?.select();
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (state !== 'idle') return;
+    if (!password) return fail('Enter your password.');
+    setState('checking');
     setError('');
-    const res = await signIn('credentials', { password, redirect: false });
-    if (res?.error) {
-      setError('That password is incorrect.');
-      setLoading(false);
-    } else {
-      window.location.href = '/dashboard';
-    }
+    const message = await trySignIn(password);
+    if (message) return fail(message);
+    // The ribbon drops while the Dashboard loads. Signing in never waits for it.
+    setState('done');
+    window.location.href = '/dashboard';
   }
 
   return (
-    <AuthFrame>
-      <Card className="p-6 shadow-pb-3">
-        <div className="text-center mb-5">
-          <h1 className="text-[16px] font-semibold tracking-tight">
-            Welcome back{displayName && `, ${displayName}`}
-          </h1>
-          <div className="text-[12.5px] text-muted-foreground mt-1">Sign in to your personal ledger</div>
-        </div>
+    <main
+      id="main-content"
+      className="flex min-h-dvh flex-col gap-2.5 px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.25rem)] md:grid md:h-dvh md:grid-cols-[300px_360px] md:justify-center md:gap-14 md:overflow-y-auto md:p-0 desk:grid-cols-[360px_380px] desk:gap-24"
+    >
+      <div
+        data-dropped={state === 'done' || undefined}
+        className="auth-ribbon flex min-h-[220px] flex-1 flex-col justify-between gap-8 rounded-[26px] bg-tile px-7 pt-[30px] pb-7 text-tile-foreground md:flex-none md:self-start md:rounded-none md:px-8 md:pt-11 md:pb-[116px] desk:px-10"
+      >
+        <LogoMark size={56} />
+        <h1 className="text-[44px] font-semibold leading-[49px] tracking-[-.035em] text-balance wrap-anywhere md:text-[38px] md:leading-[44px] desk:text-[44px] desk:leading-[50px]">
+          Welcome back{displayName && `, ${displayName}`}
+        </h1>
+      </div>
 
-        {passwordChanged && (
-          <p role="status" className="mb-4 text-sm text-muted-foreground">Password updated. Sign in with your new password.</p>
-        )}
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div>
-            <Label htmlFor="pw">Password</Label>
-            <div className="relative mt-1.5">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
-              <Input
-                id="pw"
-                type={show ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => { setPassword(e.target.value); setError(''); }}
-                placeholder="••••••••••••"
-                className="pl-9 pr-9"
-                autoComplete="current-password"
-                autoFocus
-              />
-              <button
-                type="button"
-                onClick={() => setShow(!show)}
-                aria-label={show ? 'Hide password' : 'Show password'}
-                aria-controls="pw"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 rounded"
-              >
-                {show ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              </button>
-            </div>
-            {error && (
-              <div role="alert" className="mt-2 text-[12px] text-destructive flex items-center gap-1.5">
-                <AlertCircle className="w-3.5 h-3.5" /> {error}
-              </div>
-            )}
-          </div>
-
-          <Button type="submit" size="lg" className="w-full" disabled={loading}>
-            {loading ? (
-              <>
-                <span className="w-3.5 h-3.5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-                Signing in
-              </>
-            ) : (
-              <>Sign in <ArrowRight className="w-4 h-4" /></>
-            )}
+      <div className="min-w-0 md:self-center md:py-8">
+        <form method="post" onSubmit={submit} className="rounded-[26px] bg-card p-5 md:rounded-none md:bg-transparent md:p-0">
+          {passwordChanged && (
+            <p role="status" className="mb-[18px] rounded-[16px] bg-note-good px-4 py-3 text-sm font-medium leading-5 text-balance">
+              Password updated. Sign in with your new one.
+            </p>
+          )}
+          <p className="mb-5 hidden text-xl font-medium leading-7 tracking-[-.02em] wrap-anywhere md:block">{email}</p>
+          <AuthField
+            ref={field}
+            id="password"
+            name="password"
+            label="Password"
+            type="password"
+            reveal
+            autoComplete="current-password"
+            autoFocus
+            value={password}
+            onChange={(event) => { setPassword(event.target.value); setError(''); }}
+            readOnly={state !== 'idle'}
+            error={error || undefined}
+          />
+          {/* The message fits in the gap, so the button stays where it is. */}
+          <Button type="submit" size="lg" disabled={state !== 'idle'} className={cn('w-full', error ? 'mt-2.5' : 'mt-9')}>
+            {LABEL[state]}
           </Button>
         </form>
-
-        <div className="mt-5 pt-4 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-income animate-pulse" />
-            {instanceName && <>{instanceName} · </>}{host}
-          </span>
-          <span className="font-mono">{version}</span>
-        </div>
-      </Card>
-
-      <div className="text-center text-[11px] mt-4 text-muted-foreground">
-        Self-hosted. One owner, no tracking. Just your numbers.
+        <p className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-0.5 text-center text-[12.5px] leading-5 text-muted-foreground">
+          {instanceName && <span className="min-w-0 wrap-anywhere">{instanceName}</span>}
+          <span className="min-w-0 wrap-anywhere">{host}</span>
+          <span className="mono">{version}</span>
+        </p>
       </div>
-    </AuthFrame>
+    </main>
   );
 }
