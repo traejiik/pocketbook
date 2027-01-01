@@ -12,6 +12,7 @@ import { useTransactionSheet } from '@/components/providers/sheet-context';
 import { FabProvider } from '@/components/providers/fab-context';
 import { notify } from '@/lib/ui-notify';
 import { useGlobalKeys } from '@/lib/hooks/use-global-keys';
+import type { AnchorRates } from '@/lib/fx';
 import { useDrawOnce } from '@/lib/hooks/use-draw-once';
 import { useThemeColor } from '@/lib/hooks/use-theme-color';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
@@ -23,7 +24,7 @@ interface AppShellProps {
   upcomingRenewalsCount?: number;
   categories: SerializedCategory[];
   recurringRules: SerializedRecurringRule[];
-  fxRates: { USD: number; EUR: number; GBP: number };
+  rates: AnchorRates;
   displayName?: string;
   /** Recents, next charges and pots for the phone tab bar's hold lists. */
   shortcuts: NavShortcuts;
@@ -34,7 +35,7 @@ export function AppShell({
   upcomingRenewalsCount = 0,
   categories,
   recurringRules,
-  fxRates,
+  rates,
   displayName,
   shortcuts,
 }: AppShellProps) {
@@ -127,10 +128,11 @@ export function AppShell({
           <TransactionForm
             categories={categories}
             recurringRules={recurringRules}
-            fxRates={fxRates}
+            rates={rates}
             onFormSubmit={handleFormSubmit}
             deleteConfirmOpen={deleteConfirmOpen}
             setDeleteConfirmOpen={setDeleteConfirmOpen}
+            anchorCurrency={shortcuts.anchorCurrency}
           />
         )}
       </div>

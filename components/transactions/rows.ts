@@ -1,5 +1,4 @@
-// Row helpers shared by every Transactions tier (TransactionsView and
-// MobileTransactions), kept apart so the two components do not import each other.
+// Row helpers shared by the ledger's table, its phone list and the search.
 
 import { fmtAnchor, fmtCur, fmtDate } from '@/lib/format';
 import { fmtOriginal } from '@/lib/foreign-currencies';
@@ -18,6 +17,11 @@ export function rowLabelFor(tx: SerializedTx): string {
 /** The unsigned amount a row leads with: what was paid, in the currency it was paid in. */
 export function paidAmountText(tx: Pick<SerializedTx, 'amount' | 'currency' | 'original'>): string {
   return tx.original ? fmtOriginal(tx.original) : fmtCur(Math.abs(tx.amount), tx.currency as Currency);
+}
+
+/** A row's value in the main currency, or that there is no rate for it: never a zero. */
+export function convertedText(value: number | null, anchor: string, prefix = '≈ '): string {
+  return value === null ? 'No rate' : `${prefix}${fmtAnchor(Math.abs(value), anchor)}`;
 }
 
 /** Whether a row matches the search box: description, category name, note or what a converted row was paid in. An empty query matches all. */

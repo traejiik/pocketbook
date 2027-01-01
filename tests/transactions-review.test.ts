@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,7 +16,6 @@ vi.mock('@/server-actions/export', () => ({ exportTransactionsCsv: vi.fn() }))
 
 const { ReviewBar } = await import('@/components/transactions/ReviewBar')
 const { matchesReviewFilter, rowLabelFor } = await import('@/components/transactions/rows')
-const { TransactionSearchFrame } = await import('@/components/transactions/MobileTransactions')
 const { ruleOfferFor } = await import('@/lib/categorise/sheet')
 
 const lidl = {
@@ -68,28 +69,33 @@ describe('ReviewBar', () => {
     expect(renderToStaticMarkup(createElement(ReviewBar, { ...props, count: 0, active: false }))).toBe('')
   })
 
-  it('offers Review, then Show all and Mark all reviewed once on', () => {
-    const off = renderToStaticMarkup(createElement(ReviewBar, { ...props, count: 3, active: false }))
-    expect(off).toContain('3 to review')
-    expect(off).toContain('aria-pressed="false"')
-    expect(off).toContain('>Review<')
-    expect(off).not.toContain('Mark all reviewed')
+  const render = (count: number, active: boolean) => renderToStaticMarkup(createElement(ReviewBar, { ...props, count, active }))
+  const words = (html: string) => html.replace(/<[^>]+>/g, '')
 
-    const on = renderToStaticMarkup(createElement(ReviewBar, { ...props, count: 3, active: true }))
-    expect(on).toContain('aria-pressed="true"')
-    expect(on).toContain('Show all')
-    expect(on).toContain('Mark all reviewed')
+  it('says how many need a look and why', () => {
+    expect(words(render(3, false))).toBe('3 transactions need a review. The category was guessed or the amount was converted.Review')
+    expect(words(render(1, false))).toContain('1 transaction needs a review.')
+    expect(render(3, false)).toContain('aria-pressed="false"')
+    expect(render(3, false)).not.toContain('Mark all reviewed')
   })
 
-  it('sits under the controls row of the search frame', () => {
-    const html = renderToStaticMarkup(createElement(TransactionSearchFrame, {
-      q: '', setSearch: () => {}, searchGroups: [], searchCount: 0, toHuf: () => 0, anchorCurrency: 'HUF',
-      monthLabel: 'December 2026', onRowClick: () => {}, closedControls: () => createElement('span', null, 'controls'),
-      ledger: createElement('span', null, 'ledger'),
-      afterControls: createElement(ReviewBar, { ...props, count: 1, active: false }),
-    }))
-    expect(html.indexOf('controls')).toBeLessThan(html.indexOf('1 to review'))
-    expect(html.indexOf('1 to review')).toBeLessThan(html.indexOf('ledger'))
+  it('offers Show all and Mark all reviewed once on', () => {
+    const on = render(3, true)
+    expect(words(on)).toContain('Showing the 3 transactions to review.')
+    expect(on).toContain('aria-pressed="true"')
+    expect(on).toContain('Mark all reviewed')
+    expect(on).toContain('Show all')
+  })
+
+  it('sits under the toolbar and above the ledger', () => {
+    const view = readFileSync(path.resolve(__dirname, '../components/transactions/TransactionsView.tsx'), 'utf8')
+    expect(view.indexOf('<LedgerToolbar')).toBeLessThan(view.indexOf('<ReviewBar'))
+    expect(view.indexOf('<ReviewBar')).toBeLessThan(view.indexOf('<LedgerTable'))
+  })
+
+  it('clears the other filters when turned on, so the count it names is what shows', () => {
+    const view = readFileSync(path.resolve(__dirname, '../components/transactions/TransactionsView.tsx'), 'utf8')
+    expect(view).toContain('if (!reviewOnly) showEverything();')
   })
 })
 

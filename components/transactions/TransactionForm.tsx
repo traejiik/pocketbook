@@ -12,6 +12,7 @@ import { deleteTransaction, type TxInput } from '@/server-actions/transactions';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
 import { useIsMobile } from '@/lib/hooks/use-is-mobile';
 import { cn } from '@/lib/utils';
+import type { AnchorRates, Currency } from '@/lib/fx';
 import { fmtOriginal, fmtOriginalRate } from '@/lib/foreign-currencies';
 import { dayKeyOf, fmtAnchor, fmtDate, todayIso } from '@/lib/format';
 import { hasUnsavedInput } from '@/lib/forms/unsaved';
@@ -95,7 +96,8 @@ export interface SerializedRecurringRule {
 interface TransactionFormProps {
   categories: SerializedCategory[];
   recurringRules: SerializedRecurringRule[];
-  fxRates: { USD: number; EUR: number; GBP: number };
+  /** To the main currency; a currency without a rate is absent. */
+  rates: AnchorRates;
   /**
    * Called by parent so it can dispatch optimistic update + server action together.
    * `ruleOffer` is set when an edit moved the transaction to another category and
@@ -132,7 +134,7 @@ function valuesOf(tx: EditingTx): FormValues {
 export function TransactionForm({
   categories,
   recurringRules,
-  fxRates,
+  rates,
   onFormSubmit,
   deleteConfirmOpen,
   setDeleteConfirmOpen,
@@ -281,18 +283,14 @@ export function TransactionForm({
   }
 
   const amtNum = parseAmountInput(amtStr);
-  const rate =
-    currency === 'USD' ? fxRates.USD
-    : currency === 'EUR' ? fxRates.EUR
-    : currency === 'GBP' ? fxRates.GBP
-    : 1;
+  const rate = rates[currency];
 
-  // Pot balances are in the anchor. The client only has HUF rates, so the check
-  // runs when the amount can be put in the anchor; the server always re-checks.
-  const toAnchorAmount = (n: number, cur: string) =>
-    cur === anchorCurrency ? n
-    : anchorCurrency === 'HUF' ? n * (cur === 'USD' ? fxRates.USD : cur === 'EUR' ? fxRates.EUR : cur === 'GBP' ? fxRates.GBP : 1)
-    : null;
+  // Pot balances are in the main currency, so the check runs only when the amount
+  // has a rate; the server always checks again.
+  const toAnchorAmount = (n: number, cur: string) => {
+    const r = rates[cur as Currency];
+    return r === undefined ? null : n * r;
+  };
   const anchorAmount = toAnchorAmount(amtNum, currency);
   const potName = eligibleCategories.find(c => c.id === categoryId)?.name ?? '';
   const pot = (() => {
@@ -301,7 +299,9 @@ export function TransactionForm({
     // Editing: judge the pot as if this row were not there yet.
     if (editingTx && editingTx.categoryId === categoryId) {
       const own = toAnchorAmount(Math.abs(editingTx.amount), editingTx.currency);
-      if (own !== null) available += editingTx.type === 'WITHDRAWAL' ? own : editingTx.type === 'SAVINGS' ? -own : 0;
+      // Without a rate its share of the pot is unknown, and so is what is left.
+      if (own === null) return null;
+      available += editingTx.type === 'WITHDRAWAL' ? own : editingTx.type === 'SAVINGS' ? -own : 0;
     }
     return potLine({ type: isWithdrawal ? 'WITHDRAWAL' : 'SAVINGS', pot: potName, available, requested: anchorAmount });
   })();
@@ -442,10 +442,10 @@ export function TransactionForm({
                     Converted from <span className="text-foreground">{fmtOriginal(editingTx.original)}</span> at 1 {editingTx.original.currency} = {fmtOriginalRate(editingTx.amount, editingTx.original)} {editingTx.currency}
                   </div>
                 )}
-                {currency !== anchorCurrency && anchorAmount !== null && (
+                {currency !== anchorCurrency && anchorAmount !== null && rate !== undefined && (
                   <div>
                     {amtNum > 0 && <><span className="text-foreground">≈ {fmtAnchor(anchorAmount, anchorCurrency)}</span> at </>}
-                    1 {currency} = {rate.toFixed(2)} {anchorCurrency}
+                    1 {currency} = {fmtOriginalRate(rate, { amount: 1, currency })} {anchorCurrency}
                   </div>
                 )}
                 {pot && (

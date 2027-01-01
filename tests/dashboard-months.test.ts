@@ -105,4 +105,10 @@ describe('getDashboardMonths', () => {
     expect(month.unconvertible).toBe(2)
     expect(month.expense).toBe(0)
   })
+
+  it('counts every row of the month, with a rate or without', async () => {
+    ledger(row('2026-06-02', 1000), row('2026-06-03', 5, 'EXPENSE', 'XXX'))
+    const [june] = await getDashboardMonths(1)
+    expect(june).toMatchObject({ rows: 2, unconvertible: 1 })
+  })
 })

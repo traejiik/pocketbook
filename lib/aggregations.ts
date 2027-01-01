@@ -73,7 +73,7 @@ async function kpisForRange(start: Date, end: Date) {
   const net = income - expense - savings - setAside;
   const incomeUsedPct = income > 0 ? Math.max(0, Math.round(((expense + savings + setAside) / income) * 100)) : 0;
 
-  return { income, expense, savings, withdrawn, setAside, net, incomeUsedPct, unconvertibleCount };
+  return { income, expense, savings, withdrawn, setAside, net, incomeUsedPct, unconvertibleCount, rows: txs.length };
 }
 
 // `monthKey` is a `YYYY-MM` string (e.g. AiInsight.monthCovered). Boundaries are
@@ -100,7 +100,7 @@ function utcMonthStart(now: Date, offset: number): Date {
 // cached callback would freeze the current month into the entry.
 // Tagged with `categories` because `includeInSavings` splits savings from jars.
 const cachedKpisForRange = cachedAggregation(
-  ['kpis-for-range-v3'],
+  ['kpis-for-range-v4'],
   [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx],
   (startIso: string, endIso: string) => kpisForRange(new Date(startIso), new Date(endIso)),
 );
@@ -658,6 +658,7 @@ export const getDashboardMonths = cache(async (count: number): Promise<Dashboard
       balanceNet,
       categories,
       unconvertible: kpis.unconvertibleCount + unconvertibleCount,
+      rows: kpis.rows,
     };
   }));
 });

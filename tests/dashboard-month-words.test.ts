@@ -4,10 +4,10 @@ import { isQuiet, monthChips, monthName, spendingRows, type DashboardMonth } fro
 const cat = (name: string, value: number) => ({ categoryId: name.toLowerCase(), name, color: '#3FA66B', value })
 const december: DashboardMonth = {
   key: '2026-12', income: 940_000, expense: 491_607, savings: 150_000, setAside: 0, net: 298_393,
-  incomeUsedPct: 68, balance: 2_245_908, balanceNet: 298_393, unconvertible: 0,
+  incomeUsedPct: 68, balance: 2_245_908, balanceNet: 298_393, unconvertible: 0, rows: 27,
   categories: [cat('Rent', 210_000), cat('Groceries', 86_900)],
 }
-const nothing = { ...december, income: 0, expense: 0, savings: 0, net: 0, incomeUsedPct: 0, categories: [] }
+const nothing = { ...december, income: 0, expense: 0, savings: 0, net: 0, incomeUsedPct: 0, categories: [], rows: 0 }
 /** Amounts are grouped with no-break spaces. */
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ')
 const chips = (m: DashboardMonth, anchor = 'HUF') =>
@@ -21,10 +21,10 @@ describe('the words under the four figures', () => {
   })
 
   it('never divides by an income that is not there', () => {
-    expect(chips({ ...nothing, expense: 5_000, net: -5_000 })).toEqual({
+    expect(chips({ ...nothing, rows: 1, expense: 5_000, net: -5_000 })).toEqual({
       income: 'No income yet', expense: 'No income yet', savings: 'No income yet', net: 'More out than in',
     })
-    expect(JSON.stringify(chips({ ...nothing, savings: -5_000, net: 5_000 }))).not.toMatch(/NaN|Infinity/)
+    expect(JSON.stringify(chips({ ...nothing, rows: 1, savings: -5_000, net: 5_000 }))).not.toMatch(/NaN|Infinity/)
   })
 
   it('says nothing has happened yet', () => {
@@ -35,9 +35,18 @@ describe('the words under the four figures', () => {
   it('explains money moved into or out of a jar under Net', () => {
     expect(chips({ ...december, setAside: 20_000 }).net).toBe('20 000 Ft into jars')
     expect(chips({ ...december, setAside: -20_000 }).net).toBe('20 000 Ft out of jars')
-    const onlyJar = { ...nothing, setAside: 20_000, net: -20_000 }
+    const onlyJar = { ...nothing, rows: 1, setAside: 20_000, net: -20_000 }
     expect(isQuiet(onlyJar)).toBe(false)
     expect(chips(onlyJar).net).toBe('20 000 Ft into jars')
+  })
+
+  it('keeps the cents of a jar in a currency that has them, so the figures add up', () => {
+    expect(monthChips({ ...december, setAside: 12.5 }, 'EUR').net).toBe('€12.50 into jars')
+  })
+
+  it('is not quiet when there are rows, even if they come to nothing or have no rate', () => {
+    expect(isQuiet({ ...nothing, rows: 1, unconvertible: 1 })).toBe(false)
+    expect(isQuiet(nothing)).toBe(true)
   })
 
   it('does not call money taken out of savings a share of income', () => {

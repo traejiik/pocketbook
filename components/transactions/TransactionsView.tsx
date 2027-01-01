@@ -1,33 +1,38 @@
 'use client';
 
-import { useState, useOptimistic, startTransition, useTransition, useMemo, useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useOptimistic, useState, startTransition, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { SearchIcon, ChevronRightIcon, ChevronDownIcon, RepeatIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { notify } from '@/lib/ui-notify';
 import type { TransactionSource } from '@prisma/client';
 import { markReviewed, upsertTransaction, type TxInput } from '@/server-actions/transactions';
 import { createRuleFromDescription } from '@/server-actions/category-rules';
-import type { RuleOffer } from '@/lib/categorise/sheet';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
-import { fmtAnchor, fmtDate, dayOfWeek, monthKeyOf, shiftMonthKey } from '@/lib/format';
-import { cn } from '@/lib/utils';
-import { Segmented } from '@/components/ui/segmented';
-import { CalmCard } from '@/components/finance/CalmCard';
-import { CategoryAvatar } from '@/components/finance/CategoryAvatar';
-import { MonthNetStrip } from '@/components/transactions/MonthNetStrip';
-import { ReviewBar, ReviewDot, WalletMark } from '@/components/transactions/ReviewBar';
+import { CategoryList } from '@/components/transactions/CategoryList';
+import { ExportTransactionsButton } from '@/components/transactions/ExportTransactionsDialog';
+import { LedgerEmpty } from '@/components/transactions/LedgerEmpty';
+import { LedgerList } from '@/components/transactions/LedgerList';
+import type { TxGroup } from '@/components/transactions/LedgerRow';
+import { LedgerTable } from '@/components/transactions/LedgerTable';
+import { FilterChips, LedgerToolbar } from '@/components/transactions/LedgerToolbar';
+import { ReviewBar } from '@/components/transactions/ReviewBar';
 import { RuleOfferToast, RuleSavedMessage } from '@/components/transactions/RuleOfferToast';
-import { ConvertedDot } from '@/components/transactions/ConvertedDot';
-import { NoteMark } from '@/components/transactions/NoteMark';
-import { matchesReviewFilter, matchesSearch, paidAmountText, rowLabelFor } from '@/components/transactions/rows';
-import { MobileTransactions, TransactionSearchFrame } from '@/components/transactions/MobileTransactions';
-import { PaginationControls } from '@/components/ui/pagination';
+import { matchesReviewFilter, matchesSearch } from '@/components/transactions/rows';
+import { StatementTop } from '@/components/transactions/StatementTop';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
+import { TransactionSearch } from '@/components/transactions/TransactionSearch';
+import { buttonVariants } from '@/components/ui/button';
+import { PaginationControls } from '@/components/ui/pagination';
+import type { RuleOffer } from '@/lib/categorise/sheet';
 import type { OriginalMoney } from '@/lib/foreign-currencies';
-import { balanceContribution, toHUF } from '@/lib/transactions/anchor';
-import { isSavingsType, matchesTypeFilter, parseTypeFilter, signedForType, typeGlyph, type TxType, type TxTypeFilter } from '@/lib/transactions/type';
+import { shiftMonthKey } from '@/lib/format';
+import type { AnchorRates } from '@/lib/fx';
+import { anchorValue } from '@/lib/transactions/anchor';
+import { ledgerHeading, ledgerTotal, monthTitle, spendingByCategory, trendDays, trendSteps, withSavedRow } from '@/lib/transactions/ledger';
+import { dropLedgerMove, goToLedgerMonth, setLedgerParam, settleLedgerMove } from '@/lib/transactions/query';
+import { matchesTypeFilter, parseTypeFilter, signedForType, type TxType } from '@/lib/transactions/type';
+import { notify } from '@/lib/ui-notify';
+import { cn } from '@/lib/utils';
 
 export interface SerializedTx {
   id: string;
@@ -37,7 +42,7 @@ export interface SerializedTx {
   amount: number; // signed — negative for EXPENSE/SAVINGS, positive for INCOME/WITHDRAWAL
   // Frozen anchor value (signed), using the rate locked when the row was logged.
   // Absent on optimistic rows not yet round-tripped → falls back to a live rate.
-  amountAnchor?: number;
+  amountAnchor?: number | null;
   currency: string;
   /** What was paid, when the ingest converted it to `amount`. */
   original?: OriginalMoney | null;
@@ -54,25 +59,7 @@ export interface SerializedTx {
   needsReview?: boolean;
 }
 
-type TypeFilter = TxTypeFilter;
-interface TxGroup {
-  date: string;
-  items: SerializedTx[];
-}
-
-interface TransactionsViewProps {
-  transactions: SerializedTx[];
-  categories: SerializedCategory[];
-  recurringRules: SerializedRecurringRule[];
-  fxRates: { USD: number; EUR: number; GBP: number };
-  monthLabel: string;
-  currentMonthISO: string;
-  anchorCurrency?: string;
-  /** What this month opened with (carry-over), or null when unavailable. */
-  openingBalance?: number | null;
-}
-
-// Pre-sorted (newest-first) list → ordered date groups.
+// Newest-first rows, one group per day.
 function buildGroups(list: SerializedTx[]): TxGroup[] {
   const groups: TxGroup[] = [];
   for (const t of list) {
@@ -83,21 +70,6 @@ function buildGroups(list: SerializedTx[]): TxGroup[] {
   return groups;
 }
 
-function amountColor(type: SerializedTx['type']): string {
-  return type === 'INCOME' ? 'hsl(var(--income))'
-    : isSavingsType(type) ? 'hsl(var(--savings))'
-    : 'hsl(var(--expense))';
-}
-
-function amountSign(type: SerializedTx['type']): string {
-  return typeGlyph(type);
-}
-
-// Below xl the wide fixed columns would leave the description no room beside the
-// 224px sidebar, so they are narrower there.
-const DESKTOP_GRID =
-  'grid-cols-[64px_minmax(0,1fr)_140px_136px_100px_20px] xl:grid-cols-[110px_1fr_220px_150px_130px_36px]';
-const TABLET_GRID = 'grid-cols-[80px_1fr_190px_130px]';
 // After an edit moves a merchant to another category, offer to make it stick.
 // Nothing is saved unless the action is pressed.
 function offerRule(offer: RuleOffer, category: SerializedCategory) {
@@ -126,71 +98,65 @@ export function TransactionsView({
   transactions,
   categories,
   recurringRules,
-  fxRates,
-  monthLabel,
-  currentMonthISO,
-  anchorCurrency = 'HUF',
-  openingBalance = null,
-}: TransactionsViewProps) {
+  rates,
+  monthKey,
+  today,
+  anchorCurrency,
+}: {
+  transactions: SerializedTx[];
+  categories: SerializedCategory[];
+  recurringRules: SerializedRecurringRule[];
+  rates: AnchorRates;
+  /** The month on the page, `YYYY-MM`. */
+  monthKey: string;
+  /** Today on the server, `YYYY-MM-DD`, so the first paint and the browser agree. */
+  today: string;
+  anchorCurrency: string;
+}) {
   const { openEdit } = useTransactionSheet();
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const thisMonthISO = monthKeyOf(new Date());
-  const isCurrentMonth = currentMonthISO === thisMonthISO;
-
-  const navigateMonth = useCallback(
-    (direction: 'prev' | 'next') => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set('month', shiftMonthKey(currentMonthISO, direction === 'prev' ? -1 : 1));
-      router.push(`/transactions?${params.toString()}`);
-    },
-    [currentMonthISO, router, searchParams],
-  );
-
-  const urlQuery = searchParams.get('q') ?? '';
-  const [search, setSearch] = useState(urlQuery);
-
-  // Closing the mobile/tablet search drops `?q=`, so searching the same term again
-  // from the header is a new URL and reopens the results.
-  const clearUrlQuery = useCallback(() => {
-    if (!searchParams.has('q')) return;
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete('q');
-    const rest = params.toString();
-    router.replace(rest ? `/transactions?${rest}` : '/transactions', { scroll: false });
-  }, [router, searchParams]);
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>(() => {
-    return parseTypeFilter(searchParams.get('type'));
-  });
-
-  useEffect(() => {
-    const q = searchParams.get('q') ?? '';
-    setSearch(q);
-    setTypeFilter(parseTypeFilter(searchParams.get('type')));
-  }, [searchParams]);
-
-  const [catFilter, setCatFilter] = useState('all');
+  // Both filters are read from the address; there is no second copy to keep in step.
+  const query = searchParams.get('q') ?? '';
+  const type = parseTypeFilter(searchParams.get('type'));
+  const [categoryId, setCategoryId] = useState<string | null>(null);
   const [reviewFilter, setReviewFilter] = useState(false);
+  const [page, setPage] = useState(1);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
-  // Client-side pagination (20/page). Reset to the first page whenever the
-  // filtered set changes underneath us — month nav, search, or type/category.
-  const [page, setPage] = useState(1);
-  useEffect(() => {
+  // Another month starts over, except for the search and type, which are in the address.
+  // Any other choice goes back to the first page.
+  const [shownMonth, setShownMonth] = useState(monthKey);
+  if (shownMonth !== monthKey) {
+    setShownMonth(monthKey);
+    setCategoryId(null);
+    setReviewFilter(false);
+  }
+  const filters = [monthKey, query, type, categoryId, reviewFilter].join('\n');
+  const [pagedFilters, setPagedFilters] = useState(filters);
+  if (pagedFilters !== filters) {
+    setPagedFilters(filters);
     setPage(1);
-  }, [search, typeFilter, catFilter, reviewFilter, currentMonthISO]);
+  }
+
+  const goToMonth = (delta: 1 | -1) => goToLedgerMonth(shiftMonthKey(monthKey, delta), (href) => router.push(href));
+  useEffect(settleLedgerMove, [monthKey, searchParams]);
+  useEffect(() => {
+    window.addEventListener('popstate', dropLedgerMove);
+    return () => {
+      window.removeEventListener('popstate', dropLedgerMove);
+      dropLedgerMove();
+    };
+  }, []);
 
   // Optimistic layer — new/edited rows appear instantly before the server round-trip
   const [optimisticTxs, addOptimistic] = useOptimistic(
     transactions,
     (state: SerializedTx[], newTx: SerializedTx) => {
-      const without = state.filter(t => t.id !== newTx.id);
       // The sheet cannot change what was paid, so an edited row keeps it.
       const original = state.find(t => t.id === newTx.id)?.original ?? null;
-      return [{ ...newTx, original }, ...without].sort(
-        (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
-      );
+      return withSavedRow(state, { ...newTx, original }, monthKey);
     },
   );
 
@@ -251,85 +217,30 @@ export function TransactionsView({
     });
   }, [reviewIds, optimisticTxs, addOptimistic]);
 
-  const reviewBar = (
-    <ReviewBar
-      count={reviewIds.length}
-      active={reviewOnly}
-      onToggle={() => setReviewFilter(v => !v)}
-      onMarkAll={markAllReviewed}
-      pending={reviewPending}
-    />
-  );
+  const value = useCallback((t: SerializedTx) => anchorValue(t, rates), [rates]);
+  const spending = useMemo(() => spendingByCategory(optimisticTxs, value), [optimisticTxs, value]);
+  // A category whose last expense was deleted or moved is no longer in the list.
+  const category = spending.find(c => c.id === categoryId) ?? null;
 
-  // Desktop keeps the inline search field, so its ledger filters by query.
+  // The one filtered list: the figure, the trend, the count and the ledger all come from it.
   const filtered = useMemo(() => {
-    return optimisticTxs.filter(t => {
-      if (!matchesReviewFilter(t, reviewOnly)) return false;
-      if (!matchesTypeFilter(t.type, typeFilter)) return false;
-      if (catFilter !== 'all' && t.categoryId !== catFilter) return false;
-      return matchesSearch(t, search);
-    });
-  }, [optimisticTxs, search, typeFilter, catFilter, reviewOnly]);
+    const q = query.trim();
+    return optimisticTxs.filter(t =>
+      matchesReviewFilter(t, reviewOnly)
+      && matchesTypeFilter(t.type, type)
+      && (!category || t.categoryId === category.id)
+      && matchesSearch(t, q));
+  }, [optimisticTxs, query, type, category, reviewOnly]);
 
-  const desktopTotalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const desktopPage = Math.min(page, desktopTotalPages);
-  const groups = useMemo(
-    () => buildGroups(filtered.slice((desktopPage - 1) * PAGE_SIZE, desktopPage * PAGE_SIZE)),
-    [filtered, desktopPage],
-  );
+  const savings = type === 'SAVINGS';
+  const { total, missing } = ledgerTotal(filtered, value, savings);
+  const { days, length } = trendDays(monthKey, today, filtered);
+  const steps = trendSteps(filtered, value, savings, days);
+  const title = monthTitle(monthKey, today);
 
-  const net = useMemo(
-    () => filtered.reduce((sum, t) => sum + toHUF(t, fxRates), 0),
-    [filtered, fxRates],
-  );
-
-  // Month-to-month carry-over: the month-end running balance. A property of the
-  // month, not of the filters, so it sums every row rather than `filtered`, and
-  // skips categories excluded from the balance. Shown beside Net on the desktop
-  // strip only.
-  const balance = useMemo(
-    () =>
-      openingBalance === null
-        ? null
-        : openingBalance + optimisticTxs.reduce((sum, t) => sum + balanceContribution(t, fxRates), 0),
-    [openingBalance, optimisticTxs, fxRates],
-  );
-
-  // Mobile/tablet base ledgers ignore the search query (search is a separate overlay);
-  // it still respects the type + category filters.
-  const mobileBaseList = useMemo(
-    () => optimisticTxs.filter(t => {
-      if (!matchesReviewFilter(t, reviewOnly)) return false;
-      if (!matchesTypeFilter(t.type, typeFilter)) return false;
-      if (catFilter !== 'all' && t.categoryId !== catFilter) return false;
-      return true;
-    }),
-    [optimisticTxs, typeFilter, catFilter, reviewOnly],
-  );
-  const baseTotalPages = Math.max(1, Math.ceil(mobileBaseList.length / PAGE_SIZE));
-  const basePage = Math.min(page, baseTotalPages);
-  const mobileBaseGroups = useMemo(
-    () => buildGroups(mobileBaseList.slice((basePage - 1) * PAGE_SIZE, basePage * PAGE_SIZE)),
-    [mobileBaseList, basePage],
-  );
-  const mobileNet = useMemo(
-    () => mobileBaseList.reduce((sum, t) => sum + toHUF(t, fxRates), 0),
-    [mobileBaseList, fxRates],
-  );
-
-  // Mobile/tablet search overlay matches the query across *all* types (prototype behaviour).
-  const mobileSearchList = useMemo(() => {
-    if (!search) return [];
-    return optimisticTxs.filter(t => matchesSearch(t, search));
-  }, [optimisticTxs, search]);
-  const mobileSearchGroups = useMemo(() => buildGroups(mobileSearchList), [mobileSearchList]);
-
-  const toHuf = useCallback((tx: SerializedTx) => toHUF(tx, fxRates), [fxRates]);
-
-  const catOptions = useMemo(
-    () => [{ id: 'all', name: 'All categories', color: '', kind: 'EXPENSE' as const }, ...categories],
-    [categories],
-  );
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const shownPage = Math.min(page, totalPages);
+  const groups = buildGroups(filtered.slice((shownPage - 1) * PAGE_SIZE, shownPage * PAGE_SIZE));
 
   const handleRowClick = useCallback(
     (tx: SerializedTx) => {
@@ -353,335 +264,117 @@ export function TransactionsView({
     [openEdit],
   );
 
-  function resetFilters() {
-    setSearch('');
-    setTypeFilter('all');
-    setCatFilter('all');
+  const clearFilters = () => {
+    setLedgerParam('type', null);
+    setCategoryId(null);
     setReviewFilter(false);
-  }
+  };
+  const showEverything = () => {
+    setLedgerParam('q', null);
+    clearFilters();
+  };
+  const toggleReview = () => {
+    // The alert counts the whole month, so another filter would hide some of what it names.
+    if (!reviewOnly) showEverything();
+    setReviewFilter(!reviewOnly);
+  };
 
-  const typeOptions = [
-    { label: 'All', value: 'all' as TypeFilter },
-    { label: 'Income', value: 'INCOME' as TypeFilter },
-    { label: 'Expense', value: 'EXPENSE' as TypeFilter },
-    { label: 'Savings', value: 'SAVINGS' as TypeFilter },
-  ];
-
-  const emptyState = (
-    <div className="px-6 py-12 text-center text-[12.5px] text-muted-foreground">
-      No transactions match.
-      <button
-        type="button"
-        onClick={resetFilters}
-        className="block mx-auto mt-3 text-[12px] text-foreground/80 hover:text-foreground underline underline-offset-2"
-      >
-        Reset filters
-      </button>
-    </div>
-  );
+  const ledger = { value, anchor: anchorCurrency, onRow: handleRowClick };
+  const anyInMonth = optimisticTxs.length > 0;
+  const restricted = type !== 'all' || category !== null || reviewOnly;
 
   return (
-    <div className="px-4 lg:px-7 pb-9 pt-1 max-w-[1320px] mx-auto">
-      {/* ─────────── Mobile (<md) ─────────── */}
-      <div className="motion-rise md:hidden">
-        <MobileTransactions
-          baseGroups={mobileBaseGroups}
-          baseCount={mobileBaseList.length}
-          mobileNet={mobileNet}
-          searchGroups={mobileSearchGroups}
-          searchCount={mobileSearchList.length}
-          q={search}
-          setSearch={setSearch}
-          filter={typeFilter}
-          setTypeFilter={setTypeFilter}
-          monthLabel={monthLabel}
-          urlQuery={urlQuery}
-          onSearchClosed={clearUrlQuery}
-          onPrev={() => navigateMonth('prev')}
-          onNext={() => navigateMonth('next')}
-          isCurrentMonth={isCurrentMonth}
-          anchorCurrency={anchorCurrency}
-          toHuf={toHuf}
-          onRowClick={handleRowClick}
-          page={basePage}
-          totalPages={baseTotalPages}
-          onPageChange={setPage}
-          reviewBar={reviewBar}
-        />
-      </div>
+    <>
+      <StatementTop
+        monthName={title}
+        monthKey={monthKey}
+        isCurrentMonth={monthKey >= today.slice(0, 7)}
+        onPrev={() => goToMonth(-1)}
+        onNext={() => goToMonth(1)}
+        heading={ledgerHeading({ category: category?.name ?? null, type, reviewing: reviewOnly, query })}
+        total={total}
+        missing={missing}
+        count={filtered.length}
+        savings={savings}
+        steps={steps}
+        length={length}
+        anchor={anchorCurrency}
+      />
 
-      {/* ─────────── Tablet (md–lg) ─────────── */}
-      <div className="motion-rise hidden md:block lg:hidden md:max-w-[920px] md:mx-auto">
-        <TransactionSearchFrame
-          className="space-y-5"
-          q={search}
-          setSearch={setSearch}
-          searchGroups={mobileSearchGroups}
-          searchCount={mobileSearchList.length}
-          toHuf={toHuf}
-          anchorCurrency={anchorCurrency}
-          monthLabel={monthLabel}
-          urlQuery={urlQuery}
-          onSearchClosed={clearUrlQuery}
-          onRowClick={handleRowClick}
-          afterControls={reviewBar}
-          closedControls={(searchButton) => (
-            <div className="flex h-full items-center gap-2">
-              {searchButton}
-              <div className="flex-1 min-w-0">
-                <Segmented size="lg" fullWidth options={typeOptions} value={typeFilter} onChange={setTypeFilter} />
-              </div>
-              <MonthNetStrip
-                size="md"
-                className="shrink-0"
-                monthLabel={monthLabel}
-                onPrev={() => navigateMonth('prev')}
-                onNext={() => navigateMonth('next')}
-                isCurrentMonth={isCurrentMonth}
-                net={mobileNet}
-                anchorCurrency={anchorCurrency}
+      <div className="relative bg-background max-md:-mt-[30px] max-md:rounded-t-[30px]">
+        <div className="motion-rise mx-auto max-w-[1320px] px-5 pt-[26px] pb-9 md:px-7 md:pt-7">
+          <TransactionSearch
+            query={query}
+            onValue={(q) => setLedgerParam('q', q)}
+            monthName={title}
+            count={filtered.length}
+            results={filtered.length === 0 ? (
+              <LedgerEmpty
+                monthName={title}
+                anyInMonth={anyInMonth}
+                onShowAll={restricted ? clearFilters : undefined}
+                showAll={`Search all of ${title}`}
               />
-            </div>
-          )}
-          ledger={(
-            <>
-              <CalmCard className="overflow-hidden">
-                <div className={cn('grid gap-4 items-center px-5 h-10 text-[11px] mono uppercase tracking-[0.12em] text-muted-foreground border-b border-border/45', TABLET_GRID)} aria-hidden="true">
-                  <span>Date</span>
-                  <span>Description</span>
-                  <span>Category</span>
-                  <span className="text-right">Amount</span>
-                </div>
-
-                {mobileBaseList.length === 0 ? emptyState : mobileBaseGroups.map(g => (
-                  <div key={g.date}>
-                    <div className="flex items-center justify-between px-5 py-2 bg-secondary/50 border-t border-border/35">
-                      <span className="mono text-[10.5px] tracking-[0.1em] text-muted-foreground uppercase">
-                        {fmtDate(g.date)} · {dayOfWeek(g.date)}
-                      </span>
-                      <span className="mono text-[10.5px] text-muted-foreground">
-                        {g.items.length} item{g.items.length === 1 ? '' : 's'}
-                      </span>
-                    </div>
-
-                    {g.items.map(tx => {
-                      const isOptimistic = tx.id.startsWith('optimistic-');
-                      const isFx = tx.original != null || tx.currency !== anchorCurrency;
-                      return (
-                        <button
-                          key={tx.id}
-                          type="button"
-                          aria-label={rowLabelFor(tx)}
-                          onClick={() => handleRowClick(tx)}
-                          disabled={isOptimistic}
-                          className={cn(
-                            'w-full grid gap-4 items-center px-5 py-3 border-t border-border/35 text-left active:bg-accent/40 hover:bg-accent/40 transition-colors',
-                            TABLET_GRID,
-                            isOptimistic && 'opacity-60 pointer-events-none',
-                          )}
-                        >
-                          <span className="mono text-[12px] text-muted-foreground tabular">{fmtDate(tx.date, { short: true })}</span>
-
-                          <span className="flex items-center gap-2.5 min-w-0">
-                            <CategoryAvatar name={tx.category.name} color={tx.category.color} size={32} />
-                            <span className="min-w-0 flex items-center gap-1.5">
-                              {tx.needsReview && <ReviewDot />}
-                              <span className="text-[13.5px] font-medium truncate">{tx.description}</span>
-                              {tx.note && <NoteMark note={tx.note} />}
-                              {tx.recurringRuleId && <RepeatIcon className="w-3 h-3 text-muted-foreground/50 shrink-0" />}
-                              {tx.source === 'WALLET' && <WalletMark />}
-                            </span>
-                          </span>
-
-                          <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground min-w-0">
-                            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: tx.category.color }} />
-                            <span className="truncate">{tx.category.name}</span>
-                          </span>
-
-                          <span className="text-right">
-                            <span className="block tabular text-[13.5px] font-medium" style={{ color: amountColor(tx.type) }}>
-                              {amountSign(tx.type)}{paidAmountText(tx)}
-                            </span>
-                            {isFx && (
-                              <span className="flex items-center justify-end gap-1.5 tabular text-[10.5px] text-muted-foreground mt-0.5">
-                                {tx.original && <ConvertedDot />}
-                                ≈ {fmtAnchor(Math.abs(toHUF(tx, fxRates)), anchorCurrency)}
-                              </span>
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </CalmCard>
-
-              <div className="mono text-[11.5px] text-muted-foreground px-0.5">
-                {mobileBaseList.length} transaction{mobileBaseList.length === 1 ? '' : 's'}
+            ) : <LedgerList {...ledger} groups={buildGroups(filtered)} />}
+            controls={(searchButton) => (
+              <LedgerToolbar
+                type={type}
+                onType={(t) => setLedgerParam('type', t === 'all' ? null : t)}
+                searchButton={searchButton}
+              />
+            )}
+          >
+            <FilterChips
+              category={category?.name ?? null}
+              onClearCategory={() => setCategoryId(null)}
+              query={query}
+              onClearQuery={() => setLedgerParam('q', null)}
+            />
+            <ReviewBar
+              className="mb-3"
+              count={reviewIds.length}
+              active={reviewOnly}
+              onToggle={toggleReview}
+              onMarkAll={markAllReviewed}
+              pending={reviewPending}
+            />
+            <div className={cn('grid items-start', spending.length > 0 && 'wide:grid-cols-[minmax(0,1fr)_300px] wide:gap-8')}>
+              <div className="min-w-0">
+                {filtered.length === 0 ? (
+                  <LedgerEmpty monthName={title} anyInMonth={anyInMonth} onShowAll={showEverything} />
+                ) : (
+                  <>
+                    <LedgerTable {...ledger} groups={groups} className="hidden md:block" />
+                    <LedgerList {...ledger} groups={groups} className="md:hidden" />
+                  </>
+                )}
+                <PaginationControls page={shownPage} totalPages={totalPages} onChange={setPage} className="mt-6" />
+                <ExportTransactionsButton className={cn(buttonVariants({ variant: 'surface' }), 'mt-4 w-full md:hidden')} />
               </div>
-
-              <PaginationControls page={basePage} totalPages={baseTotalPages} onChange={setPage} className="mt-1" />
-            </>
-          )}
-        />
-      </div>
-
-      {/* ─────────── Desktop (lg+) ─────────── */}
-      <div className="motion-rise hidden lg:block">
-        <TransactionSearchFrame
-          className="space-y-4"
-          q={search}
-          setSearch={setSearch}
-          searchGroups={mobileSearchGroups}
-          searchCount={mobileSearchList.length}
-          toHuf={toHuf}
-          anchorCurrency={anchorCurrency}
-          monthLabel={monthLabel}
-          onRowClick={handleRowClick}
-          afterControls={reviewBar}
-          closedControls={(searchButton) => (
-            <div className="flex h-full items-center gap-3 flex-nowrap">
-              {/* Full search field once the row is wide enough (xl+). From there it is
-                  the one item that shrinks, so a long balance takes room from it instead
-                  of pushing the strip past the ledger. The category select is capped for
-                  the same reason: it is as wide as its longest name. */}
-              <label className="hidden xl:flex items-center gap-2.5 h-9 px-3.5 rounded-[10px] bg-card border border-border/50 focus-within:border-ring/50 transition-colors w-[240px] min-w-[120px] cursor-text">
-                <SearchIcon className="w-[15px] h-[15px] text-muted-foreground shrink-0" />
-                <input
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  className="flex-1 bg-transparent outline-none text-[12.5px] text-ellipsis placeholder:text-muted-foreground min-w-0"
-                  placeholder="Search transactions…"
+              {spending.length > 0 && (
+                <CategoryList
+                  categories={spending}
+                  chosen={category?.id ?? null}
+                  onChoose={setCategoryId}
+                  anchor={anchorCurrency}
+                  className="sticky top-5 hidden wide:block"
                 />
-              </label>
-
-              {/* Collapsed tablet/mobile search affordance until there's room */}
-              <span className="xl:hidden shrink-0 [&>button]:w-9 [&>button]:h-9 [&>button]:rounded-[10px]">
-                {searchButton}
-              </span>
-
-              <Segmented className="shrink-0 [&>button]:h-[30px]" options={typeOptions} value={typeFilter} onChange={setTypeFilter} />
-
-              {/* Below xl there is no search field to give way, so the select does. */}
-              <div className="relative min-w-12 xl:shrink-0">
-                <select
-                  value={catFilter}
-                  onChange={e => setCatFilter(e.target.value)}
-                  aria-label="Filter by category"
-                  className="appearance-none w-full max-w-[180px] truncate h-9 pl-3.5 pr-8 rounded-[10px] bg-card border border-border/50 hover:border-border text-[12.5px] text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-ring/60 transition-colors"
-                >
-                  {catOptions.map(c => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-                <ChevronDownIcon className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground pointer-events-none" />
-              </div>
-
-              <MonthNetStrip
-                size="sm"
-                className="ml-auto shrink-0"
-                monthLabel={monthLabel}
-                onPrev={() => navigateMonth('prev')}
-                onNext={() => navigateMonth('next')}
-                isCurrentMonth={isCurrentMonth}
-                net={net}
-                balance={balance}
-                anchorCurrency={anchorCurrency}
-              />
+              )}
             </div>
-          )}
-          ledger={(
-            <>
-              <CalmCard className="overflow-hidden">
-                <div className={cn('grid gap-3 items-center px-6 h-11 text-[11px] mono uppercase tracking-[0.12em] text-muted-foreground border-b border-border/45', DESKTOP_GRID)} aria-hidden="true">
-                  <span>Date</span>
-                  <span>Description</span>
-                  <span>Category</span>
-                  <span className="text-right">Amount</span>
-                  <span className="text-right">In {anchorCurrency}</span>
-                  <span />
-                </div>
-
-                {filtered.length === 0 ? emptyState : groups.map(g => (
-                  <div key={g.date}>
-                    <div className="flex items-center justify-between px-6 py-2 bg-secondary/35">
-                      <span className="mono text-[10.5px] tracking-[0.1em] text-muted-foreground uppercase">
-                        {fmtDate(g.date)} · {dayOfWeek(g.date)}
-                      </span>
-                      <span className="mono text-[10.5px] tracking-[0.1em] text-muted-foreground uppercase">
-                        {g.items.length} item{g.items.length === 1 ? '' : 's'}
-                      </span>
-                    </div>
-
-                    {g.items.map(tx => {
-                      const isOptimistic = tx.id.startsWith('optimistic-');
-                      return (
-                        <button
-                          key={tx.id}
-                          type="button"
-                          aria-label={rowLabelFor(tx)}
-                          onClick={() => handleRowClick(tx)}
-                          disabled={isOptimistic}
-                          className={cn(
-                            'w-full grid gap-3 items-center px-6 py-[13px] border-t border-border/35 text-left hover:bg-accent/40 transition-colors',
-                            DESKTOP_GRID,
-                            isOptimistic && 'opacity-60 pointer-events-none',
-                          )}
-                        >
-                          <span className="mono text-[12px] text-muted-foreground tabular">{fmtDate(tx.date, { short: true })}</span>
-
-                          <span className="flex items-center gap-1.5 min-w-0">
-                            {tx.needsReview && <ReviewDot />}
-                            <span className="text-[13.5px] font-medium truncate">{tx.description}</span>
-                            {tx.note && <NoteMark note={tx.note} />}
-                            {tx.recurringRuleId && <RepeatIcon className="w-3 h-3 text-muted-foreground/70 shrink-0" />}
-                            {tx.source === 'WALLET' && <WalletMark />}
-                          </span>
-
-                          <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground min-w-0">
-                            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: tx.category.color }} />
-                            <span className="truncate">{tx.category.name}</span>
-                          </span>
-
-                          <span className="text-right tabular text-[13.5px] font-medium" style={{ color: amountColor(tx.type) }}>
-                            {amountSign(tx.type)}{paidAmountText(tx)}
-                          </span>
-
-                          <span className="flex items-center justify-end gap-1.5 tabular text-[12px] text-muted-foreground">
-                            {tx.original && <ConvertedDot />}
-                            {fmtAnchor(Math.abs(toHUF(tx, fxRates)), anchorCurrency)}
-                          </span>
-
-                          <span className="flex justify-end text-muted-foreground/60">
-                            <ChevronRightIcon className="w-3.5 h-3.5" />
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </CalmCard>
-
-              <div className="mt-3 text-[11.5px] text-muted-foreground">
-                {filtered.length} transaction{filtered.length === 1 ? '' : 's'}
-              </div>
-
-              <PaginationControls page={desktopPage} totalPages={desktopTotalPages} onChange={setPage} className="mt-2" />
-            </>
-          )}
-        />
+          </TransactionSearch>
+        </div>
       </div>
 
       {/* Shared sheet + delete dialog */}
       <TransactionForm
         categories={categories}
         recurringRules={recurringRules}
-        fxRates={fxRates}
+        rates={rates}
         onFormSubmit={handleFormSubmit}
         deleteConfirmOpen={deleteConfirmOpen}
         setDeleteConfirmOpen={setDeleteConfirmOpen}
         anchorCurrency={anchorCurrency}
       />
-    </div>
+    </>
   );
 }

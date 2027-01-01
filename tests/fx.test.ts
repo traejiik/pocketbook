@@ -44,6 +44,16 @@ describe('fx rate resolution', () => {
     expect(await toAnchor(100, 'EUR')).toBeCloseTo(100 * 396.1 * 0.0028)
   })
 
+  it('lists one rate per currency to the main one, through a third when it has to', async () => {
+    mocks.findSettings.mockResolvedValue({ anchorCurrency: 'USD' })
+    const { getAnchorRates } = await import('@/lib/fx')
+    const rates = await getAnchorRates()
+    expect(rates.USD).toBe(1)
+    expect(rates.EUR).toBeCloseTo(396.1 * 0.0028)
+    // No path at all: absent, not 0 or 1.
+    expect('GBP' in rates).toBe(false)
+  })
+
   it('returns null (not 0) when no conversion path exists', async () => {
     const { toAnchor } = await import('@/lib/fx')
     expect(await toAnchor(50, 'GBP')).toBeNull()
