@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
+import { Drawer as SheetPrimitive } from "@base-ui/react/drawer"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -28,7 +28,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
     <SheetPrimitive.Backdrop
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-background/95 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
+        "fixed inset-0 z-50 bg-background/95 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-150 data-swiping:duration-0 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
         className
       )}
       {...props}
@@ -36,6 +36,15 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
   )
 }
 
+/**
+ * A panel from any edge. From the bottom it carries a grab bar and can be dragged down
+ * to close; the other sides ignore swipes. All sides share one tree, so turning a
+ * tablet past 1024px moves the sheet without losing what was typed in it.
+ *
+ * Touch drags work anywhere the content is scrolled to its top. A mouse only drags the
+ * grab bar, so text stays selectable. Put `data-base-ui-swipe-ignore` on anything inside
+ * that handles its own drags.
+ */
 function SheetContent({
   className,
   children,
@@ -46,36 +55,49 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  const draggable = side === "bottom"
   return (
     <SheetPortal>
       <SheetOverlay />
-      <SheetPrimitive.Popup
-        data-slot="sheet-content"
-        data-side={side}
-        className={cn(
-          "fixed z-50 flex flex-col gap-4 bg-card bg-clip-padding text-sm text-foreground border-border shadow-lg will-change-transform transition-transform duration-[250ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:duration-[200ms] data-ending-style:ease-[cubic-bezier(0.4,0,1,1)] data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:border-t data-[side=bottom]:rounded-t-2xl data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-starting-style:translate-y-full data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-full data-[side=top]:data-starting-style:-translate-y-full sm:data-[side=left]:max-w-sm sm:data-[side=right]:max-w-sm",
-          className
-        )}
-        {...props}
+      <SheetPrimitive.Viewport
+        className="fixed inset-0 z-50"
+        data-base-ui-swipe-ignore={draggable ? undefined : ""}
       >
-        {children}
-        {showCloseButton && (
-          <SheetPrimitive.Close
-            data-slot="sheet-close"
-            render={
-              <Button
-                variant="ghost"
-                className="absolute top-3 right-3"
-                size="icon-sm"
-              />
-            }
-          >
-            <XIcon
-            />
-            <span className="sr-only">Close</span>
-          </SheetPrimitive.Close>
-        )}
-      </SheetPrimitive.Popup>
+        <SheetPrimitive.Popup
+          data-slot="sheet-content"
+          data-side={side}
+          className={cn(
+            "fixed z-50 flex flex-col gap-4 bg-card bg-clip-padding text-sm text-foreground border-border shadow-lg will-change-transform transition-transform duration-[250ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:duration-[200ms] data-ending-style:ease-[cubic-bezier(0.4,0,1,1)] data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:border-t data-[side=bottom]:rounded-t-2xl data-[side=bottom]:[transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[side=bottom]:shadow-[0_3rem_0_hsl(var(--card))] data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-starting-style:translate-y-full data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-full data-[side=top]:data-starting-style:-translate-y-full sm:data-[side=left]:max-w-sm sm:data-[side=right]:max-w-sm",
+            className
+          )}
+          {...props}
+        >
+          {draggable && (
+            <div aria-hidden className="flex shrink-0 cursor-grab justify-center pt-2.5 pb-1 active:cursor-grabbing">
+              <div className="h-1.5 w-10 rounded-full bg-border" />
+            </div>
+          )}
+          <SheetPrimitive.Content className="contents">
+            {children}
+            {showCloseButton && (
+              <SheetPrimitive.Close
+                data-slot="sheet-close"
+                render={
+                  <Button
+                    variant="ghost"
+                    className="absolute top-3 right-3"
+                    size="icon-sm"
+                  />
+                }
+              >
+                <XIcon
+                />
+                <span className="sr-only">Close</span>
+              </SheetPrimitive.Close>
+            )}
+          </SheetPrimitive.Content>
+        </SheetPrimitive.Popup>
+      </SheetPrimitive.Viewport>
     </SheetPortal>
   )
 }

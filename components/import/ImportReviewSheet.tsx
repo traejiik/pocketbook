@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { useDiscardGuard } from '@/components/ui/discard-guard'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { cn } from '@/lib/utils'
 
@@ -78,6 +79,8 @@ interface ImportReviewSheetProps {
   onOpenChange: (open: boolean) => void
   title: string
   filename: string
+  /** Something was decided here that closing would lose. Cancel in the footer skips the question. */
+  dirty: boolean
   summary: ReactNode
   children: ReactNode
   footer: ReactNode
@@ -88,10 +91,11 @@ interface ImportReviewSheetProps {
  * mobile/tablet and a wide right-hand panel from 1025px, with the summary pinned
  * above a scrolling row list and the actions pinned below it.
  */
-export function ImportReviewSheet({ open, onOpenChange, title, filename, summary, children, footer }: ImportReviewSheetProps) {
+export function ImportReviewSheet({ open, onOpenChange, title, filename, dirty, summary, children, footer }: ImportReviewSheetProps) {
   const bottom = useIsMobile('(max-width: 1024px)', true)
+  const guard = useDiscardGuard({ open, isDirty: () => dirty, onClose: () => onOpenChange(false) })
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={guard.onOpenChange}>
       <SheetContent
         side={bottom ? 'bottom' : 'right'}
         className={cn(
@@ -111,6 +115,7 @@ export function ImportReviewSheet({ open, onOpenChange, title, filename, summary
           {footer}
         </SheetFooter>
       </SheetContent>
+      {guard.dialog}
     </Sheet>
   )
 }

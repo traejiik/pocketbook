@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useRef, useState, useTransition, type ComponentProps, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type ComponentProps, type RefObject } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
@@ -14,11 +14,13 @@ import { DatePicker } from '@/components/ui/date-picker'
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
+import { useDiscardGuard } from '@/components/ui/discard-guard'
 import { Input } from '@/components/ui/input'
 import { OptionSwitch } from '@/components/ui/option-switch'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { fmtAnchor, fmtDate, todayIso } from '@/lib/format'
+import { hasUnsavedInput } from '@/lib/forms/unsaved'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { DEFAULT_BACKFILL_MONTHS, MAX_BACKFILL_MONTHS, planRecurringCatchUp } from '@/lib/recurring/backfill'
 import { cadenceLimits, isValidCadenceInterval, recurringCycleSchema } from '@/lib/recurring/cadence'
@@ -142,9 +144,11 @@ export function RecurringForm({ open, target, ...props }: Omit<FormProps, 'targe
 }) {
   const useBottomSheet = useIsMobile('(max-width: 1024px)', true)
   const amountRef = useRef<HTMLInputElement>(null)
+  const dirtyRef = useRef(false)
+  const guard = useDiscardGuard({ open, isDirty: () => dirtyRef.current, onClose: props.onClose })
 
   return (
-    <Sheet open={open} onOpenChange={(o) => { if (!o) props.onClose() }}>
+    <Sheet open={open} onOpenChange={guard.onOpenChange}>
       <SheetContent
         side={useBottomSheet ? 'bottom' : 'right'}
         showCloseButton={false}
@@ -157,9 +161,6 @@ export function RecurringForm({ open, target, ...props }: Omit<FormProps, 'targe
           'min-[1025px]:mx-0 min-[1025px]:h-full min-[1025px]:max-h-none min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px] min-[1025px]:!rounded-none',
         )}
       >
-        <div className="flex justify-center pt-2.5 min-[1025px]:hidden">
-          <div className="h-1.5 w-10 rounded-full bg-border" />
-        </div>
         <SheetHeader className="flex-row items-center justify-between gap-2 py-1 pl-5 pr-2 min-[1025px]:pt-3">
           <SheetTitle className="text-[15px]">{target?.rule ? 'Edit recurring rule' : 'New recurring rule'}</SheetTitle>
           <SheetClose render={<Button variant="ghost" className="size-11 p-0 text-muted-foreground" />}>
@@ -167,14 +168,16 @@ export function RecurringForm({ open, target, ...props }: Omit<FormProps, 'targe
             <span className="sr-only">Close</span>
           </SheetClose>
         </SheetHeader>
-        {target && <FormBody key={target.key} target={target} amountRef={amountRef} {...props} />}
+        {target && <FormBody key={target.key} target={target} amountRef={amountRef} dirtyRef={dirtyRef} {...props} />}
       </SheetContent>
+      {guard.dialog}
     </Sheet>
   )
 }
 
-function FormBody({ target, categories, anchorCurrency, rates, amountRef, onClose, onArchive, onDelete }: FormProps & {
+function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyRef, onClose, onArchive, onDelete }: FormProps & {
   amountRef: RefObject<HTMLInputElement | null>
+  dirtyRef: RefObject<boolean>
 }) {
   const saved = target.rule
   const id = useId()
@@ -185,11 +188,15 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, onClos
     resolver: zodResolver(formSchema),
     defaultValues: defaultValues(target, categories),
   })
+  const values = watch()
 
   const {
     name, amount, currency, cycle, cycleInterval: interval, kind, categoryId, nextDue, anchorDay,
     hasInstallment, installmentPaid, installmentTotal, installmentEndsOn, backfill, backfillMonths,
-  } = watch()
+  } = values
+
+  const dirty = hasUnsavedInput(values, saved ? defaultValues(target, categories) : null, ['name', 'amount'])
+  useEffect(() => { dirtyRef.current = dirty }, [dirtyRef, dirty])
 
   const eligible = categories.filter((c) => c.kind === kind)
   const amountNum = parseAmountInput(amount)

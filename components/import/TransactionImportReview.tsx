@@ -40,9 +40,10 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
   // will save. Rules are written with the import, never before it.
   const [rememberTicks, setRememberTicks] = useState<Record<string, boolean>>({})
   const [remembered, setRemembered] = useState<Record<string, Remembered>>({})
-  const [choices, setChoices] = useState<Record<number, Choice>>(() =>
+  const [initialChoices] = useState<Record<number, Choice>>(() =>
     Object.fromEntries(rows.filter((r) => r.status === 'new').map((r) => [r.line, { include: r.categoryId !== null, categoryId: r.categoryId }])),
   )
+  const [choices, setChoices] = useState(initialChoices)
   const [isPending, startTransition] = useTransition()
 
   const groups = useMemo(() => ({
@@ -148,6 +149,7 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
       onOpenChange={onOpenChange}
       title="Review transaction import"
       filename={filename}
+      dirty={choices !== initialChoices}
       summary={<ReviewSummary counts={counts} ready={{ done: ready.length, total: groups.new.length }} />}
       footer={
         <>

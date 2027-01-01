@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState, useTransition, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, useTransition, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import dynamic from 'next/dynamic'
 import { Grip, Pipette, Trash2, XIcon } from 'lucide-react'
@@ -9,6 +9,7 @@ import { AutoFileRules, type AutoFileRule } from '@/components/categories/AutoFi
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
 import { KindStrip } from '@/components/finance/KindStrip'
 import { Button } from '@/components/ui/button'
+import { useDiscardGuard } from '@/components/ui/discard-guard'
 import { Input } from '@/components/ui/input'
 import { OptionSwitch } from '@/components/ui/option-switch'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -17,6 +18,7 @@ import { balanceEffect, savingsEffect } from '@/lib/categories/balance-effect'
 import type { CategoryKindName } from '@/lib/transactions/type'
 import { CATEGORY_COLORS, freeCategoryColors, parseHexColor } from '@/lib/colors'
 import { fmtAnchor } from '@/lib/format'
+import { hasUnsavedInput } from '@/lib/forms/unsaved'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { cn } from '@/lib/utils'
 
@@ -61,9 +63,11 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
 }) {
   const useBottomSheet = useIsMobile('(max-width: 1024px)', true)
   const nameRef = useRef<HTMLInputElement>(null)
+  const dirtyRef = useRef(false)
+  const guard = useDiscardGuard({ open, isDirty: () => dirtyRef.current, onClose: props.onClose })
 
   return (
-    <Sheet open={open} onOpenChange={(o) => { if (!o) props.onClose() }}>
+    <Sheet open={open} onOpenChange={guard.onOpenChange}>
       <SheetContent
         side={useBottomSheet ? 'bottom' : 'right'}
         showCloseButton={false}
@@ -76,9 +80,6 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
           'min-[1025px]:mx-0 min-[1025px]:h-full min-[1025px]:max-h-none min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px] min-[1025px]:!rounded-none',
         )}
       >
-        <div className="flex justify-center pt-2.5 min-[1025px]:hidden">
-          <div className="h-1.5 w-10 rounded-full bg-border" />
-        </div>
         <SheetHeader className="flex-row items-center justify-between gap-2 py-1 pl-5 pr-2 min-[1025px]:pt-3">
           <SheetTitle className="text-[15px]">{target?.category ? 'Edit category' : 'New category'}</SheetTitle>
           <SheetClose render={<Button variant="ghost" className="size-11 p-0 text-muted-foreground" />}>
@@ -86,14 +87,16 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
             <span className="sr-only">Close</span>
           </SheetClose>
         </SheetHeader>
-        {target && <FormBody key={target.key} target={target} nameRef={nameRef} {...props} />}
+        {target && <FormBody key={target.key} target={target} nameRef={nameRef} dirtyRef={dirtyRef} {...props} />}
       </SheetContent>
+      {guard.dialog}
     </Sheet>
   )
 }
 
-function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDelete }: FormProps & {
+function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, onClose, onDelete }: FormProps & {
   nameRef: RefObject<HTMLInputElement | null>
+  dirtyRef: RefObject<boolean>
 }) {
   const saved = target.category
   const id = useId()
@@ -135,6 +138,16 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
   const savingsChange = saved?.kind === 'SAVINGS' && savingsEffect({
     total: saved.txTotalHUF, saved: saved.includeInSavings, next: includeInSavings,
   })
+
+  const dirty = hasUnsavedInput(
+    { name, color, kind, includeInBalance, includeInSavings },
+    saved && {
+      name: saved.name, color: saved.color.toUpperCase(), kind: saved.kind,
+      includeInBalance: saved.includeInBalance, includeInSavings: saved.includeInSavings,
+    },
+    ['name'],
+  )
+  useEffect(() => { dirtyRef.current = dirty }, [dirtyRef, dirty])
 
   function applyColor(hex: string) {
     setColor(hex)
@@ -285,7 +298,7 @@ function FormBody({ target, categories, anchorCurrency, nameRef, onClose, onDele
               </SwatchButton>
             </div>
 
-            <div inert={!customOpen} className="category-picker inset-x-0">
+            <div inert={!customOpen} data-base-ui-swipe-ignore="" className="category-picker inset-x-0">
               <HexColorPicker color={color} onChange={(hex) => chooseColor(hex.toUpperCase())} />
               <div className="absolute right-0 bottom-0 flex gap-3">
                 <Input

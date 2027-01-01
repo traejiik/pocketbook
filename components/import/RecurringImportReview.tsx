@@ -45,9 +45,10 @@ function backfillNote(b: NonNullable<RecurringPreviewRow['backfill']>): string {
 export function RecurringImportReview({ open, onOpenChange, filename, rows, categories: initialCategories, onImported }: Props) {
   const [categories, setCategories] = useState(initialCategories)
   const [creating, setCreating] = useState<string | null>(null)
-  const [choices, setChoices] = useState<Record<number, Choice>>(() =>
+  const [initialChoices] = useState<Record<number, Choice>>(() =>
     Object.fromEntries(rows.filter((r) => r.status === 'new').map((r) => [r.line, { include: r.rule?.categoryId != null, categoryId: r.rule?.categoryId ?? null }])),
   )
+  const [choices, setChoices] = useState(initialChoices)
   const [backfill, setBackfill] = useState(true)
   const [backfillMonths, setBackfillMonths] = useState(String(DEFAULT_BACKFILL_MONTHS))
   const [isPending, startTransition] = useTransition()
@@ -149,6 +150,7 @@ export function RecurringImportReview({ open, onOpenChange, filename, rows, cate
       onOpenChange={onOpenChange}
       title="Review recurring import"
       filename={filename}
+      dirty={choices !== initialChoices || !backfill || backfillMonths !== String(DEFAULT_BACKFILL_MONTHS)}
       summary={
         <div className="space-y-1">
           <ReviewSummary counts={counts} ready={{ done: ready.length, total: groups.new.length }} />
