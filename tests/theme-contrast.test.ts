@@ -44,6 +44,9 @@ function hsl(triplet: string): Rgba {
 
 function resolve(theme: Theme, value: string): Rgba {
   if (value === 'transparent') return [0, 0, 0, 0];
+  if (value === 'black') return [0, 0, 0, 1];
+  const whole = value.match(/^var\(--([\w-]+)\)$/);
+  if (whole) return color(theme, whole[1]);
   const reference = value.match(/^hsl\(var\(--([\w-]+)\)\)$/);
   if (reference) return color(theme, reference[1]);
   const mix = value.match(/^color-mix\(in srgb, (.+?) (\d+)%, (.+)\)$/);
@@ -96,6 +99,7 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
     ['warning-ink', 'background'],
     ['destructive-foreground', 'destructive-solid'],
     ['tile-foreground', 'tile'],
+    ['tile-foreground', 'tile-fold'],
     ['destructive', 'background'],
     ['muted-foreground', 'background'],
     ['foreground', 'note-good'],
@@ -158,6 +162,14 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
     // The countdown under Recurring, on and off that page.
     expect(contrast(theme, 'warning-ink', 'background', 'nav-current')).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+// Setup shows both themes side by side, so each keeps a copy of its colours.
+it.each(['light', 'dark'] as const)('the %s look in setup matches its theme', (look) => {
+  for (const [copy, token] of [['page', 'background'], ['blue', 'primary'], ['ink', 'foreground']]) {
+    expect(color('light', `look-${look}-${copy}`), copy).toEqual(color(look, token));
+  }
+  expect(contrast('light', `look-${look}-ink`, `look-${look}-page`)).toBeGreaterThanOrEqual(4.5);
 });
 
 test('red text reads in light mode', () => {

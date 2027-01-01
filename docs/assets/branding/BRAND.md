@@ -8,9 +8,9 @@
 
 | Version | Use it for | File |
 |---|---|---|
-| Horizontal lockup (primary) | Headers, README, sign-in, docs | `pocketbook-horizontal.svg`, `-dark.svg` |
+| Horizontal lockup (primary) | Headers, README, docs | `pocketbook-horizontal.svg`, `-dark.svg` |
 | Stacked lockup | Square spaces, splash screens, social cards | `pocketbook-stacked.svg`, `-dark.svg` |
-| Symbol | App chrome, avatars, anywhere above 32 px | `pocketbook-symbol.svg`, `-white.svg` |
+| Symbol | App chrome, sign-in and setup, avatars, anywhere above 32 px | `pocketbook-symbol.svg`, `-white.svg` |
 | Symbol, small cut | 32 px and below: favicons, tabs, the collapsed rail | `pocketbook-symbol-small.svg` |
 | Wordmark only | When the symbol is already on screen | `pocketbook-wordmark.svg`, `-dark.svg` |
 | App icon | Home screens and launchers | `pocketbook-icon.svg`, `pocketbook-icon.png` (1024), `pocketbook-icon-dark.svg` |
@@ -80,7 +80,7 @@ The app UI stays on **Geist Sans** and Geist Mono (OFL). The wordmark is not set
 - Don't use the full-size symbol below 32 px. Switch to the small cut.
 - Don't use the light-background symbol on dark. Switch to the reversed one.
 - Don't rearrange or resize the parts of a lockup.
-- Don't set "Pocketbook" in a font next to the symbol in place of the wordmark. The one exception is in-product chrome (the sidebar, rail and login headers), where v5 pairs `LogoMark` with live Geist text.
+- Don't set "Pocketbook" in a font next to the symbol in place of the wordmark. The one exception is in-product chrome (the sidebar and rail headers), where v5 pairs `LogoMark` with live Geist text.
 
 ## 8. Handover notes and open items
 

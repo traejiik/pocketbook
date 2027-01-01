@@ -75,6 +75,11 @@ it('both share one limit, and nothing reaches the database past it', async () =>
   expect(findUnique).not.toHaveBeenCalled()
 })
 
+it('is not printed by the development server either', async () => {
+  const { default: config } = await import('../next.config.mjs')
+  expect(config.logging).toMatchObject({ serverFunctions: false })
+})
+
 it('never logs or answers with what was typed', async () => {
   const answers = [await testSetupCode(code), await createOwner(form())]
   findUnique.mockRejectedValue(new Error(`query failed near ${code} me@example.com`))

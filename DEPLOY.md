@@ -78,9 +78,9 @@ After one successful boot, missing allowlisted configuration can be filled from 
 
 ### First-run owner setup
 
-On an instance without an account, Pocketbook prints a one-time code in the `[setup]` block of the container startup logs. Open `/setup` at your instance URL, select **Get started**, and enter the code and your account details. Anyone with the code can create the owner account while setup is pending, so keep the startup logs private.
+On an instance without an account, Pocketbook prints a one-time code in the `[setup]` block of the container startup logs. Open `/setup` at your instance URL and enter the code, which is checked before you go on, then your account details. Anyone with the code can create the owner account while setup is pending, so keep the startup logs private.
 
-The code expires after 30 minutes. Restarting during that window keeps the same code valid. If it is missing or expired, select **Generate new code** at `/setup` and check the newest `[setup]` block in `docker compose logs pocketbook-web`. Your other form entries stay in place. The operator can also issue a code from the CLI:
+The code expires after 30 minutes. Restarting during that window keeps the same code valid. If it is missing or expired, select **Get a new code** at `/setup` and check the newest `[setup]` block in `docker compose logs pocketbook-web`. Your other form entries stay in place. The operator can also issue a code from the CLI:
 
 ```sh
 docker compose exec --user 1001:1001 pocketbook-web /app/entrypoint.sh owner setup-code

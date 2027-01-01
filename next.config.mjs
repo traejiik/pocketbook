@@ -2,6 +2,9 @@
 const nextConfig = {
   output: 'standalone',
   allowedDevOrigins: ['192.168.0.58'],
+  // `next dev` prints what each Server Action was called with, and some take a password
+  // or the setup code.
+  logging: { serverFunctions: false },
   // Addresses that moved. Bookmarks and the docs of older releases use them.
   redirects: async () => [
     { source: '/settings/general', destination: '/settings/money', permanent: true },

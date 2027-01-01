@@ -1,228 +1,299 @@
 'use client';
 
-import { type FormEvent, useEffect, useRef, useState, useTransition } from 'react';
-import { ArrowLeft, ArrowRight, CircleAlert } from 'lucide-react';
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { useTheme } from 'next-themes';
+import { AuthField } from '@/components/auth/AuthField';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { passwordIssue } from '@/lib/owner/password-policy';
-import { createOwner, generateSetupCode } from '@/server-actions/setup';
-import { AuthFrame } from '../AuthFrame';
+import type { SetupField } from '@/lib/owner/setup';
+import { firstMissing, partOf, partsDone, passwordHint, SETUP_PARTS, type SetupValues } from '@/lib/owner/setup-parts';
+import { createOwner, generateSetupCode, testSetupCode } from '@/server-actions/setup';
+import { type Look, LookPicker } from './LookPicker';
+import { SetupCover, SetupSection, SetupTabs, SetupTitle } from './SetupNotebook';
 
-const details = [
-  { name: 'displayName', label: 'Display name', autoComplete: 'name', maxLength: 80 },
-  { name: 'instanceName', label: 'Instance name', maxLength: 80 },
-  { name: 'email', label: 'Email', type: 'email', autoComplete: 'email', maxLength: 254 },
-] as const;
-const themes = ['dark', 'light'] as const;
-const mismatchMessage = 'Passwords do not match.';
-
-function FieldFeedback({ id, error, hint }: { id: string; error?: string; hint?: string }) {
-  return (
-    <div id={id} aria-live="polite">
-      {error ? (
-        <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-sm font-medium text-destructive">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          {error}
-        </p>
-      ) : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
+const EMPTY: SetupValues = { code: '', displayName: '', instanceName: '', email: '', password: '', confirmPassword: '' };
+const WRONG_CODE = 'That code didn’t work. Check it and try again.';
+const LAST = SETUP_PARTS.length - 1;
+const never = () => () => {};
+/** A new part starts at its title, so a screen reader says where you are. */
+const focusTitle = (name: string) => document.getElementById(`setup-${name}`)?.focus();
+const toSignIn = () => window.location.replace('/login');
 
 export function SetupForm({ initialCodeExpiry }: { initialCodeExpiry: number | null }) {
   const { theme, setTheme } = useTheme();
-  const [showForm, setShowForm] = useState(false);
-  const [password, setPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [error, setError] = useState('');
-  const [codeRejected, setCodeRejected] = useState(false);
-  const [codeExpiry, setCodeExpiry] = useState(initialCodeExpiry);
-  const [codeNotice, setCodeNotice] = useState('');
-  const [refreshError, setRefreshError] = useState('');
-  const [pending, startTransition] = useTransition();
-  const [refreshing, startRefresh] = useTransition();
-  const welcomeHeading = useRef<HTMLHeadingElement>(null);
-  const formHeading = useRef<HTMLHeadingElement>(null);
-  const getStarted = useRef<HTMLButtonElement>(null);
-  const codeInput = useRef<HTMLInputElement>(null);
-  const selectedTheme = theme === 'light' ? 'light' : 'dark';
-  const passwordError = password ? passwordIssue(password) : undefined;
-  const confirmationError = confirmation && confirmation !== password ? mismatchMessage : undefined;
-  const busy = pending || refreshing;
+  // The server does not know the saved theme, so the first render says Dark everywhere.
+  const inBrowser = useSyncExternalStore(never, () => true, () => false);
+  const look: Look = inBrowser && theme === 'light' ? 'light' : 'dark';
+
+  const [values, setValues] = useState(EMPTY);
+  const [at, setAt] = useState(0);
+  const [lookPicked, setLookPicked] = useState(false);
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState<'checking' | 'creating' | 'renewing' | null>(null);
+  const [error, setError] = useState<{ field?: SetupField; message: string } | null>(null);
+  /** The server's answer about the code in the field. Typing clears it. */
+  const [verdict, setVerdict] = useState<'ok' | 'wrong' | null>(null);
+  const [expiry, setExpiry] = useState(initialCodeExpiry);
+  const [expired, setExpired] = useState(initialCodeExpiry === null);
+  const [renewed, setRenewed] = useState(false);
+  const [renewError, setRenewError] = useState('');
+
+  const form = useRef<HTMLFormElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const renew = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (codeExpiry === null) return;
-    const timer = window.setTimeout(() => setCodeExpiry(null), Math.max(0, codeExpiry - Date.now()));
+    if (expiry === null) return;
+    const timer = window.setTimeout(() => setExpired(true), Math.max(0, expiry - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [codeExpiry]);
+  }, [expiry]);
 
-  useEffect(() => {
-    if (showForm) formHeading.current?.focus();
-    else if (document.activeElement === document.body) welcomeHeading.current?.focus();
-  }, [showForm]);
+  const input = (field: SetupField) => form.current?.elements.namedItem(field) as HTMLInputElement | null;
+  /** Whether the notebook is what the reader sees. Asked on a press, and never used for layout. */
+  const stepByStep = () => !!next.current?.offsetParent;
 
-  function back() {
-    setShowForm(false);
-    requestAnimationFrame(() => getStarted.current?.focus());
+  function open(part: number) {
+    if (busy) return;
+    flushSync(() => { setAt(part); setError(null); });
+    focusTitle(SETUP_PARTS[part]);
   }
 
-  function refreshCode() {
-    setRefreshError('');
-    startRefresh(async () => {
-      try {
-        const result = await generateSetupCode();
-        if (result.status === 'configured') {
-          window.location.replace('/login');
-        } else if (result.status === 'error') {
-          setRefreshError(result.error);
-        } else {
-          setCodeExpiry(result.expiresAt);
-          setCodeRejected(false);
-          setCodeNotice(result.status === 'issued'
-            ? 'Check the Pocketbook web container logs for your new setup code.'
-            : 'A setup code is already active. Check the Pocketbook web container logs.');
-          codeInput.current?.focus();
-        }
-      } catch {
-        setRefreshError('Could not generate a setup code. Try again.');
+  /** Go to the field that needs something and say what. */
+  function ask(field: SetupField, message: string) {
+    const part = SETUP_PARTS.indexOf(partOf(field));
+    flushSync(() => { if (stepByStep()) setAt(part); setError({ field, message }); setBusy(null); });
+    input(field)?.focus();
+    // A code is pasted again, not corrected.
+    if (field === 'code') input(field)?.select();
+  }
+
+  function askForNewCode() {
+    flushSync(() => { if (stepByStep()) setAt(0); setExpired(true); setVerdict(null); setError(null); setBusy(null); });
+    renew.current?.focus();
+  }
+
+  function change(event: ChangeEvent<HTMLInputElement>) {
+    const { name, value } = event.target;
+    setValues((current) => ({ ...current, [name]: value }));
+    // On phones all four parts are open, so a message about another part stays.
+    setError((current) => (current?.field && partOf(current.field) !== partOf(name as SetupField) ? current : null));
+    if (name === 'code') setVerdict(null);
+  }
+
+  const field = (name: SetupField) => ({
+    id: name,
+    name,
+    value: values[name],
+    onChange: change,
+    readOnly: busy !== null,
+    error: error?.field === name ? error.message : undefined,
+  });
+
+  async function checkCode(): Promise<'ok' | 'wrong' | 'expired' | 'moved' | { error: string }> {
+    const sent = values.code;
+    try {
+      const answer = await testSetupCode(sent);
+      // A late answer about a code that is no longer in the field says nothing about this one.
+      if (input('code')?.value !== sent) return 'moved';
+      if (answer.status === 'error') return { error: answer.error };
+      if (answer.status === 'configured') {
+        toSignIn();
+        return 'moved';
       }
-    });
+      if (answer.status !== 'expired') {
+        setVerdict(answer.status);
+        setExpired(false);
+      }
+      return answer.status;
+    } catch {
+      return { error: 'Could not check the code. Try again.' };
+    }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  /** On phones the code is checked when you leave its field, without moving you anywhere. */
+  async function leaveCode() {
+    if (busy || verdict || !values.code.trim() || stepByStep()) return;
+    const answer = await checkCode();
+    if (answer === 'expired') setExpired(true);
+    else if (answer === 'wrong') setError({ field: 'code', message: WRONG_CODE });
+    else if (typeof answer === 'object') setError({ field: 'code', message: answer.error });
+  }
+
+  async function getNewCode() {
+    if (busy) return;
+    setBusy('renewing');
+    setRenewError('');
+    try {
+      const result = await generateSetupCode();
+      if (result.status === 'configured') return toSignIn();
+      if (result.status === 'error') setRenewError(result.error);
+      else {
+        flushSync(() => {
+          setExpiry(result.expiresAt);
+          setExpired(false);
+          setRenewed(result.status === 'issued');
+          setVerdict(null);
+          setError(null);
+          setValues((current) => ({ ...current, code: '' }));
+        });
+        input('code')?.focus();
+      }
+    } catch {
+      setRenewError('Could not get a new code. Try again.');
+    }
+    setBusy(null);
+  }
+
+  async function create() {
+    // At once, so a second press cannot start a second account and be told that one exists.
+    flushSync(() => { setBusy('creating'); setError(null); });
+    const data = new FormData();
+    for (const [name, value] of Object.entries(values)) data.set(name, value);
+    try {
+      const refusal = await createOwner(data);
+      if (refusal?.configured) return toSignIn();
+      if (refusal?.expired) return askForNewCode();
+      if (refusal?.field === 'code') {
+        setVerdict('wrong');
+        return ask('code', WRONG_CODE);
+      }
+      if (refusal?.field) return ask(refusal.field, refusal.error);
+      if (refusal) setError({ message: refusal.error });
+      else {
+        setTheme(look);
+        flushSync(() => {
+          setDone(true);
+          setValues((current) => ({ ...current, code: '', password: '', confirmPassword: '' }));
+        });
+        // Phones say it on the blue tile. A hidden title ignores the second call.
+        focusTitle('cover');
+        focusTitle('done');
+      }
+    } catch {
+      setError({ message: 'Could not finish setup. Try again.' });
+    }
+    setBusy(null);
+  }
+
+  async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const form = new FormData(event.currentTarget);
-    const submittedPassword = String(form.get('password') ?? '');
-    const submittedConfirmation = String(form.get('confirmPassword') ?? '');
-    setPassword(submittedPassword);
-    setConfirmation(submittedConfirmation);
-    setError('');
-    setCodeRejected(false);
-    const invalidField = passwordIssue(submittedPassword)
-      ? 'password'
-      : submittedPassword !== submittedConfirmation ? 'confirmPassword' : null;
-    if (invalidField) {
-      (event.currentTarget.elements.namedItem(invalidField) as HTMLInputElement | null)?.focus();
-      return;
+    const oneStep = stepByStep() && at < LAST;
+    const missing = firstMissing(values, oneStep ? SETUP_PARTS[at] : undefined);
+    if (missing?.field === 'code' && expired) return askForNewCode();
+    if (missing) return ask(missing.field, missing.message);
+    if (!oneStep) return create();
+    if (at === 0) {
+      setBusy('checking');
+      setError(null);
+      const answer = await checkCode();
+      if (answer === 'moved') return setBusy(null);
+      if (answer === 'expired') return askForNewCode();
+      if (answer === 'wrong') return ask('code', WRONG_CODE);
+      if (answer !== 'ok') return ask('code', answer.error);
     }
-    startTransition(async () => {
-      const result = await createOwner(form);
-      if (result) {
-        if (result.field === 'code') {
-          setCodeRejected(true);
-          codeInput.current?.focus();
-        } else {
-          setError(result.error);
-        }
-        return;
-      }
-      setTheme(selectedTheme);
-      window.location.replace('/login');
-    });
+    flushSync(() => { setBusy(null); setError(null); setAt(at + 1); });
+    focusTitle(SETUP_PARTS[at + 1]);
   }
 
+  const codeStuck = expired || verdict === 'wrong';
+  const parts = partsDone(values, verdict === 'ok' && !expired, lookPicked);
+  const allReady = !firstMissing(values) && !codeStuck;
+  const stepReady = !firstMissing(values, SETUP_PARTS[at]) && !(at === 0 && codeStuck);
+  const creating = busy === 'creating' ? 'Creating account' : 'Create account';
+  const section = (i: number) => ({
+    part: SETUP_PARTS[i],
+    open: i === at,
+    done: parts[SETUP_PARTS[i]],
+  });
+  const passwordError = error?.field === 'password' || error?.field === 'confirmPassword';
+
   return (
-    <AuthFrame wide>
-      <div className={showForm ? 'hidden' : 'mx-auto max-w-[460px]'}>
-        <Card className="gap-6 p-6 text-center shadow-pb-3 sm:p-8">
-          <header className="space-y-2">
-            <h1 ref={welcomeHeading} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
-              Welcome to Pocketbook
-            </h1>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Create your account and name this instance to start tracking your finances.
-            </p>
-          </header>
-          <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
-            Find your setup code under <code className="text-foreground">[setup]</code> in the container logs.
-            It expires after 30 minutes.
-          </p>
-          <Button ref={getStarted} type="button" size="lg" onClick={() => setShowForm(true)}>
-            Get started <ArrowRight aria-hidden="true" />
-          </Button>
-        </Card>
-      </div>
-      <div className={showForm ? undefined : 'hidden'}>
-        <Card className="gap-5 p-6 shadow-pb-3 sm:p-8">
-          <header className="space-y-1">
-            <h1 ref={formHeading} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
-              Set up your account
-            </h1>
-            <p className="text-sm text-muted-foreground">Use the one-time setup code for this instance.</p>
-          </header>
-          <form method="post" onSubmit={submit} className="space-y-5">
-            <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="code">Setup code</Label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Input ref={codeInput} id="code" name="code" type="password" autoComplete="off" required readOnly={busy}
-                    className="h-11 min-w-[200px] flex-1 rounded-[12px]" aria-describedby="code-feedback" aria-invalid={codeRejected}
-                    onChange={() => setCodeRejected(false)} />
-                  {codeExpiry === null && (
-                    <Button type="button" variant="secondary" onClick={refreshCode} disabled={busy}>
-                      {refreshing ? 'Generating code…' : 'Generate new code'}
-                    </Button>
+    <main
+      id="main-content"
+      className="flex min-h-dvh flex-col px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.25rem)] md:h-dvh md:overflow-x-hidden md:overflow-y-auto md:py-16 md:pr-[60px] desk:pr-4"
+    >
+      <div className="flex flex-col gap-2.5 md:m-auto md:grid md:min-h-[600px] md:w-full md:max-w-[720px] md:grid-cols-[minmax(0,330fr)_minmax(0,390fr)] md:gap-0 desk:max-w-[880px] desk:grid-cols-[420px_460px]">
+        <SetupCover
+          at={done ? SETUP_PARTS.length : at}
+          complete={done ? SETUP_PARTS.length : Object.values(parts).filter(Boolean).length}
+          done={done}
+        />
+        <div className="flex flex-col md:relative md:rounded-[6px_28px_28px_6px] md:bg-card md:px-[30px] md:pt-9 md:pb-7 desk:px-10 desk:pt-10 desk:pb-8">
+          {done ? (
+            <>
+              <div className="setup-page md:flex-1">
+                <SetupTitle id="setup-done" title="You’re all set" line="Your account is ready. Sign in with the password you just chose." />
+              </div>
+              <Button type="button" size="lg" className="w-full" onClick={toSignIn}>Sign in</Button>
+            </>
+          ) : (
+            <form ref={form} method="post" noValidate onSubmit={submit} className="flex flex-1 flex-col gap-2.5 md:gap-0">
+              <SetupSection {...section(0)}>
+                <AuthField
+                  {...field('code')}
+                  label="Setup code"
+                  mono
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onBlur={leaveCode}
+                  error={expired ? undefined : field('code').error}
+                  hint={expired ? (
+                    <span className="flex items-center justify-between gap-3">
+                      <span role={renewError ? 'alert' : undefined}>{renewError || 'Your setup code has expired.'}</span>
+                      <Button ref={renew} type="button" variant="secondary" aria-disabled={busy !== null} onClick={getNewCode}>Get a new code</Button>
+                    </span>
+                  ) : renewed ? (
+                    <>A new code is in the web container’s logs, under <code className="mono text-foreground">[setup]</code>.</>
+                  ) : (
+                    <>Look for <code className="mono text-foreground">[setup]</code> in the web container’s logs. The code works for 30 minutes.</>
                   )}
+                />
+              </SetupSection>
+              <SetupSection {...section(1)}>
+                <div className="grid gap-3.5">
+                  <AuthField {...field('displayName')} label="Your name" type="text" autoComplete="name" maxLength={80} />
+                  <AuthField {...field('instanceName')} label="Instance name" type="text" autoComplete="off" maxLength={80} />
+                  <AuthField {...field('email')} label="Email" type="email" autoComplete="email" maxLength={254} />
                 </div>
-                <FieldFeedback id="code-feedback"
-                  error={refreshError || (codeRejected ? 'Check the code and try again.' : undefined)}
-                  hint={codeExpiry === null
-                    ? 'Generate a code to find it under [setup] in the Pocketbook web container logs.'
-                    : codeNotice || 'Find your code under [setup] in the Pocketbook web container logs.'} />
-              </div>
-              {details.map(({ name, label, ...props }) => (
-                <div key={name} className={name === 'email' ? 'space-y-1.5 sm:col-span-2' : 'space-y-1.5'}>
-                  <Label htmlFor={name}>{label}</Label>
-                  <Input {...props} id={name} name={name} required />
+              </SetupSection>
+              <SetupSection {...section(2)}>
+                <div className="grid gap-3.5">
+                  <AuthField {...field('password')} label="Password" type="password" autoComplete="new-password" />
+                  <AuthField
+                    {...field('confirmPassword')}
+                    label="Repeat password"
+                    type="password"
+                    autoComplete="new-password"
+                    hint={passwordError ? undefined : passwordHint(values.password, values.confirmPassword)}
+                  />
                 </div>
-              ))}
-              <div className="space-y-1.5">
-                <Label htmlFor="password">Password</Label>
-                <Input id="password" name="password" type="password" autoComplete="new-password" required
-                  aria-describedby="password-feedback" aria-invalid={!!passwordError}
-                  onChange={event => setPassword(event.target.value)} />
-                <FieldFeedback id="password-feedback" error={passwordError} hint="At least 12 characters." />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="confirmPassword">Confirm password</Label>
-                <Input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" required
-                  aria-describedby="confirmation-feedback" aria-invalid={!!confirmationError}
-                  onChange={event => setConfirmation(event.target.value)} />
-                <FieldFeedback id="confirmation-feedback" error={confirmationError} />
-              </div>
-            </div>
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">Theme</legend>
-              <div className="flex gap-2">
-                {themes.map(option => (
-                  <label key={option} className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-md border border-border px-3 text-sm capitalize has-checked:border-primary">
-                    <input type="radio" name="theme" value={option} checked={option === selectedTheme}
-                      onChange={() => setTheme(option)} className="accent-primary" />
-                    {option}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {error && (
-              <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
-                {error}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Button type="button" variant="ghost" size="lg" onClick={back} disabled={busy}>
-                <ArrowLeft aria-hidden="true" /> Back
+              </SetupSection>
+              <SetupSection {...section(3)}>
+                <LookPicker value={look} onPick={(picked) => { setTheme(picked); setLookPicked(true); }} />
+              </SetupSection>
+
+              {error && !error.field && (
+                <p role="alert" className="mt-1.5 text-center text-[13.5px] font-medium leading-5 text-destructive md:text-left">{error.message}</p>
+              )}
+              {/* Never turned off for something missing: a button that is off cannot say why, and it
+                  stops Enter. It looks faded, and a press goes to what is missing. */}
+              <Button type="submit" size="lg" aria-disabled={!allReady || busy !== null} className="mt-1 w-full aria-disabled:opacity-40 md:hidden">
+                {creating}
               </Button>
-              <Button type="submit" size="lg" disabled={busy}>
-                {pending ? 'Creating account…' : 'Create Account'}
-              </Button>
-            </div>
-          </form>
-        </Card>
+              <div className="mt-[22px] hidden gap-2 md:flex">
+                {at > 0 && <Button type="button" variant="secondary" size="lg" aria-disabled={busy !== null} onClick={() => open(at - 1)}>Back</Button>}
+                <Button ref={next} type="submit" size="lg" aria-disabled={!stepReady || busy !== null} className="flex-1 aria-disabled:opacity-40">
+                  {at === LAST ? creating : busy === 'checking' ? 'Checking' : 'Continue'}
+                </Button>
+              </div>
+            </form>
+          )}
+          <SetupTabs at={done ? SETUP_PARTS.length : at} onOpen={open} />
+        </div>
       </div>
-    </AuthFrame>
+    </main>
   );
 }
