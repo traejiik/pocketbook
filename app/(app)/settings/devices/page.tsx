@@ -2,7 +2,6 @@ export const dynamic = 'force-dynamic'
 
 import { headers } from 'next/headers';
 import { prisma } from '@/lib/prisma';
-import { SecuritySettings } from '../SecuritySettings';
 import { ApiTokenSettings } from '../ApiTokenSettings';
 import { ShortcutsGuide } from '../ShortcutsGuide';
 
@@ -17,7 +16,7 @@ async function publicBaseUrl(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-export default async function SecuritySettingsPage() {
+export default async function DevicesSettingsPage() {
   const [tokens, baseUrl] = await Promise.all([prisma.apiToken.findMany({
     where: { revokedAt: null },
     orderBy: { createdAt: 'desc' },
@@ -25,8 +24,7 @@ export default async function SecuritySettingsPage() {
   }), publicBaseUrl()]);
 
   return (
-    <div className="motion-rise space-y-7">
-      <SecuritySettings />
+    <div className="space-y-7">
       <ApiTokenSettings
         tokens={tokens.map((t) => ({
           ...t,

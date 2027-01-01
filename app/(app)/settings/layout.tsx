@@ -1,13 +1,49 @@
-import { SectionTransition } from '@/components/shell/SectionTransition';
-import { SettingsSectionNav } from './SettingsSectionNav';
+import { auth } from '@/lib/auth';
+import { readNotificationConfig } from '@/lib/notifications/config';
+import { readBackupStatus } from '@/lib/operations/backup';
+import { ownerOrder } from '@/lib/owner/order';
+import { prisma } from '@/lib/prisma';
+import { dataLine, devicesLine, insightsLine, moneyLine, notificationsLine } from '@/lib/settings/summary';
+import { appVersion } from '@/lib/version';
+import { SectionList } from './SectionList';
+import { SettingsFrame } from './SettingsFrame';
 
-// Shared frame for every settings subpage. The section chips live here so they
-// persist across section changes instead of remounting with each page.
-export default function SettingsLayout({ children }: { children: React.ReactNode }) {
+// Shared by every Settings page, so the list stays put while pages change beside it. It is
+// not read again on the way: a settings write refreshes it with `revalidatePath('/settings', 'layout')`.
+export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
+  const [session, settings, owner, newestRate, notifications, devices, backup] = await Promise.all([
+    auth(),
+    prisma.appSettings.findUnique({ where: { id: 'singleton' } }),
+    prisma.user.findFirst({ orderBy: ownerOrder, select: { displayName: true } }),
+    prisma.exchangeRate.findFirst({ where: { mode: 'AUTO' }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } }),
+    readNotificationConfig(),
+    prisma.apiToken.findMany({ where: { revokedAt: null }, orderBy: { createdAt: 'desc' }, select: { name: true } }),
+    readBackupStatus(),
+  ]);
+  const name = owner?.displayName?.trim() || 'Your name';
+
   return (
-    <div className="px-4 lg:px-7 pb-9 pt-1 max-w-[860px] mx-auto">
-      <SettingsSectionNav />
-      <SectionTransition>{children}</SectionTransition>
-    </div>
+    <SettingsFrame
+      list={
+        <SectionList
+          name={name}
+          initial={(owner?.displayName?.trim() || session?.user?.email || 'U').charAt(0).toUpperCase()}
+          about={`${settings?.instanceName?.trim() || 'Pocketbook'}, ${appVersion()}`}
+          lines={{
+            money: moneyLine({
+              anchor: settings?.anchorCurrency ?? 'HUF',
+              fxAutoSync: settings?.fxAutoSync ?? true,
+              lastSync: newestRate?.updatedAt.toISOString() ?? null,
+            }),
+            insights: insightsLine(settings?.autoInsightsMonthly ?? true),
+            notifications: notificationsLine(notifications.config),
+            devices: devicesLine(devices.map((d) => d.name)),
+            data: dataLine(backup),
+          }}
+        />
+      }
+    >
+      {children}
+    </SettingsFrame>
   );
 }

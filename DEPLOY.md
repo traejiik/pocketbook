@@ -90,7 +90,7 @@ Running the command replaces any outstanding code. After setup, the code is cons
 
 ### Owner password recovery
 
-Use **Settings → Security** when you know the current password. If you are locked out, set `PB_RESET_PASSWORD` for the web service in Compose or Portainer and recreate the container. The bundled Compose file passes it through from your stack variables. Startup resets the existing owner once and logs the outcome. Fresh databases still use `/setup` to create the owner.
+Use **Settings → Profile** when you know the current password. If you are locked out, set `PB_RESET_PASSWORD` for the web service in Compose or Portainer and recreate the container. The bundled Compose file passes it through from your stack variables. Startup resets the existing owner once and logs the outcome. Fresh databases still use `/setup` to create the owner.
 
 After the reset, remove the variable and recreate the web container again. This clears the password from Docker’s container configuration and enables a future reset. A future reset requires a different value from the last successful startup reset. Changing the value in place or restarting with it still configured leaves the saved password alone.
 
@@ -110,7 +110,7 @@ Take a verified database backup and keep a copy of the matching 3.4.2 deployment
 
 **Owner.** The owner migration preserves the current account ID, email, password hash, and finance data. Sign in again once because the new session validation expires legacy cookies. Remove `PB_SEED_USER_EMAIL`, `PB_SEED_USER_PASSWORD` and the bare aliases `SEED_USER_EMAIL`, `SEED_USER_PASSWORD` from the deployment environment and any mounted fallback file. The entrypoint ignores these keys and removes them when rewriting the app-managed cache.
 
-**Names.** On the first boot after upgrading, Pocketbook copies legacy `PB_USER_DISPLAY_NAME` and `PB_INSTANCE_NAME` values into any missing names for the existing owner. Keep any configured values available for that boot. You can then remove them from the stack. **Settings → General → Profile & instance** controls both names. If either is missing, the dashboard shows a dismissible prompt after sign-in.
+**Names.** On the first boot after upgrading, Pocketbook copies legacy `PB_USER_DISPLAY_NAME` and `PB_INSTANCE_NAME` values into any missing names for the existing owner. Keep any configured values available for that boot. You can then remove them from the stack. **Settings → Profile** controls both names. If either is missing, the dashboard shows a dismissible prompt after sign-in.
 
 **Recurring cadences.** The migration adds weekly schedules and sets the interval to 1 on existing monthly and annual rules, preserving the next due date, billing day, and ledger history. After upgrading, compare owner IDs, due dates, ledger counts, frozen FX values, and balances before testing scheduler jobs.
 
@@ -166,7 +166,7 @@ The six event switches are system alerts, scheduled-job failures, recurring acti
 
 ## iOS Shortcuts and API tokens
 
-`/api/v1/transactions` and `/api/v1/categories` accept a bearer token instead of a session, so iOS Shortcuts can log transactions. Create tokens in **Settings → Security → API tokens**. Pocketbook stores only a SHA-256 of each token and shows the token once; revoke a token there and the next request with it gets a 401. Each token may make 60 requests a minute (kept in memory, which fits the single-replica topology).
+`/api/v1/transactions` and `/api/v1/categories` accept a bearer token instead of a session, so iOS Shortcuts can log transactions. Create tokens in **Settings → Devices**. Pocketbook stores only a SHA-256 of each token and shows the token once; revoke a token there and the next request with it gets a 401. Each token may make 60 requests a minute (kept in memory, which fits the single-replica topology).
 
 The shortcut runs at payment time, wherever the phone is, so it must be able to reach `PB_AUTH_URL`:
 
@@ -266,7 +266,7 @@ Avoid `docker compose down -v` unless you have confirmed the exact storage layou
 | Insight is blank or slow | `docker logs pocketbook-web \| grep '[ollama]'` — check `doneReason`, `outputTokens`, `ttftMs`, and connection retries |
 | Nothing in the log but the banner | `PB_LOG_LEVEL` set to `warn`/`error`/`silent`, or nothing has happened yet |
 | Discord test fails | exact `https://discord.com/api/webhooks/...` URL, public avatar reachability, Discord permissions |
-| Shortcut gets 401 | token revoked, mistyped, or sent anywhere but `Authorization: Bearer`; create a new one in Settings → Security |
+| Shortcut gets 401 | token revoked, mistyped, or sent anywhere but `Authorization: Bearer`; create a new one in Settings → Devices |
 | Shortcut gets 429 | more than 60 requests a minute on one token, e.g. a queue replay loop |
 | Notifications disappeared after redeploy | confirm the `/data` bind mount persists and contains `notifications.json` owned by UID 1001 |
 

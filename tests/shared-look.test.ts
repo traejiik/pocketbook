@@ -163,8 +163,8 @@ describe('sidebar', () => {
     expect(renderToStaticMarkup(createElement(NavPill, { index: -1 }))).toBe('');
   });
 
-  it('Settings stays last, so its open list never moves another row', () => {
-    expect(NAV.findIndex((n) => n.children)).toBe(NAV.length - 1);
+  it('Settings is the last row', () => {
+    expect(NAV.at(-1)!.id).toBe('settings');
   });
 
   it('the drawer’s shade counts as part of it, so closing from there hands the focus back', () => {
@@ -173,7 +173,7 @@ describe('sidebar', () => {
 
   it('is called Insights', () => {
     expect(titleForPath('/insights')).toBe('Insights');
-    expect(SETTINGS_SECTIONS.find((s) => s.id === 'ai-insights')!.label).toBe('Insights');
+    expect(SETTINGS_SECTIONS.find((s) => s.id === 'insights')!.label).toBe('Insights');
   });
 
   it.each(['Sidebar', 'TabletRail'])('%s sits on the page, with no divider', (file) => {

@@ -11,7 +11,7 @@ export function NamesNote() {
     <aside className="calm-card flex items-center gap-2 py-1.5 pl-[18px] pr-1.5 text-[13px] leading-normal text-muted-foreground">
       <p className="min-w-0 flex-1">
         Add your name and a name for this app.{' '}
-        <Link href="/settings/general#owner-names" className={LINK}>Add names</Link>
+        <Link href="/settings/profile" className={LINK}>Add names</Link>
       </p>
       <form action={dismissOwnerNamesPrompt} className="flex">
         <button
@@ -35,7 +35,7 @@ export function UnconvertedNote({ count, anchor }: { count: number; anchor: stri
         {count} transaction{count === 1 ? '' : 's'} in the ledger couldn&apos;t be converted to {anchor}.
       </span>{' '}
       The totals below leave {count === 1 ? 'it' : 'them'} out. Add a rate in{' '}
-      <Link href="/settings/general" className={LINK}>Settings</Link>.
+      <Link href="/settings/money" className={LINK}>Settings</Link>.
     </NoteCard>
   )
 }

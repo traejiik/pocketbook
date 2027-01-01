@@ -7,8 +7,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { LogoMark } from '@/components/shell/LogoMark';
 import { AddHint, NAV_ROW, NAV_ROW_OFF, NAV_ROW_ON, NavPill, RenewalsBadge } from '@/components/shell/NavPill';
-import { NAV, hrefFor, navIdForPath, navIndexForPath, subNavIdForPath } from '@/components/shell/nav';
-import { NavTreeItem } from '@/components/shell/NavTree';
+import { NAV, navIdForPath, navIndexForPath } from '@/components/shell/nav';
 
 interface SidebarProps {
   upcomingRenewalsCount?: number;
@@ -21,7 +20,6 @@ interface SidebarProps {
 export function Sidebar({ upcomingRenewalsCount = 0, onQuickAdd, className }: SidebarProps) {
   const pathname = usePathname();
   const activeId = navIdForPath(pathname);
-  const activeChildId = subNavIdForPath(pathname);
 
   return (
     <aside className={cn('w-[224px] shrink-0 flex-col bg-background px-3 pt-5 pb-4', className)}>
@@ -38,22 +36,10 @@ export function Sidebar({ upcomingRenewalsCount = 0, onQuickAdd, className }: Si
           {NAV.map((item) => {
             const active = activeId === item.id;
             const Icon = item.icon;
-            if (item.children) {
-              return (
-                <NavTreeItem
-                  key={item.id}
-                  item={item}
-                  active={active}
-                  activeChildId={activeChildId}
-                  rowClassName="pl-[17px]"
-                  listClassName="ml-[26px]"
-                />
-              );
-            }
             return (
               <Link
                 key={item.id}
-                href={hrefFor(item)}
+                href={`/${item.id}`}
                 aria-current={active ? 'page' : undefined}
                 className={cn(NAV_ROW, 'gap-3 pl-[17px] pr-3', active ? NAV_ROW_ON : NAV_ROW_OFF)}
               >

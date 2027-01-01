@@ -184,7 +184,7 @@ environment:
   # TZ: "Europe/Budapest"                             # Web timezone: when "today" and the current month roll over. The scheduler uses UTC.
 ```
 
-Recreate the web container after changing its environment. Manage both names under **Settings → General → Profile & instance**. On upgrade, the first boot copies any legacy `PB_USER_DISPLAY_NAME` or `PB_INSTANCE_NAME` values into missing saved names. Keep those values available for that boot, then remove them from the stack. See [`.env.example`](.env.example) and the [deployment runbook](DEPLOY.md).
+Recreate the web container after changing its environment. Manage both names under **Settings → Profile**. On upgrade, the first boot copies any legacy `PB_USER_DISPLAY_NAME` or `PB_INSTANCE_NAME` values into missing saved names. Keep those values available for that boot, then remove them from the stack. See [`.env.example`](.env.example) and the [deployment runbook](DEPLOY.md).
 
 If you’re locked out, set `PB_RESET_PASSWORD` and recreate the web container. After the reset, remove the variable and recreate the container again. A future startup reset requires a different value from the last startup reset. See [owner password recovery](DEPLOY.md#owner-password-recovery).
 
@@ -231,7 +231,7 @@ If Ollama is unreachable the app still works — the Insights screen shows **"Un
 
 ## 📱 iOS Shortcuts (`/api/v1`)
 
-A shortcut can log a transaction from your iPhone, including a Wallet automation that runs after every Apple Pay payment. Create a token in **Settings → Security → API tokens** (it is shown once), then send:
+A shortcut can log a transaction from your iPhone, including a Wallet automation that runs after every Apple Pay payment. Create a token in **Settings → Devices** (it is shown once), then send:
 
 ```bash
 curl -X POST https://pocketbook.example/api/v1/transactions \
@@ -248,7 +248,7 @@ curl -X POST https://pocketbook.example/api/v1/transactions \
 - Rows filed on a guess show an amber dot. On Transactions, an alert counts them and **Review** filters to them; edit one to fix its category, or **Mark all reviewed** when the guesses were right.
 - `GET /api/v1/categories?type=EXPENSE` lists categories for a picker. Tokens can be revoked at any time; requests are limited to 60 a minute per token.
 
-Step-by-step builds (the Wallet automation, an outbox replay for payments made while Pocketbook was unreachable, and an optional Siri shortcut) are under **Settings → Security → Set up iOS Shortcuts**. Pocketbook must be reachable from the phone when the shortcut runs; see DEPLOY.md.
+Step-by-step builds (the Wallet automation, an outbox replay for payments made while Pocketbook was unreachable, and an optional Siri shortcut) are under **Settings → Devices**, in **Set up iOS Shortcuts**. Pocketbook must be reachable from the phone when the shortcut runs; see DEPLOY.md.
 
 ---
 
