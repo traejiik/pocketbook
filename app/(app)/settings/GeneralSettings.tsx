@@ -179,10 +179,18 @@ export function GeneralSettings({
     const code = newCurrencyCode.trim().toUpperCase();
     if (!code || code.length !== 3) { toast.error('Enter a valid 3-letter currency code'); return; }
     startTransition(async () => {
-      await addTrackedCurrency(code);
-      setAddCurrencyOpen(false);
-      setNewCurrencyCode('');
-      notify.success(`${code} added`);
+      try {
+        const result = await addTrackedCurrency(code);
+        if ('error' in result) {
+          notify.error(result.error);
+          return;
+        }
+        setAddCurrencyOpen(false);
+        setNewCurrencyCode('');
+        notify.success(`${code} added`);
+      } catch {
+        notify.error(`Could not add ${code}`);
+      }
     });
   };
 

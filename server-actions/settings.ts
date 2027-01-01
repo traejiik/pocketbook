@@ -4,7 +4,7 @@ import * as z from 'zod';
 import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { syncAllAutoRates } from '@/lib/frankfurter';
+import { FrankfurterError, fetchFrankfurterRate, syncAllAutoRates } from '@/lib/frankfurter';
 import { lockRate } from '@/lib/fx';
 import { CACHE_TAGS, revalidateFinanceTags } from '@/lib/cache';
 import { requireAuthenticatedUser } from '@/lib/require-auth';
@@ -12,6 +12,9 @@ import { logger } from '@/lib/logger';
 import { hashPassword, passwordSchema, passwordUpdate } from '@/lib/owner/password';
 
 const log = logger('settings');
+
+// Somebody is waiting on the Add button.
+const ADD_CURRENCY_TIMEOUT_MS = 5_000;
 
 const currencySchema = z.enum(['HUF', 'USD', 'EUR', 'GBP']);
 const rateSchema = z.object({
@@ -79,20 +82,47 @@ export async function setExchangeRate(input: {
   revalidatePath('/', 'layout');
 }
 
-export async function addTrackedCurrency(code: string) {
+/**
+ * Track a currency at its real rate, kept up to date automatically. Without a rate
+ * nothing is added: a stand-in would silently convert every amount wrongly.
+ */
+export async function addTrackedCurrency(code: string): Promise<{ ok: true } | { error: string }> {
   await requireAuthenticatedUser();
+  if (!/^[A-Z]{3}$/.test(code)) return { error: 'Enter a valid 3-letter currency code.' };
+
   const settings = await prisma.appSettings.findUnique({ where: { id: 'singleton' } });
   const anchor = settings?.anchorCurrency ?? 'HUF';
+  if (code === anchor) return { error: `${code} is already your main currency.` };
 
-  // Create both directions at rate 1 as a placeholder (user can set manually or sync)
-  await prisma.exchangeRate.upsert({
-    where: { fromCurrency_toCurrency: { fromCurrency: code, toCurrency: anchor } },
-    update: {},
-    create: { fromCurrency: code, toCurrency: anchor, rate: 1, mode: 'MANUAL' },
+  const pair = { fromCurrency: code, toCurrency: anchor };
+  const tracked = await prisma.exchangeRate.findUnique({
+    where: { fromCurrency_toCurrency: pair },
+    select: { id: true },
   });
-  log.info('currency tracked', { currency: code, anchor });
+  if (tracked) return { error: `${code} is already tracked.` };
+
+  let rate: number;
+  try {
+    rate = await fetchFrankfurterRate(code, anchor, { timeoutMs: ADD_CURRENCY_TIMEOUT_MS });
+  } catch (err) {
+    log.warn('currency not tracked', { pair: `${code}/${anchor}`, err });
+    // 404 and 422 are answers about the currency itself; anything else may pass.
+    const unknown = err instanceof FrankfurterError && (err.status === 404 || err.status === 422);
+    return {
+      error: unknown
+        ? `There is no exchange rate for ${code}.`
+        : `Could not get a rate for ${code}. Try again in a moment.`,
+    };
+  }
+
+  await prisma.exchangeRate.create({
+    data: { ...pair, rate, mode: 'AUTO', provider: 'frankfurter.dev' },
+  });
+  log.info('currency tracked', { currency: code, anchor, rate });
+  // Amounts that had no rate until now convert on every page.
   revalidateFinanceTags(CACHE_TAGS.fx);
-  revalidatePath('/settings', 'layout');
+  revalidatePath('/', 'layout');
+  return { ok: true };
 }
 
 export async function removeTrackedCurrency(from: string, to: string) {
