@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 
-const sizes = { 16: 16, 24: 24, 32: 32, 64: 64 } as const;
+const sizes = { 16: 16, 24: 24, 32: 32, 40: 40, 48: 48, 56: 56, 64: 64 } as const;
 
 // Bookmark P on a 256 grid. At 32 px and below the small cut is used: every edge
 // sits on a 16-unit grid (one pixel at 16 px), with a deeper notch and a bigger
