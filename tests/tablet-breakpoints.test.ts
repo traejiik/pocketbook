@@ -181,31 +181,7 @@ describe('tablet breakpoint contract', () => {
     expect(segmented).toContain('h-[46px]');
   });
 
-  test('recurring, settings, and supporting pages adopt v5 padding and grids', () => {
-    const recurring = source('app/(app)/recurring/RecurringView.tsx');
-    expect(recurring).toContain('px-4 lg:px-7 pb-9 pt-1');
-    expect(recurring).toContain('<RecurringBudget');
-    expect(recurring).toContain('<CommitmentsLane rules={rules}');
-    // Archived: compact flat rows on mobile, grouped cards on md+
-    expect(recurring).toContain('function ArchivedCompactRow');
-    expect(recurring).toContain('mt-3 space-y-5 hidden md:block');
-    const recurringBudget = source('app/(app)/recurring/RecurringBudget.tsx');
-    expect(recurringBudget).toContain('md:grid-cols-[320px_minmax(0,1fr)]');
-    expect(recurringBudget).not.toContain('min-[900px]:grid-cols');
-    expect(recurringBudget).not.toContain('lg:grid-cols-[320px_1fr]');
-    expect(recurringBudget).toContain('gap-3 min-[1025px]:gap-4');
-    expect(recurringBudget).toContain('px-3.5 py-4 min-[1025px]:p-5');
-    expect(recurringBudget).toContain('min-h-[112px] min-[1025px]:min-h-[150px]');
-    expect(recurringBudget).toContain('text-[24px] min-[1025px]:text-[33px]');
-    expect(recurringBudget).toContain('text-[11px] min-[1025px]:text-[15px] text-muted-foreground font-medium ml-1');
-    // Committed card shows top 4 + Other; mobile shows the % inline (top-right)
-    expect(recurringBudget).toContain('budget.expensesByCategory.slice(0, 4)');
-    expect(recurringBudget).toContain('md:hidden tabular text-[34px]');
-    // KPI hints have a short mobile variant; warning has no "next 7 days" chip
-    expect(recurringBudget).toContain('After save + spend');
-    expect(recurringBudget).toContain('due in 7 days');
-    expect(recurringBudget).not.toContain('next 7 days');
-
+  test('supporting pages keep their padding', () => {
     expect(source('app/(app)/renewals/RenewalsView.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
     expect(source('app/(app)/categories/CategoriesView.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
     expect(source('app/(app)/insights/page.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
@@ -253,29 +229,15 @@ describe('tablet breakpoint contract', () => {
     expectBefore(form, 'id="tx-note"', 'id="tx-log-early"');
   });
 
-  test('recurring keeps tablet sheets and mobile rule list faithful to v5', () => {
+  test('recurring is one grid of two, four and six columns, and never measures the screen', () => {
     const recurring = source('app/(app)/recurring/RecurringView.tsx');
-
-    expect(recurring).toContain('max-w-[920px] min-[1025px]:max-w-[1320px]');
-    expect(recurring).toContain('space-y-5');
-    expect(recurring).toContain('Subscriptions, installments, and recurring income.');
-    expect(recurring).toContain('ruleCountLabel');
-    expect(recurring).toContain('<RecurringForm');
-    expect(recurring).toContain('function CompactRuleRow');
-    // The mobile compact card is wrapped in a md:hidden div so the 10-per-kind
-    // pagination control can sit beneath it on phones only.
-    expect(recurring).toContain('<div className="md:hidden">');
-    expect(recurring).toContain('<CalmCard className="overflow-hidden">');
-    expect(recurring).toContain("label: `Expenses • ${expenseRules.length}`");
-    expect(recurring).toContain("label: `Income • ${incomeRules.length}`");
-    expect(recurring).toContain("label: `Savings • ${savingsRules.length}`");
-    expect(recurring).not.toContain("label: `Exp · ${expenseRules.length}`");
-    expect(recurring).not.toContain("label: `Inc · ${incomeRules.length}`");
-    expect(recurring).not.toContain("label: `Sav · ${savingsRules.length}`");
-    expect(recurring).toContain('hidden md:grid grid-cols-1 md:grid-cols-2 min-[1025px]:grid-cols-3 gap-4');
-    // The v5 mobile "New rule" row was dropped: the empty state's button and the
-    // bottom-bar FAB already cover it, so it was a third way to do one thing.
-    expect(recurring).not.toContain('w-full inline-flex items-center justify-center gap-2 h-11 rounded-[12px]');
+    expect(recurring).toContain('mx-auto max-w-[1320px] px-5');
+    expect(recurring).toContain('auto-rows-[160px] grid-flow-dense grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3 wide:grid-cols-6');
+    expect(recurring).toContain('{ wide: fitTiles(6, tiles), tablet: fitTiles(4, tiles), phone: fitTiles(2, tiles) }');
+    for (const file of ['RecurringHero', 'ComingUpTile', 'GroupTile', 'RuleTiles', 'ArchivedRules']) {
+      expect(source(`components/recurring/${file}.tsx`), file).not.toMatch(/innerWidth|matchMedia|useIsMobile/);
+    }
+    expect(recurring).not.toMatch(/innerWidth|matchMedia|useIsMobile/);
   });
 
   test('recurring rule form uses the transaction sheet shell, amount first', () => {

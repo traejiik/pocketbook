@@ -69,7 +69,7 @@ Press `N` to log a transaction without leaving the page. The amount comes first,
 
 ### Recurring rules — subscriptions & installments
 
-Every subscription, rent payment, and installment plan in one place — with monthly estimates and progress on multi-payment plans. Choose weekly, fortnightly, monthly, quarterly, yearly, or a custom interval in weeks, months, or years. Renewals counts the charges due within the selected horizon while keeping one row per rule.
+One page of tiles: what is left each month, the next rule due with the days counting down, the coming 7 or 30 days, subscriptions and savings with their yearly cost, and how far each installment plan has come. Choose weekly, fortnightly, monthly, quarterly, yearly, or a custom interval in weeks, months, or years. Renewals counts the charges due within the selected horizon while keeping one row per rule.
 
 ![Recurring rules](docs/screenshots/recurring.png)
 

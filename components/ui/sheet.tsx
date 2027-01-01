@@ -62,7 +62,7 @@ function SheetContent({
           data-slot="sheet-content"
           data-side={side}
           className={cn(
-            "group/sheet fixed z-50 flex flex-col overflow-hidden bg-card text-sm text-foreground shadow-lg will-change-transform transition-transform duration-[250ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:duration-[200ms] data-ending-style:ease-[cubic-bezier(0.4,0,1,1)]",
+            "group/sheet fixed z-50 flex flex-col overflow-hidden outline-none bg-card text-sm text-foreground shadow-lg will-change-transform transition-transform duration-[250ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:duration-[200ms] data-ending-style:ease-[cubic-bezier(0.4,0,1,1)]",
             "data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:mx-auto data-[side=bottom]:w-full data-[side=bottom]:max-w-[560px] data-[side=bottom]:max-h-[86dvh] data-[side=bottom]:rounded-t-[28px] data-[side=bottom]:[transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[side=bottom]:shadow-[0_3rem_0_hsl(var(--card))] data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-starting-style:translate-y-full",
             "data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-[420px] data-[side=right]:max-w-full data-[side=right]:rounded-l-[28px] data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full",
             className

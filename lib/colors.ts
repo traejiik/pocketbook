@@ -15,6 +15,21 @@ export function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+/** How bright a `#RRGGBB` is, 0 to 1, as contrast ratios count it. */
+export function luminance(hex: string): number {
+  const channel = (at: number) => {
+    const c = parseInt(hex.slice(at, at + 2), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+}
+
+/** Whether near-black or near-white text reads better on a category's colour. */
+export function readableOn(hex: string): 'dark' | 'light' {
+  // Where both read equally well: the product of the two texts' own brightness (+ 0.05).
+  return (luminance(hex) + 0.05) ** 2 > 0.0595 ? 'dark' : 'light'
+}
+
 /**
  * First letter (or digit) of up to `max` words, uppercased: "Emergency Fund" → "EF".
  * Punctuation never counts as an initial — "Food & Groceries" → "FG",
