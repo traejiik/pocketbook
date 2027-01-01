@@ -1,38 +1,35 @@
 export const dynamic = 'force-dynamic'
 
-import { headers } from 'next/headers';
+import { CardNote, LinkRow, SettingsCard } from '@/components/settings/rows';
+import { When } from '@/components/ui/when';
 import { prisma } from '@/lib/prisma';
-import { ApiTokenSettings } from '../ApiTokenSettings';
-import { ShortcutsGuide } from '../ShortcutsGuide';
+import { devicePowers } from '@/lib/settings/devices';
 
-// The address a phone uses: the configured public URL, else the one this page was
-// reached on (development, or an instance without PB_AUTH_URL).
-async function publicBaseUrl(): Promise<string> {
-  const configured = process.env.PB_AUTH_URL || process.env.AUTH_URL;
-  if (configured) return configured.replace(/\/+$/, '');
-  const h = await headers();
-  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000';
-  const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https');
-  return `${proto}://${host}`;
-}
-
-export default async function DevicesSettingsPage() {
-  const [tokens, baseUrl] = await Promise.all([prisma.apiToken.findMany({
+export default async function DevicesPage() {
+  const devices = await prisma.apiToken.findMany({
     where: { revokedAt: null },
     orderBy: { createdAt: 'desc' },
-    select: { id: true, name: true, prefix: true, scopes: true, createdAt: true, lastUsedAt: true },
-  }), publicBaseUrl()]);
+    select: { id: true, name: true, scopes: true, lastUsedAt: true },
+  });
 
   return (
-    <div className="space-y-7">
-      <ApiTokenSettings
-        tokens={tokens.map((t) => ({
-          ...t,
-          createdAt: t.createdAt.toISOString(),
-          lastUsedAt: t.lastUsedAt?.toISOString() ?? null,
-        }))}
-      />
-      <ShortcutsGuide baseUrl={baseUrl} />
-    </div>
+    <>
+      <SettingsCard title="Connected">
+        {devices.length === 0 && <CardNote>Nothing is connected yet.</CardNote>}
+        {devices.map((device) => (
+          <LinkRow
+            key={device.id}
+            href={`/settings/devices/${device.id}`}
+            label={device.name}
+            sub={devicePowers(device.scopes)}
+            value={device.lastUsedAt ? <>Used <When iso={device.lastUsedAt.toISOString()} show="day" /></> : 'Not used yet'}
+          />
+        ))}
+        <LinkRow href="/settings/devices/connect" label="Connect a device" />
+      </SettingsCard>
+      <SettingsCard title="iOS Shortcuts">
+        <LinkRow href="/settings/devices/shortcuts" label="Set up Shortcuts" sub="Log Apple Pay payments by themselves" value="3 guides" />
+      </SettingsCard>
+    </>
   );
 }

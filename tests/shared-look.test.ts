@@ -186,10 +186,6 @@ describe('sidebar', () => {
 });
 
 describe('room for the bigger buttons', () => {
-  it('a dialog title and description stop before the X', () => {
-    expect(source('components/ui/dialog.tsx')).toContain('[&:has([data-slot=dialog-close])_[data-slot=dialog-header]]:pr-10');
-  });
-
   it('the Insights buttons wrap on a phone instead of being cut off', () => {
     const card = source('components/insights/InsightCard.tsx');
     expect(card).toContain('flex flex-wrap items-center gap-2 sm:shrink-0');

@@ -1,13 +1,18 @@
 'use client'
 
 import { Fragment, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, Check, Upload } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { AlertTriangle, Check } from 'lucide-react'
+import { ActionRow } from '@/components/settings/rows'
 
 export type ImportOutcome = { imported: number; skipped: number; errors: string[]; rulesCreated?: number; ruleNotes?: string[] }
 
 interface Props<P> {
+  id: string
   title: string
+  sub: string
+  /** Names the file input for screen readers. */
+  fileLabel: string
+  /** The columns it reads, shown under the row. */
   hint: ReactNode
   noun: string
   /** Parse + classify on the server; returns a preview or an error message. */
@@ -21,7 +26,7 @@ interface Props<P> {
  * in a sheet, then show what was written. Nothing is saved until the sheet's
  * import button is pressed.
  */
-export function CsvImportRow<P>({ title, hint, noun, preview, renderReview }: Props<P>) {
+export function CsvImportRow<P>({ id, title, sub, fileLabel, hint, noun, preview, renderReview }: Props<P>) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [status, setStatus] = useState<'idle' | 'reading' | 'review' | 'done' | 'error'>('idle')
   const [data, setData] = useState<P | null>(null)
@@ -56,23 +61,19 @@ export function CsvImportRow<P>({ title, hint, noun, preview, renderReview }: Pr
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="min-w-0">
-          <div className="text-[13px] font-medium">{title}</div>
-          <div className="text-[11.5px] text-muted-foreground mt-0.5">{hint}</div>
-        </div>
+    <div data-row className="space-y-3 border-border/60 pb-3 [[data-row]+&]:border-t">
+      <div>
+        <ActionRow id={id} label={title} sub={sub} action="Choose file" disabled={status === 'reading'} onPress={() => inputRef.current?.click()} />
+        <p className="text-[13px] leading-[18px] text-pretty text-muted-foreground [overflow-wrap:anywhere]">{hint}</p>
         <input
           ref={inputRef}
           type="file"
           accept=".csv,text/csv"
           className="sr-only"
-          aria-label={title}
+          tabIndex={-1}
+          aria-label={fileLabel}
           onChange={(e) => handleFile(e.target.files?.[0])}
         />
-        <Button variant="secondary" onClick={() => inputRef.current?.click()} disabled={status === 'reading'}>
-          <Upload className="w-3.5 h-3.5" />Choose CSV
-        </Button>
       </div>
 
       {status === 'reading' && (
@@ -81,8 +82,8 @@ export function CsvImportRow<P>({ title, hint, noun, preview, renderReview }: Pr
         </div>
       )}
       {status === 'done' && outcome && (
-        <div className="space-y-2">
-          <div className="text-[12.5px] text-income">
+        <div role="status" className="space-y-2">
+          <div className="text-[13.5px] leading-5 text-income">
             <Check className="w-3.5 h-3.5 inline mr-1" />
             <span className="tabular">{outcome.imported}</span> {noun}{outcome.imported === 1 ? '' : 's'} imported
             {outcome.skipped > 0 && <> · <span className="tabular">{outcome.skipped}</span> skipped</>}
@@ -91,12 +92,12 @@ export function CsvImportRow<P>({ title, hint, noun, preview, renderReview }: Pr
             )}
           </div>
           {!!outcome.ruleNotes?.length && (
-            <ul className="text-[12px] text-muted-foreground space-y-0.5">
+            <ul className="text-[13px] leading-[18px] text-muted-foreground space-y-0.5">
               {outcome.ruleNotes.map((note) => <li key={note}>Not remembered: {note}</li>)}
             </ul>
           )}
           {outcome.errors.length > 0 && (
-            <details className="text-[12px] text-muted-foreground">
+            <details className="text-[13px] leading-[18px] text-muted-foreground">
               <summary className="cursor-pointer text-warning-ink">
                 {outcome.errors.length} row{outcome.errors.length !== 1 ? 's' : ''} not imported
               </summary>
@@ -108,7 +109,7 @@ export function CsvImportRow<P>({ title, hint, noun, preview, renderReview }: Pr
         </div>
       )}
       {status === 'error' && message && (
-        <div className="text-[12.5px] text-destructive">
+        <div role="alert" className="text-[13.5px] leading-5 text-destructive">
           <AlertTriangle className="w-3.5 h-3.5 inline mr-1" />
           {message}
         </div>
