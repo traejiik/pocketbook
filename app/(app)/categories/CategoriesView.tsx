@@ -226,8 +226,8 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
           <div className="px-4 pb-2 space-y-3">
             {deleteDialog && usage && replacements.length === 0 ? (
               <p className="text-[13px] text-muted-foreground">
-                This category has {usage}. Add another {deleteDialog.kind.toLowerCase()} category to move them to
-                before deleting it.
+                This category has {usage}. Before deleting it, add another{' '}
+                {deleteDialog.kind.toLowerCase()} category to move to.
               </p>
             ) : usage ? (
               <>
@@ -235,9 +235,13 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
                   This category has {usage}. Choose a replacement category before deleting.
                 </p>
                 <div className="space-y-1.5">
-                  <Label id={moveLabelId}>Move them to</Label>
+                  <Label id={moveLabelId}>Move to</Label>
                   <Select value={replacementId} onValueChange={(v) => setReplacementId(v ?? '')}>
-                    <SelectTrigger aria-labelledby={moveLabelId}><SelectValue placeholder="Select replacement" /></SelectTrigger>
+                    <SelectTrigger aria-labelledby={moveLabelId}>
+                      <SelectValue placeholder="Select replacement">
+                        {replacements.find((c) => c.id === replacementId)?.name}
+                      </SelectValue>
+                    </SelectTrigger>
                     <SelectContent>
                       {replacements.map((c) => (
                         <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
