@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { Suspense } from 'react';
 import { InfoRow, LinkRow, SettingsCard } from '@/components/settings/rows';
 import { Skeleton } from '@/components/ui/skeleton';
+import { notesPerMonthOf } from '@/lib/checkpoints';
 import { pingOllama } from '@/lib/insights/ollama';
 import { prisma } from '@/lib/prisma';
 import { CheckIns } from '../InsightsSettings';
@@ -13,7 +14,7 @@ export default async function InsightsSettingsPage() {
 
   return (
     <>
-      <CheckIns auto={(settings?.insightsPerMonth ?? 3) > 0} />
+      <CheckIns perMonth={notesPerMonthOf(settings?.insightsPerMonth)} />
       <SettingsCard title="Configuration">
         <LinkRow href="/settings/insights/model" label="Model" value={settings?.ollamaModel ?? 'llama3.1:8b'} />
         <Suspense fallback={<InfoRow label="Ollama" sub={url} value={<Skeleton className="h-4 w-20" />} />}>

@@ -40,7 +40,7 @@ Numbers lead. Surfaces recede. A single calm blue is reserved for what matters.
 ## ✨ Highlights
 
 - **🔒 Yours alone** — one owner, claimed once with a setup code from the web container logs. No multi-tenant logic or telemetry. Self-hosted with Docker Compose.
-- **🧠 Private AI insights** — monthly commentary streamed token-by-token from your own Ollama instance. It never calls out to a third party, and the app works fine if the model is offline.
+- **🧠 Private AI insights** — commentary on your month, up to four times a month or whenever you ask, streamed token-by-token from your own Ollama instance. It never calls out to a third party, and the app works fine if the model is offline.
 - **💱 Multi-currency, done right** — HUF-first with USD/EUR/GBP support, ECB rates auto-synced daily, triangulated conversion, and honest handling of amounts it can't convert.
 - **🔁 Recurring & installments** — subscriptions, rent, and installment plans tracked with idempotent auto-logging and reconciled counters. Paid a bill early? Log it early and the rule skips that due date instead of logging it twice.
 - **↪️ Month carry-over** — each month opens with the previous months' net, derived from the ledger rather than posted as a transaction, so editing history never leaves a stale balance. An optional opening balance in Settings anchors the running total to what you actually held when you started logging, and any category can be left out of the balance (transfers, reimbursements) without changing its Net.
@@ -184,7 +184,7 @@ If you’re locked out, set `PB_RESET_PASSWORD` and recreate the web container. 
 
 ### Integrated operations
 
-Production uses two containers: `pocketbook-web` and `pocketbook-db`. The web image schedules fixed UTC jobs serially: verified backup at 02:30, FX sync at 03:00, monthly insight at 03:05 on day 1, and recurring reconciliation at 03:10. Startup catches up only the latest relevant state; failed occurrences retry every 15 minutes and emit at most one Discord failure notification per occurrence.
+Production uses two containers: `pocketbook-web` and `pocketbook-db`. The web image schedules fixed UTC jobs serially: verified backup at 02:30, FX sync at 03:00, recurring reconciliation at 03:10, and an insight at 03:15 on the morning after a check-in day. Startup catches up only the latest relevant state; failed occurrences retry every 15 minutes and emit at most one Discord failure notification per occurrence.
 
 Backups are custom-format PostgreSQL archives written through `.partial`, checked with `pg_restore --list`, atomically promoted to `.dump`, and retained to the newest 14 under `${PB_DOCKER_DIR}/pocketbook/backups`. Settings shows health and supports an authenticated manual run. Restore remains a deliberate CLI workflow—see [`DEPLOY.md`](DEPLOY.md#restore-drill).
 
@@ -194,7 +194,7 @@ Everything the server does is logged to stdout, so `docker logs -f pocketbook-we
 
 ```
 2026-09-01T21:03:11.412Z INFO  [ollama] generate finished model=qwen3.5:4b ms=104213 ttftMs=8123 chars=1840 doneReason=stop promptTokens=1180 outputTokens=604 tokensPerSec=6.1
-2026-09-01T21:03:11.481Z INFO  [insights] insight generation ok month=2026-08 model=qwen3.5:4b source=on-demand id=clx… chars=1840 ms=104802
+2026-09-01T21:03:11.481Z INFO  [insights] insight generation ok coversTo=2026-08-31 model=qwen3.5:4b source=on-demand id=clx… chars=840 cards=3 heard=true ms=104802
 2026-09-01T21:07:44.019Z INFO  [transactions] transaction created description="Spar groceries" amount=−8450 currency=HUF type=EXPENSE date=2026-09-01
 ```
 

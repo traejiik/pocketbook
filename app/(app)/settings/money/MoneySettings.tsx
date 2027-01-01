@@ -2,7 +2,7 @@
 
 import { useTransition } from 'react';
 import { LinkRow, SettingsCard, SwitchRow } from '@/components/settings/rows';
-import { useSavedSwitch } from '@/components/settings/use-saved-switch';
+import { useSaved } from '@/components/settings/use-saved';
 import { When } from '@/components/ui/when';
 import { fmtAnchor, fmtRate } from '@/lib/format';
 import type { Tracked } from '@/lib/fx-path';
@@ -24,7 +24,7 @@ interface MoneySettingsProps {
 }
 
 export function MoneySettings({ anchor, fxAutoSync, opening, subscriptions, currencies, lastSync, nextSync }: MoneySettingsProps) {
-  const [auto, setAuto] = useSavedSwitch(fxAutoSync, setFxAutoSync);
+  const [auto, setAuto] = useSaved(fxAutoSync, setFxAutoSync);
   const [syncing, startSync] = useTransition();
 
   const syncNow = () => startSync(async () => {

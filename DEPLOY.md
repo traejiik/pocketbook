@@ -11,7 +11,7 @@ Production has exactly two services:
 
 Keep one web replica. A second replica would start a second scheduler; horizontal scaling requires leader election and is intentionally unsupported.
 
-The web supervisor generates a 256-bit token on each boot and shares it only with its two child processes. The worker uses that token to call the FX, monthly-insight, and recurring route handlers, keeping their cache invalidation inside Next.js. There is no external cron secret.
+The web supervisor generates a 256-bit token on each boot and shares it only with its two child processes. The worker uses that token to call the FX, insight, and recurring route handlers, keeping their cache invalidation inside Next.js. There is no external cron secret.
 
 ## Portainer environment
 
@@ -137,10 +137,12 @@ The worker evaluates fixed UTC schedules once per minute and runs due work seria
 | --- | --- | --- |
 | Verified PostgreSQL backup | daily 02:30 | always |
 | Frankfurter FX sync | daily 03:00 | `fxAutoSync` |
-| Closed-month AI insight | day 1 at 03:05 | `autoInsightsMonthly` |
 | Recurring reconciliation | daily 03:10 | always |
+| Insight | 03:15 on the 1st, 8th, 11th, 15th, 21st and 22nd | `insightsPerMonth` |
 
-On startup, Pocketbook catches up only the latest relevant state: the current backup, current FX state, latest closed-month insight, and idempotent recurring reconciliation. It does not replay every missed date. A missing successful occurrence retries every 15 minutes; only its first failure attempts a Discord failure notification.
+Insights cover a month up to a check-in day and are written the morning after. Settings offers none, 1 (the last day), 3 (the 10th, 20th and last day) or 4 (the 7th, 14th, 21st and last day) a month. The job wakes on every setting's mornings and skips the ones that are not its own.
+
+On startup, Pocketbook catches up only the latest relevant state: the current backup, current FX state, the newest check-in day that is over, and idempotent recurring reconciliation. It does not replay every missed date. A missing successful occurrence retries every 15 minutes; only its first failure attempts a Discord failure notification.
 
 Operational state is atomic under `/data/jobs`. If a state file is missing or corrupt, the latest occurrence is safely reconsidered; finance writes and recurring generation remain idempotent.
 
@@ -163,7 +165,7 @@ Existing v1 notification files continue delivering after upgrade and migrate to 
 
 The optional avatar remains a direct public HTTPS URL attached per outgoing message. Pocketbook never uploads it, uses ImgBB, or modifies the shared Discord webhook's default avatar.
 
-The six event switches are system alerts, scheduled-job failures, recurring activity, monthly insight ready, backup completed, and backup failed. Messages are fixed typed presets with live values; templates and arbitrary payloads are intentionally unsupported.
+The six event switches are system alerts, scheduled-job failures, recurring activity, insight ready, backup completed, and backup failed. Messages are fixed typed presets with live values; templates and arbitrary payloads are intentionally unsupported.
 
 ## iOS Shortcuts and API tokens
 
