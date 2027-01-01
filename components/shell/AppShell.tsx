@@ -97,7 +97,9 @@ export function AppShell({
 
   return (
     <FabProvider>
-      <div className="w-full flex flex-col md:h-dvh md:flex-row md:overflow-hidden bg-background text-foreground">
+      {/* On phones a short page still fills the screen: behind it is the status bar's colour,
+          ready for a bounce. Installed on iOS, `dvh` can leave out the status bar. */}
+      <div className="w-full flex flex-col md:h-dvh md:flex-row md:overflow-hidden bg-background text-foreground max-md:min-h-dvh max-md:[@media(display-mode:standalone)]:min-h-lvh">
         {/* The rail's drawer floats over the page, so the shell only ever reserves
             its collapsed width — opening it never reflows the content. */}
         <div className="hidden md:block min-[1025px]:!hidden relative w-[76px] shrink-0">
