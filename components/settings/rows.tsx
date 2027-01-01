@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
@@ -79,6 +80,23 @@ export function SwitchRow({ id, label, sub, checked, disabled = false, onChange 
     <div data-row className={ROW}>
       <RowText id={id} htmlFor={id} label={label} sub={sub} />
       <Switch id={id} size="lg" aria-describedby={sub ? `${id}-sub` : undefined} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+    </div>
+  )
+}
+
+/** A row with a choice of a few words. `stack` puts it under the label on phones. */
+export function PickRow<T extends string>({ label, options, value, disabled, stack = false, onChange }: {
+  label: string
+  options: { label: string; value: T }[]
+  value: T
+  disabled?: boolean
+  stack?: boolean
+  onChange: (value: T) => void
+}) {
+  return (
+    <div data-row className={cn(ROW, stack && 'max-md:flex-col max-md:items-stretch')}>
+      <RowText label={label} />
+      <Segmented label={label} size="lg" options={options} value={value} disabled={disabled} onChange={onChange} className={stack ? 'max-md:flex max-md:[&>button]:flex-1' : undefined} />
     </div>
   )
 }

@@ -14,8 +14,8 @@ describe('the Settings cards and rows', () => {
   })
 
   it('a card behind a question cannot be used', () => {
-    expect(renderToStaticMarkup(h(SettingsCard, { title: 'Rate', dim: true }, 'x'))).toMatch(/^<section[^>]* inert=""/)
-    expect(renderToStaticMarkup(h(SettingsCard, { title: 'Rate' }, 'x'))).not.toContain('inert')
+    expect(renderToStaticMarkup(h(SettingsCard, { title: 'Rate', dim: true, children: 'x' }))).toMatch(/^<section[^>]* inert=""/)
+    expect(renderToStaticMarkup(h(SettingsCard, { title: 'Rate', children: 'x' }))).not.toContain('inert')
   })
 
   it('a field ties its error to the input', () => {

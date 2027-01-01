@@ -14,6 +14,9 @@ interface SegmentedProps<T extends string | number> {
   value: T
   onChange: (value: T) => void
   className?: string
+  /** What the options are about, for screen readers. */
+  label?: string
+  disabled?: boolean
   /** `sm` (default) = 32px desktop pill; `lg` = 40px touch pill for tablet/mobile; `xl` = a 52px toolbar. */
   size?: 'sm' | 'lg' | 'xl'
   /** Stretch the control to fill its container with equal-width buttons. */
@@ -25,6 +28,8 @@ export function Segmented<T extends string | number>({
   value,
   onChange,
   className,
+  label,
+  disabled,
   size = 'sm',
   fullWidth = false,
 }: SegmentedProps<T>) {
@@ -73,6 +78,7 @@ export function Segmented<T extends string | number>({
     <div
       ref={groupRef}
       role="group"
+      aria-label={label}
       className={cn(
         'segmented group/seg relative items-center',
         PICKER_TRACK,
@@ -90,6 +96,7 @@ export function Segmented<T extends string | number>({
           key={String(o.value)}
           type="button"
           aria-pressed={value === o.value}
+          disabled={disabled}
           onClick={() => onChange(o.value)}
           className={cn(
             PICKER_OPTION,

@@ -16,3 +16,15 @@ export function groupAmountInput(text: string): string {
   if (!Number.isInteger(value) && !decimals) return text
   return Math.trunc(value).toLocaleString('hu-HU') + (decimals ? `.${decimals}` : '')
 }
+
+/** An amount that may be below zero, or null while there is nothing readable. Takes both minus signs. */
+export function parseSignedAmount(text: string): number | null {
+  if (!/\d/.test(text)) return null
+  const value = parseAmountInput(text)
+  return /^\s*[-−]/.test(text) && value !== 0 ? -value : value
+}
+
+/** A stored amount, as it would be typed. */
+export function signedAmountText(value: number): string {
+  return (value < 0 ? '−' : '') + groupAmountInput(String(Math.abs(value)))
+}

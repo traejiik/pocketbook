@@ -19,6 +19,15 @@ export function fmtAnchor(n: number, anchor: string, opts?: { signed?: boolean }
   return fmtCur(n, anchor as 'USD' | 'EUR' | 'GBP')
 }
 
+/** What one unit of a currency is worth in the main one. A small rate keeps the digits that matter. */
+export function fmtRate(rate: number, anchor: string): string {
+  const figure = rate >= 10
+    ? rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/,/g, '\u00a0')
+    : String(Number(rate.toPrecision(5)));
+  const symbol = { USD: '$', EUR: '€', GBP: '£' }[anchor];
+  return symbol ? `${symbol}${figure}` : `${figure}\u00a0${anchor === 'HUF' ? 'Ft' : anchor}`;
+}
+
 export function fmtDate(iso: string | Date, opts?: { short?: boolean }): string {
   const d = typeof iso === 'string' ? new Date(iso.includes('T') ? iso : iso + 'T00:00') : iso;
   if (opts?.short) return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });

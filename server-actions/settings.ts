@@ -5,7 +5,8 @@ import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { FrankfurterError, fetchFrankfurterRate, syncAllAutoRates } from '@/lib/frankfurter';
-import { lockRate } from '@/lib/fx';
+import { loadRates } from '@/lib/settings/rates';
+import { findRate, rateIndex, trackedCurrencies, type RateRow } from '@/lib/fx-path';
 import { CACHE_TAGS, revalidateFinanceTags } from '@/lib/cache';
 import { requireAuthenticatedUser } from '@/lib/require-auth';
 import { logger } from '@/lib/logger';
@@ -13,80 +14,139 @@ import { hashPassword, passwordSchema, passwordUpdate } from '@/lib/owner/passwo
 
 const log = logger('settings');
 
-// Somebody is waiting on the Add button.
-const ADD_CURRENCY_TIMEOUT_MS = 5_000;
+// Somebody is waiting on the button.
+const RATE_TIMEOUT_MS = 5_000;
+
+type Done = { ok: true } | { error: string };
 
 const currencySchema = z.enum(['HUF', 'USD', 'EUR', 'GBP']);
-const rateSchema = z.object({
-  from: currencySchema,
-  to: currencySchema,
-  rate: z.number().positive().finite(),
-  mode: z.enum(['AUTO', 'MANUAL']),
-});
+// Any tracked currency has a rate, not only the four an amount can be entered in.
+const codeSchema = z.string().regex(/^[A-Z]{3}$/);
+// What the column holds: six decimals, eight digits before them.
+const rateSchema = z.number().min(0.000001).lt(100_000_000);
 
-export async function setAnchorCurrency(code: string) {
+function writeRate(from: string, to: string, rate: number, mode: 'AUTO' | 'MANUAL', provider: string | null = null) {
+  return prisma.exchangeRate.upsert({
+    where: { fromCurrency_toCurrency: { fromCurrency: from, toCurrency: to } },
+    update: { rate, mode, provider, updatedAt: new Date() },
+    create: { fromCurrency: from, toCurrency: to, rate, mode, provider },
+  });
+}
+
+/**
+ * Change the currency every total is in. Each transaction's rate is frozen against
+ * the main currency, so this is the one moment history is converted again, at today's
+ * rates; afterwards it is frozen again. All of it is one transaction: a currency set
+ * without its rates would drop past transactions out of the totals. Recurring rules
+ * convert live and have nothing stored.
+ */
+export async function setAnchorCurrency(code: string): Promise<Done> {
   await requireAuthenticatedUser();
-  currencySchema.parse(code);
-  const timer = log.start('anchor currency change', { to: code });
-  await prisma.appSettings.update({
-    where: { id: 'singleton' },
-    data: { anchorCurrency: code },
-  });
+  const next = currencySchema.parse(code);
+  const { anchor, rows } = await loadRates();
+  if (next === anchor) return { ok: true };
+  const timer = log.start('anchor currency change', { from: anchor, to: next });
 
-  // Frozen rates are stored relative to a specific anchor, so switching the anchor
-  // re-baselines every transaction to today's rate for the NEW anchor. This is the
-  // one moment history re-prices; afterwards rows are frozen again. Recurring is
-  // unaffected (it converts live and has no stored lock).
-  const currencies = await prisma.transaction.findMany({
-    distinct: ['currency'],
-    select: { currency: true },
-  });
-  const locks = await Promise.all(
-    currencies.map(async ({ currency }) => ({
-      currency,
-      ...(await lockRate(currency as 'HUF' | 'USD' | 'EUR' | 'GBP', code)),
-    })),
-  );
-  await prisma.$transaction(
-    locks.map((l) =>
-      prisma.transaction.updateMany({
-        where: { currency: l.currency },
-        data: { fxRate: l.fxRate, fxAnchor: l.fxAnchor },
-      }),
-    ),
-  );
+  // The old currency needs a way to the new one. The others can follow through it.
+  const added: RateRow[] = [];
+  const now = new Date().toISOString();
+  const index = rateIndex(rows);
+  let bridge = findRate(index, anchor, next);
+  if (bridge === null) {
+    const back = rows.find((r) => r.from === next && r.to === anchor);
+    if (back) {
+      added.push({ from: anchor, to: next, rate: 1 / back.rate, mode: back.mode, updatedAt: now });
+    } else {
+      try {
+        const rate = await fetchFrankfurterRate(anchor, next, { timeoutMs: RATE_TIMEOUT_MS });
+        added.push({ from: anchor, to: next, rate, mode: 'AUTO', updatedAt: now });
+      } catch (err) {
+        timer.fail(err);
+        return { error: `Could not get a rate for ${next}. Nothing has changed. Try again in a moment.` };
+      }
+    }
+    bridge = added[0].rate;
+    index.set(`${anchor}:${next}`, bridge);
+  }
 
-  timer.ok({ relockedCurrencies: locks.length });
+  // A rate of its own for every other currency, so none depends on the old one staying.
+  for (const t of trackedCurrencies([...rows, ...added], next)) {
+    if (!t.direct && t.rate !== null) added.push({ from: t.code, to: next, rate: t.rate, mode: t.mode, updatedAt: now });
+  }
 
-  // The anchor moved *and* every transaction was re-locked to it, so both the FX
-  // and transaction reads are now wrong.
+  const used = await prisma.transaction.findMany({ distinct: ['currency'], select: { currency: true } });
+  await prisma.$transaction([
+    ...added.map((r) => writeRate(r.from, r.to, r.rate, r.mode)),
+    ...used.map(({ currency }) => {
+      const rate = findRate(index, currency, next);
+      return rate !== null
+        ? prisma.transaction.updateMany({ where: { currency }, data: { fxRate: rate, fxAnchor: next } })
+        // No longer tracked: what it was worth in the old currency is converted instead.
+        : prisma.transaction.updateMany({
+            where: { currency, fxAnchor: anchor },
+            data: { fxRate: { multiply: bridge }, fxAnchor: next },
+          });
+    }),
+    prisma.appSettings.update({ where: { id: 'singleton' }, data: { anchorCurrency: next } }),
+  ]);
+
+  timer.ok({ relockedCurrencies: used.length, addedRates: added.length });
+  // The main currency moved *and* every transaction was locked to it again, so both
+  // the FX and the transaction reads are now wrong.
   revalidateFinanceTags(CACHE_TAGS.fx, CACHE_TAGS.transactions);
+  revalidatePath('/', 'layout');
+  return { ok: true };
+}
+
+/** The stored rates, when this is a currency that can be changed. */
+async function findTracked(code: string): Promise<{ error: string } | { anchor: string; rows: RateRow[] }> {
+  if (!codeSchema.safeParse(code).success) return { error: 'Enter a valid 3-letter currency code.' };
+  const { anchor, rows } = await loadRates();
+  if (code === anchor) return { error: `${code} is your main currency.` };
+  if (!rows.some((r) => r.from === code || r.to === code)) return { error: `${code} is not tracked.` };
+  return { anchor, rows };
+}
+
+function rateChanged() {
+  revalidateFinanceTags(CACHE_TAGS.fx);
   revalidatePath('/', 'layout');
 }
 
-export async function setExchangeRate(input: {
-  from: string;
-  to: string;
-  rate: number;
-  mode: 'AUTO' | 'MANUAL';
-}) {
+/** Set a currency's rate by hand. The daily update leaves it alone from then on. */
+export async function setManualRate(code: string, rate: number): Promise<Done> {
   await requireAuthenticatedUser();
-  const { from, to, rate, mode } = rateSchema.parse(input);
-  await prisma.exchangeRate.upsert({
-    where: { fromCurrency_toCurrency: { fromCurrency: from, toCurrency: to } },
-    update: { rate, mode, updatedAt: new Date() },
-    create: { fromCurrency: from, toCurrency: to, rate, mode },
-  });
-  log.info('exchange rate set', { pair: `${from}/${to}`, rate, mode });
-  revalidateFinanceTags(CACHE_TAGS.fx);
-  revalidatePath('/', 'layout');
+  if (!rateSchema.safeParse(rate).success) return { error: 'Enter a rate above zero.' };
+  const found = await findTracked(code);
+  if ('error' in found) return found;
+  await writeRate(code, found.anchor, rate, 'MANUAL');
+  log.info('exchange rate set', { pair: `${code}/${found.anchor}`, rate, mode: 'MANUAL' });
+  rateChanged();
+  return { ok: true };
+}
+
+/** Go back to the daily rate. It is fetched now, so a rate set by hand never passes for it. */
+export async function followDailyRate(code: string): Promise<Done> {
+  await requireAuthenticatedUser();
+  const found = await findTracked(code);
+  if ('error' in found) return found;
+  let rate: number;
+  try {
+    rate = await fetchFrankfurterRate(code, found.anchor, { timeoutMs: RATE_TIMEOUT_MS });
+  } catch (err) {
+    log.warn('daily rate unavailable', { pair: `${code}/${found.anchor}`, err });
+    return { error: `Could not get today\u2019s rate for ${code}. Try again in a moment.` };
+  }
+  await writeRate(code, found.anchor, rate, 'AUTO', 'frankfurter.dev');
+  log.info('exchange rate set', { pair: `${code}/${found.anchor}`, rate, mode: 'AUTO' });
+  rateChanged();
+  return { ok: true };
 }
 
 /**
  * Track a currency at its real rate, kept up to date automatically. Without a rate
  * nothing is added: a stand-in would silently convert every amount wrongly.
  */
-export async function addTrackedCurrency(code: string): Promise<{ ok: true } | { error: string }> {
+export async function addTrackedCurrency(code: string): Promise<Done> {
   await requireAuthenticatedUser();
   if (!/^[A-Z]{3}$/.test(code)) return { error: 'Enter a valid 3-letter currency code.' };
 
@@ -103,7 +163,7 @@ export async function addTrackedCurrency(code: string): Promise<{ ok: true } | {
 
   let rate: number;
   try {
-    rate = await fetchFrankfurterRate(code, anchor, { timeoutMs: ADD_CURRENCY_TIMEOUT_MS });
+    rate = await fetchFrankfurterRate(code, anchor, { timeoutMs: RATE_TIMEOUT_MS });
   } catch (err) {
     log.warn('currency not tracked', { pair: `${code}/${anchor}`, err });
     // 404 and 422 are answers about the currency itself; anything else may pass.
@@ -125,14 +185,23 @@ export async function addTrackedCurrency(code: string): Promise<{ ok: true } | {
   return { ok: true };
 }
 
-export async function removeTrackedCurrency(from: string, to: string) {
+/**
+ * Stop tracking a currency, in both directions. Another one may have been converted
+ * through it, so that one first gets a rate of its own.
+ */
+export async function removeTrackedCurrency(code: string): Promise<Done> {
   await requireAuthenticatedUser();
-  const removed = await prisma.exchangeRate.deleteMany({
-    where: { fromCurrency: from, toCurrency: to },
-  });
-  log.info('currency untracked', { pair: `${from}/${to}`, removed: removed.count });
-  revalidateFinanceTags(CACHE_TAGS.fx);
-  revalidatePath('/settings', 'layout');
+  const found = await findTracked(code);
+  if ('error' in found) return found;
+  const { anchor, rows } = found;
+  const kept = trackedCurrencies(rows, anchor).filter((t) => t.code !== code && !t.direct && t.rate !== null);
+  await prisma.$transaction([
+    ...kept.map((t) => writeRate(t.code, anchor, t.rate!, t.mode)),
+    prisma.exchangeRate.deleteMany({ where: { OR: [{ fromCurrency: code }, { toCurrency: code }] } }),
+  ]);
+  log.info('currency untracked', { currency: code, anchor });
+  rateChanged();
+  return { ok: true };
 }
 
 export async function setFxAutoSync(enabled: boolean) {
