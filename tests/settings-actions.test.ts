@@ -49,6 +49,22 @@ describe('setAnchorCurrency', () => {
   })
 })
 
+describe('insights per month', () => {
+  beforeEach(() => {
+    settingsUpdate.mockReset()
+    vi.resetModules()
+  })
+
+  it('saves only what Settings offers', async () => {
+    authMock.mockResolvedValue({ user: { id: 'u1' } })
+    const { setInsightsPerMonth } = await import('@/server-actions/settings')
+    await expect(setInsightsPerMonth(2 as never)).rejects.toThrow()
+    expect(settingsUpdate).not.toHaveBeenCalled()
+    await setInsightsPerMonth(0)
+    expect(settingsUpdate).toHaveBeenCalledWith({ where: { id: 'singleton' }, data: { insightsPerMonth: 0 } })
+  })
+})
+
 describe('opening balance', () => {
   beforeEach(() => {
     settingsUpdate.mockReset()

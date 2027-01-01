@@ -1,7 +1,7 @@
 'use client'
 
 import { LinkRow, SettingsCard, SwitchRow } from '@/components/settings/rows'
-import { useSavedSwitch } from '@/components/settings/use-saved-switch'
+import { useSaved } from '@/components/settings/use-saved'
 import type { NotificationEventKey } from '@/lib/notifications/types'
 import { setNotificationSwitch } from '@/server-actions/notifications'
 
@@ -34,7 +34,7 @@ interface NotificationSettingsProps {
 }
 
 export function NotificationSettings({ enabled, events, username, configured, tested }: NotificationSettingsProps) {
-  const [on, setOn] = useSavedSwitch(enabled, (next) => setNotificationSwitch({ enabled: next }))
+  const [on, setOn] = useSaved(enabled, (next) => setNotificationSwitch({ enabled: next }))
   const ready = configured && tested
 
   return (
@@ -61,6 +61,6 @@ export function NotificationSettings({ enabled, events, username, configured, te
 }
 
 function EventRow({ eventKey, label, sub, saved }: { eventKey: NotificationEventKey; label: string; sub: string; saved: boolean }) {
-  const [on, setOn] = useSavedSwitch(saved, (next) => setNotificationSwitch({ event: eventKey, on: next }))
+  const [on, setOn] = useSaved(saved, (next) => setNotificationSwitch({ event: eventKey, on: next }))
   return <SwitchRow id={`event-${eventKey}`} label={label} sub={sub} checked={on} onChange={setOn} />
 }

@@ -58,7 +58,7 @@ export type NotificationEvent =
   | { type: 'systemAlerts'; title: string; description: string }
   | { type: 'scheduledJobFailures'; job: string; error: string; scheduledFor: string }
   | { type: 'recurringActivity'; count: number; lines: readonly string[] }
-  | { type: 'monthlyInsightReady'; month: string; model: string }
+  | { type: 'monthlyInsightReady'; period: string; model: string }
   | { type: 'backupCompleted'; filename: string; size: string; kept: number; source: 'scheduled' | 'manual' }
   | { type: 'backupFailed'; error: string; source: 'scheduled' | 'manual' }
   | { type: 'test' }

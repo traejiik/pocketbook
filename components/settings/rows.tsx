@@ -86,8 +86,9 @@ export function SwitchRow({ id, label, sub, checked, disabled = false, onChange 
 }
 
 /** A row with a choice of a few words. `stack` puts it under the label on phones. */
-export function PickRow<T extends string>({ label, options, value, disabled, stack = false, onChange }: {
+export function PickRow<T extends string | number>({ label, sub, options, value, disabled, stack = false, onChange }: {
   label: string
+  sub?: ReactNode
   options: { label: string; value: T }[]
   value: T
   disabled?: boolean
@@ -96,7 +97,7 @@ export function PickRow<T extends string>({ label, options, value, disabled, sta
 }) {
   return (
     <div data-row className={cn(SETTINGS_ROW, stack && 'max-md:flex-col max-md:items-stretch')}>
-      <RowText label={label} />
+      <RowText label={label} sub={sub} />
       <Segmented label={label} size="lg" options={options} value={value} disabled={disabled} onChange={onChange} className={stack ? 'max-md:flex max-md:[&>button]:flex-1' : undefined} />
     </div>
   )

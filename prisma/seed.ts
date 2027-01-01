@@ -56,7 +56,7 @@ async function main() {
         ollamaUrl: process.env.OLLAMA_BASE_URL ?? 'http://ollama:11434',
         ollamaModel: 'llama3.1:8b',
         fxAutoSync: true,
-        autoInsightsMonthly: true,
+        insightsPerMonth: 3,
       },
     });
     console.log('  ✓ AppSettings: singleton');

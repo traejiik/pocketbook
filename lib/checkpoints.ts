@@ -4,6 +4,11 @@ import { shiftMonthKey } from '@/lib/format'
 export const NOTES_PER_MONTH = [0, 1, 3, 4] as const
 export type NotesPerMonth = (typeof NOTES_PER_MONTH)[number]
 
+/** The saved setting. Missing, or a number that is not offered, counts as the default. */
+export function notesPerMonthOf(saved: number | undefined): NotesPerMonth {
+  return NOTES_PER_MONTH.find((n) => n === saved) ?? 3
+}
+
 /** Each setting's days before the month's last one, which is always a check-in day. */
 const EARLIER_DAYS: Record<NotesPerMonth, readonly number[]> = { 0: [], 1: [], 3: [10, 20], 4: [7, 14, 21] }
 

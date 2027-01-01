@@ -34,7 +34,7 @@ describe('scheduler runtime handlers', () => {
     await expect(handlers.backup()).resolves.toEqual({ status: 'deferred', summary: 'backup already running' })
 
     await expect(handlers['fx-sync']()).resolves.toEqual({ status: 'success', summary: '3 rates synced' })
-    await expect(handlers['monthly-insight']()).resolves.toEqual({ status: 'skipped', summary: 'monthly insight disabled or already current' })
+    await expect(handlers['monthly-insight']()).resolves.toEqual({ status: 'skipped', summary: 'scheduled insights off or already written' })
     await expect(handlers['recurring-sync']()).resolves.toEqual({ status: 'success', summary: '2 rules processed, 5 transactions created' })
 
     for (const [, init] of fetchImpl.mock.calls as Array<[string, RequestInit]>) {

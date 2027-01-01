@@ -1,3 +1,4 @@
+import { lastCheckIn, notesPerMonthOf } from '@/lib/checkpoints'
 import { prisma } from '@/lib/prisma'
 import { generateAndSaveInsight } from '@/lib/insights/generation'
 import { periodFor } from '@/lib/insights/period'
@@ -13,35 +14,30 @@ export async function POST(request: Request) {
   const expected = process.env.PB_INTERNAL_JOB_TOKEN
 
   if (!expected || secret !== expected) {
-    log.warn('monthly insight refused', { reason: expected ? 'bad token' : 'no job token configured' })
+    log.warn('scheduled insight refused', { reason: expected ? 'bad token' : 'no job token configured' })
     return Response.json({ error: 'Unauthorised' }, { status: 401 })
   }
 
   const settings = await prisma.appSettings.findUnique({ where: { id: 'singleton' } })
-  if (!settings?.autoInsightsMonthly) {
-    log.info('monthly insight skipped', { reason: 'automatic monthly insights disabled' })
+  const skip = (fields: Record<string, unknown>) => {
+    log.info('scheduled insight skipped', fields)
     return Response.json({ generated: false, skipped: true })
   }
+  if (!settings) return skip({ reason: 'settings row missing' })
 
-  // The cron fires at 03:05 on the 1st, so the month to summarise is the one
-  // that just ended — generating for the current month here would produce an
-  // insight over a day's worth (or less) of data.
-  const now = new Date()
-  // First day of the current month = the moment that month finished. Any
-  // insight generated at/after this is "final" (computed over the whole month).
-  const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-  const coversTo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0)).toISOString().slice(0, 10)
-  // Skip only when a final insight already exists (retry-safe). A note generated
-  // mid-month over partial data is stale once the month closes, so it gets
-  // regenerated and replaced rather than kept.
-  const latest = await prisma.aiInsight.findUnique({ where: { coversTo: new Date(`${coversTo}T00:00:00Z`) } })
-  if (latest && latest.generatedAt >= monthEnd) {
-    log.info('monthly insight skipped', {
-      coversTo,
-      reason: 'a final note for that month already exists',
-      generatedAt: latest.generatedAt,
-    })
-    return Response.json({ generated: false, skipped: true })
+  // The scheduler runs this on every setting's mornings and catches up when the server
+  // was off, so what to write is the newest check-in day that is over, not yesterday.
+  const today = new Date().toISOString().slice(0, 10)
+  const coversTo = lastCheckIn(today, notesPerMonthOf(settings.insightsPerMonth))
+  if (!coversTo) return skip({ reason: 'scheduled insights are off' })
+
+  // Skip only when a note for that day was written once the day was over, which also
+  // makes a retry safe. One written during it is missing the rest, so it is replaced.
+  const day = new Date(`${coversTo}T00:00:00Z`)
+  const dayOver = day.getTime() + 24 * 60 * 60 * 1000
+  const existing = await prisma.aiInsight.findUnique({ where: { coversTo: day } })
+  if (existing && existing.generatedAt.getTime() >= dayOver) {
+    return skip({ coversTo, reason: 'already written', generatedAt: existing.generatedAt })
   }
 
   const insight = await generateAndSaveInsight({
@@ -52,10 +48,10 @@ export async function POST(request: Request) {
 
   await sendInstanceNotification({
     type: 'monthlyInsightReady',
-    month: periodFor(coversTo).title,
+    period: periodFor(coversTo).title,
     model: settings.ollamaModel,
   })
 
-  log.info('monthly insight generated', { coversTo, id: insight.id })
+  log.info('scheduled insight generated', { coversTo, id: insight.id })
   return Response.json({ generated: true, id: insight.id, coversTo })
 }

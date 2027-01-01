@@ -8,6 +8,7 @@ import { FrankfurterError, fetchFrankfurterRate, syncAllAutoRates } from '@/lib/
 import { loadRates } from '@/lib/settings/rates';
 import { findRate, rateIndex, trackedCurrencies, type RateRow } from '@/lib/fx-path';
 import { CACHE_TAGS, revalidateFinanceTags } from '@/lib/cache';
+import { NOTES_PER_MONTH, type NotesPerMonth } from '@/lib/checkpoints';
 import { requireAuthenticatedUser } from '@/lib/require-auth';
 import { logger } from '@/lib/logger';
 import { hashPassword, passwordSchema, passwordUpdate } from '@/lib/owner/password';
@@ -214,13 +215,15 @@ export async function setFxAutoSync(enabled: boolean) {
   revalidatePath('/settings', 'layout');
 }
 
-export async function setAutoInsights(enabled: boolean) {
+/** How many insights are written each month on their own. 0 is off. */
+export async function setInsightsPerMonth(n: NotesPerMonth) {
   await requireAuthenticatedUser();
+  const insightsPerMonth = z.literal(NOTES_PER_MONTH).parse(n);
   await prisma.appSettings.update({
     where: { id: 'singleton' },
-    data: { autoInsightsMonthly: enabled },
+    data: { insightsPerMonth },
   });
-  log.info('setting changed', { setting: 'autoInsightsMonthly', value: enabled });
+  log.info('setting changed', { setting: 'insightsPerMonth', value: insightsPerMonth });
   revalidatePath('/settings', 'layout');
 }
 

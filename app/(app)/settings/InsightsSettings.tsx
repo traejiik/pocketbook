@@ -1,14 +1,29 @@
 'use client';
 
-import { SettingsCard, SwitchRow } from '@/components/settings/rows';
-import { useSavedSwitch } from '@/components/settings/use-saved-switch';
-import { setAutoInsights } from '@/server-actions/settings';
+import { PickRow, SettingsCard } from '@/components/settings/rows';
+import { useSaved } from '@/components/settings/use-saved';
+import { NOTES_PER_MONTH, type NotesPerMonth } from '@/lib/checkpoints';
+import { setInsightsPerMonth } from '@/server-actions/settings';
 
-export function CheckIns({ auto }: { auto: boolean }) {
-  const [on, setOn] = useSavedSwitch(auto, setAutoInsights);
+const WHEN: Record<NotesPerMonth, string> = {
+  0: 'Only when you ask',
+  1: 'The last day, written overnight',
+  3: 'The 10th, 20th and last day, written overnight',
+  4: 'The 7th, 14th, 21st and last day, written overnight',
+};
+
+export function CheckIns({ perMonth }: { perMonth: NotesPerMonth }) {
+  const [value, setValue] = useSaved(perMonth, setInsightsPerMonth);
   return (
     <SettingsCard title="Check-ins">
-      <SwitchRow id="auto-insights" label="Write check-ins" sub="On the 1st of each month" checked={on} onChange={setOn} />
+      <PickRow
+        stack
+        label="Notes per month"
+        sub={WHEN[value]}
+        options={NOTES_PER_MONTH.map((n) => ({ label: n === 0 ? 'Off' : String(n), value: n }))}
+        value={value}
+        onChange={setValue}
+      />
     </SettingsCard>
   );
 }

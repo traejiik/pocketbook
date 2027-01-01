@@ -68,8 +68,8 @@ export function renderNotification(event: NotificationEvent): RenderedNotificati
     case 'monthlyInsightReady':
       return {
         eventKey: event.type,
-        title: '🤖 Monthly insight ready',
-        description: truncate(`**${event.month}** · model \`${event.model}\``, 4000),
+        title: '🤖 Insight ready',
+        description: truncate(`**${event.period}** · model \`${event.model}\``, 4000),
         color: DISCORD_BLURPLE,
       }
     case 'backupCompleted':

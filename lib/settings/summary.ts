@@ -1,3 +1,4 @@
+import type { NotesPerMonth } from '@/lib/checkpoints'
 import type { NotificationEventKey } from '@/lib/notifications/types'
 import type { BackupStatus } from '@/lib/operations/backup'
 
@@ -9,7 +10,9 @@ export function moneyLine({ anchor, fxAutoSync, lastSync }: { anchor: string; fx
   return lastSync ? { text: `${anchor}, rates updated`, at: lastSync } : { text: anchor }
 }
 
-export const insightsLine = (auto: boolean): SummaryLine => ({ text: auto ? '1 check-in a month' : 'No check-ins' })
+export const insightsLine = (perMonth: NotesPerMonth): SummaryLine => ({
+  text: perMonth === 0 ? 'No check-ins' : `${perMonth} ${perMonth === 1 ? 'check-in' : 'check-ins'} a month`,
+})
 
 export function notificationsLine({ enabled, events }: { enabled: boolean; events: Record<NotificationEventKey, boolean> }): SummaryLine {
   if (!enabled) return { text: 'Off' }

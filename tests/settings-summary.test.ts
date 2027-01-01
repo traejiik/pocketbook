@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { NOTES_PER_MONTH } from '@/lib/checkpoints'
 import { dataLine, devicesLine, insightsLine, moneyLine, notificationsLine } from '@/lib/settings/summary'
 import { DEFAULT_NOTIFICATION_EVENTS } from '@/lib/notifications/types'
 
@@ -12,8 +13,7 @@ describe('the line under each Settings section', () => {
     expect(moneyLine({ anchor: 'EUR', fxAutoSync: true, lastSync: null })).toEqual({ text: 'EUR' })
   })
   it('Insights', () => {
-    expect(insightsLine(true).text).toBe('1 check-in a month')
-    expect(insightsLine(false).text).toBe('No check-ins')
+    expect(NOTES_PER_MONTH.map((n) => insightsLine(n).text)).toEqual(['No check-ins', '1 check-in a month', '3 check-ins a month', '4 check-ins a month'])
   })
   it('Notifications', () => {
     expect(notificationsLine({ enabled: true, events: four }).text).toBe('Discord, 4 of 6 messages')

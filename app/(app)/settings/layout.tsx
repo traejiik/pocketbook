@@ -2,6 +2,7 @@ import { auth } from '@/lib/auth';
 import { readNotificationConfig } from '@/lib/notifications/config';
 import { readBackupStatus } from '@/lib/operations/backup';
 import { ownerOrder } from '@/lib/owner/order';
+import { notesPerMonthOf } from '@/lib/checkpoints';
 import { prisma } from '@/lib/prisma';
 import { dataLine, devicesLine, insightsLine, moneyLine, notificationsLine } from '@/lib/settings/summary';
 import { appVersion } from '@/lib/version';
@@ -35,7 +36,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
               fxAutoSync: settings?.fxAutoSync ?? true,
               lastSync: newestRate?.updatedAt.toISOString() ?? null,
             }),
-            insights: insightsLine(settings?.autoInsightsMonthly ?? true),
+            insights: insightsLine(notesPerMonthOf(settings?.insightsPerMonth)),
             notifications: notificationsLine(notifications.config),
             devices: devicesLine(devices.map((d) => d.name)),
             data: dataLine(backup),

@@ -52,7 +52,7 @@ describe('settings sections', () => {
   });
 
   // The list is in the layout, which is not read again when you move between pages.
-  test.each(['setFxAutoSync', 'setAutoInsights', 'setOllamaModel', 'forceFxSync'])('%s refreshes the list', (name) => {
+  test.each(['setFxAutoSync', 'setInsightsPerMonth', 'setOllamaModel', 'forceFxSync'])('%s refreshes the list', (name) => {
     const body = source('server-actions/settings.ts').split(`export async function ${name}(`)[1].split('\nexport ')[0];
     expect(body).toMatch(/revalidatePath\('\/(settings)?', 'layout'\)/);
   });

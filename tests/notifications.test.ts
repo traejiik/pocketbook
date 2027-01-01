@@ -47,7 +47,7 @@ describe('notification presets', () => {
       { type: 'systemAlerts', title: 'System alert', description: 'Something stopped' },
       { type: 'scheduledJobFailures', job: 'fx-sync', error: 'offline', scheduledFor: '2026-08-19T03:00:00Z' },
       { type: 'recurringActivity', count: 1, lines: ['Rent · −180,000 HUF'] },
-      { type: 'monthlyInsightReady', month: 'July 2026', model: 'llama3.1:8b' },
+      { type: 'monthlyInsightReady', period: '1–31 July 2026', model: 'llama3.1:8b' },
       { type: 'backupCompleted', filename: 'pocketbook.dump', size: '2 MB', kept: 14, source: 'scheduled' },
       { type: 'backupFailed', error: 'offline', source: 'manual' },
     ] as const
@@ -157,7 +157,7 @@ describe('Discord delivery', () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }))
 
     const result = await sendNotification({
-      type: 'monthlyInsightReady', month: 'July 2026', model: 'llama3.1:8b',
+      type: 'monthlyInsightReady', period: '1–31 July 2026', model: 'llama3.1:8b',
     }, { configPath, fetchImpl, instanceName: 'x'.repeat(500) })
 
     expect(result).toEqual({ delivered: true })
@@ -169,7 +169,8 @@ describe('Discord delivery', () => {
       avatar_url: 'https://example.com/avatar.png',
       allowed_mentions: { parse: [] },
       embeds: [expect.objectContaining({
-        title: '🤖 Monthly insight ready',
+        title: '🤖 Insight ready',
+        description: '**1–31 July 2026** · model `llama3.1:8b`',
         footer: { text: expect.stringMatching(/^Pocketbook · x+…$/) },
       })],
     }))
