@@ -40,6 +40,7 @@ vi.mock('next/cache', () => ({
 }))
 
 import {
+  getCategoryMonths,
   getDashboardMonths,
   getMonthKpis,
   getMonthExpensesByCategory,
@@ -260,6 +261,35 @@ describe('savings withdrawals in the month figures', () => {
     const { getCategoriesWithStats } = await import('@/lib/aggregations')
     const [travel] = await getCategoriesWithStats()
     expect(travel).toMatchObject({ txCount: 5, txTotalHUF: 80_000 })
+  })
+})
+
+describe('getCategoryMonths', () => {
+  const group = (categoryId: string, month: string, part: number, total: number, over = {}) =>
+    ({ categoryId, month, part, type: 'EXPENSE', currency: 'HUF', fxRate: 1, fxAnchor: 'HUF', total: String(total), n: '1', ...over })
+
+  it('reads this month and the four before it, and nothing dated later', async () => {
+    vi.useFakeTimers({ now: new Date('2027-01-05T12:00:00Z') })
+    await getCategoryMonths()
+    const [strings, ...values] = mocks.queryRaw.mock.calls.at(-1) as [TemplateStringsArray, ...unknown[]]
+    expect(strings.join('?')).toMatch(/"date" >= \?::date AND t\."date" < \?::date/)
+    expect(values).toEqual(['2026-09-01', '2027-02-01'])
+  })
+
+  it('puts each third of a month in its place, takes withdrawals off and counts missing rates', async () => {
+    mocks.queryRaw.mockResolvedValue([
+      group('food', '2026-12', 1, 100),
+      group('food', '2026-12', 3, 50.5, { n: '4' }),
+      group('food', '2026-12', 2, 999, { currency: 'XXX', n: '2' }),
+      group('travel', '2026-12', 1, 400, { type: 'SAVINGS' }),
+      group('travel', '2026-12', 1, 320, { type: 'WITHDRAWAL' }),
+      group('food', '2026-11', 2, 70),
+    ])
+    expect(await getCategoryMonths()).toEqual([
+      { categoryId: 'food', month: '2026-12', parts: [100, 0, 50.5], count: 7, missing: 2 },
+      { categoryId: 'travel', month: '2026-12', parts: [80, 0, 0], count: 2, missing: 0 },
+      { categoryId: 'food', month: '2026-11', parts: [0, 70, 0], count: 1, missing: 0 },
+    ])
   })
 })
 
