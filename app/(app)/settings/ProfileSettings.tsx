@@ -1,18 +1,20 @@
 'use client';
 
 import { type FormEvent, useState, useTransition } from 'react';
-import { CardNote, SettingsButtons, SettingsCard, SettingsField } from '@/components/settings/rows';
+import { CardNote, SettingsButtons, SettingsCard, SettingsField, SwitchRow } from '@/components/settings/rows';
+import { useSaved } from '@/components/settings/use-saved';
 import { Button } from '@/components/ui/button';
 import { passwordMinLength } from '@/lib/owner/password-policy';
 import { passwordStrength } from '@/lib/owner/password-strength';
 import { notify } from '@/lib/ui-notify';
 import { saveOwnerNames } from '@/server-actions/owner-names';
-import { changePassword } from '@/server-actions/settings';
+import { changePassword, setShowFullEmail } from '@/server-actions/settings';
 
-export function ProfileSettings({ displayName, instanceName }: { displayName: string; instanceName: string }) {
+export function ProfileSettings({ displayName, instanceName, showFullEmail }: { displayName: string; instanceName: string; showFullEmail: boolean }) {
   return (
     <>
       <Names displayName={displayName} instanceName={instanceName} />
+      <SignInPage showFullEmail={showFullEmail} />
       <Password />
     </>
   );
@@ -54,6 +56,15 @@ function Names({ displayName, instanceName }: { displayName: string; instanceNam
         {error && <CardNote role="alert" className="text-destructive">{error}</CardNote>}
         <SettingsButtons><Button type="submit" disabled={pending || !dirty}>Save names</Button></SettingsButtons>
       </form>
+    </SettingsCard>
+  );
+}
+
+function SignInPage({ showFullEmail }: { showFullEmail: boolean }) {
+  const [full, setFull] = useSaved(showFullEmail, setShowFullEmail);
+  return (
+    <SettingsCard title="Sign-in page">
+      <SwitchRow id="show-full-email" label="Show full email" sub="Anyone who opens the sign-in page can see it" checked={full} onChange={setFull} />
     </SettingsCard>
   );
 }

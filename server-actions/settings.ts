@@ -215,6 +215,15 @@ export async function setFxAutoSync(enabled: boolean) {
   revalidatePath('/settings', 'layout');
 }
 
+/** Whether the sign-in page shows the owner's whole email, or only its first letter and domain. */
+export async function setShowFullEmail(on: boolean) {
+  await requireAuthenticatedUser();
+  const showFullEmail = z.boolean().parse(on);
+  await prisma.appSettings.update({ where: { id: 'singleton' }, data: { showFullEmail } });
+  log.info('setting changed', { setting: 'showFullEmail', value: showFullEmail });
+  revalidatePath('/settings', 'layout');
+}
+
 /** How many insights are written each month on their own. 0 is off. */
 export async function setInsightsPerMonth(n: NotesPerMonth) {
   await requireAuthenticatedUser();
