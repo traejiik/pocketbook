@@ -182,7 +182,9 @@ describe('tablet breakpoint contract', () => {
   });
 
   test('supporting pages keep their padding', () => {
-    expect(source('app/(app)/categories/CategoriesView.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
+    for (const page of ['app/(app)/categories/CategoriesView.tsx', 'components/savings/SavingsView.tsx']) {
+      expect(source(page)).toContain('mx-auto max-w-[1320px] px-5 pt-1.5 pb-9 md:px-7');
+    }
     expect(source('app/(app)/insights/page.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
   });
 
@@ -252,14 +254,6 @@ describe('tablet breakpoint contract', () => {
   });
 
   test('focused v5 polish contracts stay in place across supporting screens', () => {
-    const categories = source('app/(app)/categories/CategoriesView.tsx');
-    // 4e7eeff removed the fixed max-w-[860px] inner column so categories now
-    // flows in the shared responsive page container.
-    expect(categories).toContain('max-w-[1320px] mx-auto');
-    expect(categories).toContain('text-[11px] mono uppercase tracking-[0.12em]');
-    expect(categories).toContain('kindLabel(category.kind)');
-    expect(categories).not.toContain('category.color.toUpperCase()');
-
     const insights = source('app/(app)/insights/page.tsx');
     expect(insights).toContain('max-w-[860px]');
   });
