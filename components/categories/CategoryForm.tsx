@@ -331,7 +331,7 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, onClo
           </div>
 
           {clash && (
-            <p role="status" className="text-[12px] leading-[17px] text-warning">Also used by {clash}</p>
+            <p role="status" className="text-[12px] leading-[17px] text-warning-ink">Also used by {clash}</p>
           )}
           {hexInvalid && (
             <p id={`${id}-hex-error`} role="alert" className="text-[12px] leading-[17px] text-destructive">Use six digits, like #3FBF7F</p>

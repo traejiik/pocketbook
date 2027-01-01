@@ -250,7 +250,7 @@ function TokenChip() {
 function Note({ children }: { children: ReactNode }) {
   return (
     <div className="mt-2 flex gap-2 rounded-[10px] border border-warning/30 bg-warning/10 px-3 py-2 text-[12px]">
-      <Info aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
+      <Info aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning-ink" />
       <p>{children}</p>
     </div>
   );

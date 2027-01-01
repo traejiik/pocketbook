@@ -1,0 +1,112 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it, test } from 'vitest';
+
+type Theme = 'light' | 'dark';
+type Rgba = [number, number, number, number];
+
+const globals = readFileSync('app/globals.css', 'utf8');
+
+/** Every `--name: value` in the block that opens with this selector. */
+function block(selector: string): Record<string, string> {
+  const start = globals.indexOf(`\n${selector} {`);
+  if (start < 0) throw new Error(`no ${selector} block`);
+  const body = globals.slice(start, globals.indexOf('\n}', start));
+  return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+}
+
+/** The values `<html class="… shell-twotone">` ends up with, as in app/layout.tsx. */
+const THEMES: Record<Theme, Record<string, string>> = {
+  light: { ...block(':root'), ...block('.shell-twotone') },
+  dark: { ...block(':root'), ...block('.shell-twotone'), ...block('.dark'), ...block('.dark.shell-twotone') },
+};
+
+function hsl(triplet: string): Rgba {
+  const [h, s, l] = triplet.split(/\s+/).map(parseFloat);
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [channel(0), channel(8), channel(4), 1];
+}
+
+function resolve(theme: Theme, value: string): Rgba {
+  if (value === 'transparent') return [0, 0, 0, 0];
+  const reference = value.match(/^hsl\(var\(--([\w-]+)\)\)$/);
+  if (reference) return color(theme, reference[1]);
+  const mix = value.match(/^color-mix\(in srgb, (.+?) (\d+)%, (.+)\)$/);
+  if (mix) {
+    const [first, second] = [resolve(theme, mix[1]), resolve(theme, mix[3])];
+    const share = Number(mix[2]) / 100;
+    const alpha = first[3] * share + second[3] * (1 - share);
+    const channel = (i: number) => (first[i] * first[3] * share + second[i] * second[3] * (1 - share)) / alpha;
+    return [channel(0), channel(1), channel(2), alpha];
+  }
+  return hsl(value);
+}
+
+function color(theme: Theme, token: string): Rgba {
+  const value = THEMES[theme][token];
+  if (!value) throw new Error(`no --${token} in ${theme}`);
+  return resolve(theme, value);
+}
+
+function luminance([r, g, b]: Rgba) {
+  const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+/** WCAG contrast of a text colour on the layers under it, painted bottom first. */
+function contrast(theme: Theme, text: string, ...layers: string[]) {
+  const surface = layers
+    .map((layer) => color(theme, layer))
+    .reduce((under, over) => under.map((v, i) => (i === 3 ? 1 : over[i] * over[3] + v * (1 - over[3]))) as Rgba);
+  const [dark, light] = [luminance(color(theme, text)), luminance(surface)].sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+function components(folder: string): string[] {
+  return readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.tsx'))
+    .map((file) => path.join(folder, file));
+}
+
+test('the sums match known contrasts', () => {
+  expect(contrast('light', 'primary-foreground', 'primary')).toBeCloseTo(5.69, 1);
+  expect(contrast('light', 'muted-foreground', 'background')).toBeCloseTo(5.51, 1);
+});
+
+describe.each(['light', 'dark'] as const)('%s', (theme) => {
+  it.each([
+    ['expense', 'card'],
+    ['expense', 'background'],
+    ['warning-ink', 'card'],
+    ['warning-ink', 'background'],
+    ['destructive-foreground', 'destructive-solid'],
+    ['tile-foreground', 'tile'],
+  ])('%s reads on %s', (text, surface) => {
+    expect(contrast(theme, text, surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the count badge reads on a card and on the page', () => {
+    expect(contrast(theme, 'warning-ink', 'card', 'count')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(theme, 'warning-ink', 'background', 'count')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the current page reads on its pill', () => {
+    expect(contrast(theme, 'foreground', 'background', 'nav-current')).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+test('red text reads in light mode', () => {
+  expect(contrast('light', 'destructive', 'card')).toBeGreaterThanOrEqual(4.5);
+  expect(contrast('light', 'destructive', 'background')).toBeGreaterThanOrEqual(4.5);
+});
+
+test('amber is never used as text, because it cannot be read on white', () => {
+  const found = [...components('app'), ...components('components')].filter((file) =>
+    /\btext-warning(?!-)/.test(readFileSync(file, 'utf8')),
+  );
+  expect(found).toEqual([]);
+});

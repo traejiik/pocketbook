@@ -65,7 +65,7 @@ export function CategoryResolver({
   return (
     <section aria-labelledby="import-resolve-heading" className="pt-4">
       <div className="flex items-baseline gap-2 pb-2">
-        <h3 id="import-resolve-heading" className="text-[11px] mono uppercase tracking-[0.12em] text-warning font-medium">
+        <h3 id="import-resolve-heading" className="text-[11px] mono uppercase tracking-[0.12em] text-warning-ink font-medium">
           Needs a category
         </h3>
         <span className="mono text-[11px] text-muted-foreground">{gaps.length}</span>
@@ -113,7 +113,7 @@ export function CategoryResolver({
                 <Select value="" onValueChange={(v) => v && onPick(gap, v)}>
                   <SelectTrigger
                     aria-label={title ? `Category for ${title}` : `Category for ${KIND_LABEL[gap.kind]} rows with none`}
-                    className="h-11! md:h-10! min-[1025px]:h-9! w-full text-[12.5px] border-warning/60 text-warning"
+                    className="h-11! md:h-10! min-[1025px]:h-9! w-full text-[12.5px] border-warning/60 text-warning-ink"
                   >
                     <SelectValue>Pick a category</SelectValue>
                   </SelectTrigger>

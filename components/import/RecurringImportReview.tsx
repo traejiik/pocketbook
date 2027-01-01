@@ -248,7 +248,7 @@ export function RecurringImportReview({ open, onOpenChange, filename, rows, cate
                     <Select value={choice?.categoryId ?? ''} onValueChange={(v) => v && setChoice(r.line, { categoryId: v, include: true })}>
                       <SelectTrigger
                         aria-label={`Category for ${rule.name}`}
-                        className={cn('h-9! md:h-8! w-full text-[12px]', !choice?.categoryId && 'border-warning/60 text-warning')}
+                        className={cn('h-9! md:h-8! w-full text-[12px]', !choice?.categoryId && 'border-warning/60 text-warning-ink')}
                       >
                         <SelectValue>{cat ? cat.name : 'Needs a category'}</SelectValue>
                       </SelectTrigger>

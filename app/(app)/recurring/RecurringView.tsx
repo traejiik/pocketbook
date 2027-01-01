@@ -110,9 +110,9 @@ function CompactRuleRow({
         <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] text-muted-foreground">
           <span className="truncate">{cadenceLabel(rule)} · {rule.category.name}</span>
           <span>·</span>
-          <span className={cn('tabular', urgent && 'text-warning')}>{dayText(daysAway)}</span>
+          <span className={cn('tabular', urgent && 'text-warning-ink')}>{dayText(daysAway)}</span>
           {rule.installmentTotal != null && (
-            <span className="mono text-[10px] text-warning rounded-full bg-warning/10 px-1.5 py-px">
+            <span className="mono text-[10px] text-warning-ink rounded-full bg-warning/10 px-1.5 py-px">
               {(rule.installmentPaid ?? 0)}/{rule.installmentTotal}
             </span>
           )}

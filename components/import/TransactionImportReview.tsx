@@ -258,7 +258,7 @@ export function TransactionImportReview({ open, onOpenChange, filename, rows, ca
                     >
                       <SelectTrigger
                         aria-label={`Category for ${r.description}`}
-                        className={cn('h-9! md:h-8! w-full text-[12px]', !choice?.categoryId && 'border-warning/60 text-warning')}
+                        className={cn('h-9! md:h-8! w-full text-[12px]', !choice?.categoryId && 'border-warning/60 text-warning-ink')}
                       >
                         <SelectValue>{cat ? cat.name : 'Needs a category'}</SelectValue>
                       </SelectTrigger>

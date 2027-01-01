@@ -39,8 +39,8 @@ export function RecurringRuleCard({ rule, hufEquivalent, daysAway, onEdit, ancho
   let daysCls = 'text-muted-foreground'
   let daysTxt = `in ${daysAway}d`
   if (daysAway < 0) { daysCls = 'text-expense'; daysTxt = `${Math.abs(daysAway)}d overdue` }
-  else if (daysAway === 0) { daysCls = 'text-warning'; daysTxt = 'today' }
-  else if (daysAway <= 7) { daysCls = 'text-warning' }
+  else if (daysAway === 0) { daysCls = 'text-warning-ink'; daysTxt = 'today' }
+  else if (daysAway <= 7) { daysCls = 'text-warning-ink' }
 
   return (
     <div
@@ -90,11 +90,11 @@ export function RecurringRuleCard({ rule, hufEquivalent, daysAway, onEdit, ancho
       {inst && (
         <div className="px-5 py-3 bg-warning/8 border-t-2 border-warning/50">
           <div className="flex items-center justify-between text-[11px] mb-1.5">
-            <span className="text-warning font-medium inline-flex items-center gap-1.5">
+            <span className="text-warning-ink font-medium inline-flex items-center gap-1.5">
               <AlertTriangle className="w-3 h-3" />
               Installment plan
             </span>
-            <span className="mono tabular text-warning">{inst.paid}/{inst.total}</span>
+            <span className="mono tabular text-warning-ink">{inst.paid}/{inst.total}</span>
           </div>
           <div className="h-1.5 bg-warning/18 rounded-full overflow-hidden">
             <div
@@ -103,7 +103,7 @@ export function RecurringRuleCard({ rule, hufEquivalent, daysAway, onEdit, ancho
             />
           </div>
           {inst.endsOn && (
-            <div className="text-[10.5px] text-warning/80 mt-1.5">
+            <div className="text-[10.5px] text-warning-ink mt-1.5">
               Ends {fmtDate(inst.endsOn)} · {inst.total - inst.paid} payments left
             </div>
           )}

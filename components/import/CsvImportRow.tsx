@@ -97,7 +97,7 @@ export function CsvImportRow<P>({ title, hint, noun, preview, renderReview }: Pr
           )}
           {outcome.errors.length > 0 && (
             <details className="text-[12px] text-muted-foreground">
-              <summary className="cursor-pointer text-warning">
+              <summary className="cursor-pointer text-warning-ink">
                 {outcome.errors.length} row{outcome.errors.length !== 1 ? 's' : ''} not imported
               </summary>
               <ul className="mt-2 space-y-1 ml-4 list-disc">

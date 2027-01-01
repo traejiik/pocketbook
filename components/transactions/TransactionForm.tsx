@@ -596,7 +596,7 @@ export function TransactionForm({
                     </Select>
                   )}
                   {earlyNote && (
-                    <p className={cn('text-[11.5px]', earlyNote.tone === 'warning' ? 'text-warning' : 'text-muted-foreground')}>
+                    <p className={cn('text-[11.5px]', earlyNote.tone === 'warning' ? 'text-warning-ink' : 'text-muted-foreground')}>
                       {earlyNote.text}
                     </p>
                   )}

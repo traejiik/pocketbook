@@ -258,7 +258,7 @@ export function CommitmentsLane({ rules, anchorCurrency }: { rules: BudgetRule[]
 
       {soonCount > 0 && (
         <div className="mt-4 flex items-center gap-2.5 rounded-[10px] px-3.5 py-2.5 bg-warning/10 border border-warning/25">
-          <AlertTriangle className="w-3.5 h-3.5 text-warning shrink-0" />
+          <AlertTriangle className="w-3.5 h-3.5 text-warning-ink shrink-0" />
           <span className="text-[12px] text-foreground/90">
             <span className="font-semibold tabular">{soonCount} rule{soonCount === 1 ? '' : 's'}</span> · <span className="tabular">{fmtAnchor(soonTotal, anchorCurrency)}</span> in next charges due in 7 days
           </span>
