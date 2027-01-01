@@ -73,7 +73,7 @@ export function TabletRail({ upcomingRenewalsCount = 0, onQuickAdd, className }:
         inert={collapsed}
         onClick={() => setCollapsed(true)}
         className={cn(
-          'fixed inset-0 z-30 bg-black/45 transition-opacity duration-200 min-[1025px]:hidden',
+          'fixed inset-0 z-35 bg-black/45 transition-opacity duration-200 min-[1025px]:hidden',
           collapsed && 'pointer-events-none opacity-0',
         )}
       />

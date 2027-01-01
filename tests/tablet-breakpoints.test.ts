@@ -39,6 +39,8 @@ describe('tablet breakpoint contract', () => {
     // is transient: closed on navigation and on Escape, and never persisted.
     expect(tabletRail).not.toContain('pb-rail-collapsed');
     expect(tabletRail).toContain('aria-label="Close navigation"');
+    // Above the header (z-30), so the shade covers it too, and under the drawer (z-40)
+    expect(tabletRail).toContain("'fixed inset-0 z-35 bg-black/45");
     expect(tabletRail).toContain("useEffect(() => { setCollapsed(true); }, [pathname]);");
     // The rail never changes width: the 248px drawer is a separate layer revealed
     // by opacity + transform, inert while closed, with icons aligned to the rail.
