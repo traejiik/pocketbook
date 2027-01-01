@@ -33,7 +33,7 @@ export function SavingsHistory({ scope, pots, chosen, month, open, anchor, onPot
   const total = pots.some((p) => p.includeInSavings) && pots.some((p) => !p.includeInSavings) ? 'Total savings' : 'All pots'
   return (
     <section aria-labelledby="savings-history" className="calm-card mt-2.5 overflow-hidden md:mt-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-3 md:px-6 md:pr-4">
+      <div className="flex items-center justify-between gap-x-6 gap-y-2.5 px-5 pt-4 pb-3.5 max-md:flex-col max-md:items-stretch md:px-6 md:pr-4">
         <h2 id="savings-history" className="text-[15px] leading-6 font-semibold tracking-tight">History</h2>
         {pots.length > 1 && <PotFilter options={[{ id: null, name: total }, ...pots]} chosen={chosen} onPot={onPot} />}
       </div>
@@ -42,7 +42,7 @@ export function SavingsHistory({ scope, pots, chosen, month, open, anchor, onPot
   )
 }
 
-/** Scrolls sideways when the names do not fit, and keeps the chosen one in sight. */
+/** As wide as the card on phones. Scrolls sideways when the names do not fit, and keeps the chosen one in sight. */
 function PotFilter({ options, chosen, onPot }: {
   options: { id: string | null; name: string }[]
   chosen: string | null
@@ -57,14 +57,19 @@ function PotFilter({ options, chosen, onPot }: {
     track.scrollTo({ left: button.offsetLeft - (track.clientWidth - button.offsetWidth) / 2 })
   }, [chosen])
   return (
-    <div ref={trackRef} role="group" aria-label="Filter by pot" className={cn('relative flex max-w-full overflow-x-auto [scrollbar-width:none]', PICKER_TRACK)}>
+    <div ref={trackRef} role="group" aria-label="Filter by pot" className={cn('relative flex min-w-0 overflow-x-auto [scrollbar-width:none]', PICKER_TRACK)}>
       {options.map((p) => (
         <button
           key={p.id}
           type="button"
           aria-pressed={p.id === chosen}
           onClick={() => { if (p.id !== chosen) onPot(p.id) }}
-          className={cn(PICKER_OPTION, 'h-11 shrink-0 px-4 text-[13px] font-medium whitespace-nowrap desk:h-8 desk:px-3.5', p.id === chosen ? PICKER_ON : PICKER_OFF)}
+          className={cn(
+            PICKER_OPTION,
+            // Taps also count on the track's 3px above and below.
+            'relative h-[34px] shrink-0 px-3.5 text-[12.5px] font-medium whitespace-nowrap after:absolute after:inset-x-0 after:-inset-y-[3px] max-md:grow max-md:px-2.5 desk:h-8 desk:text-[13px]',
+            p.id === chosen ? PICKER_ON : PICKER_OFF,
+          )}
         >
           {p.name}
         </button>
