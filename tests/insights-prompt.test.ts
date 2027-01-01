@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { classifyMonth, type InsightKpis, type InsightSnapshot } from '@/lib/insights/data'
 import { periodFor } from '@/lib/insights/period'
+import { pickStory } from '@/lib/insights/story'
 import { cat } from './fixtures/insight-august-2026'
 import {
-  buildPromptFromSnapshot as buildPrompt,
+  buildPromptFromSnapshot,
+  buildRequests,
   INSIGHT_SYSTEM_PROMPT,
-  type PromptVariants,
 } from '@/lib/insights/prompt'
 
 // This file covers the full data prompt — what sparse months and months with
-// nothing to compare against get, and the control for probe runs. Production
-// months with a story get the brief instead; `insights-story.test.ts` covers that.
-const buildPromptFromSnapshot = (s: InsightSnapshot, variants: PromptVariants = {}) =>
-  buildPrompt(s, { story: false, ...variants })
+// nothing to compare against get, and the control for probe runs. A note with a
+// story asks for one card at a time instead; `insights-story.test.ts` covers that.
 
 type SnapshotOverride = Partial<Omit<InsightSnapshot, 'kpis'>> & { kpis?: Partial<InsightKpis> }
 
@@ -413,8 +412,9 @@ describe('jars in the prompt', () => {
     expect(prompt).toContain('Taken back out of jars: 30 000 Ft — money set aside earlier, neither income nor savings')
   })
 
-  it('keeps the line in the shorter story brief', () => {
-    expect(buildPrompt(snapshot({ kpis }), { story: true }).prompt).toContain('Put into jars: 30 000 Ft')
+  it('keeps the line in the first card of a whole month', () => {
+    const s = snapshot({ kpis })
+    expect(buildRequests(s, pickStory(s)).requests[0]([])).toContain('Put into jars: 30 000 Ft')
   })
 
   it('stays silent in a month without jars', () => {

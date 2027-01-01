@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { InsightSnapshot } from '@/lib/insights/data'
 import { findInventedFigures } from '@/lib/insights/figures'
-import { buildPromptFromSnapshot } from '@/lib/insights/prompt'
+import { ALREADY_READ_HEADING, buildRequests, CARD_SYSTEM_PROMPT, INSIGHT_SYSTEM_PROMPT, PRIOR_OPENINGS_HEADING } from '@/lib/insights/prompt'
 import { pickStory, RENEWAL_WINDOW_DAYS, smallMoves } from '@/lib/insights/story'
 import { august, cat, january } from './fixtures/insight-august-2026'
 
@@ -190,106 +190,210 @@ describe('pickStory', () => {
   })
 })
 
-describe('the story prompt', () => {
-  const full = buildPromptFromSnapshot(august, { story: false }).prompt
-  const brief = buildPromptFromSnapshot(august).prompt
+/** The three requests, as if the first two cards came back as "One." and "Two.". */
+function cards(s: InsightSnapshot): [string, string, string] {
+  const { requests } = buildRequests(s, pickStory(s))
+  expect(requests).toHaveLength(3)
+  return [requests[0]([]), requests[1](['One.']), requests[2](['One.', 'Two.'])]
+}
 
-  it('is on by default, and `false` restores the full prompt for control runs', () => {
-    expect(brief).toContain('WHAT MOVED')
-    expect(full).toContain('SPENDING BY CATEGORY')
-    expect(full).not.toContain('WHAT MOVED')
+const quietAugust = { ...august, categories: august.categories.map((c) => ({ ...c, prevValue: c.value - 1_000 })) }
+
+describe('one request per card', () => {
+  const [moved, behind, advice] = cards(august)
+
+  it('gives each card only its own block', () => {
+    const blocks = ['WHAT MOVED', 'BEHIND IT', 'WHAT TO RECOMMEND']
+    cards(august).forEach((prompt, i) => blocks.forEach((b, j) => expect(prompt.includes(`${b}\n`)).toBe(i === j)))
   })
 
-  it('replaces the data dump with what moved and the recommendation', () => {
-    expect(brief).toContain('WHAT MOVED')
-    expect(brief).toContain('WHAT TO RECOMMEND')
-    expect(brief).toContain('Other Expense: 120 734 Ft, up 112 771 Ft (1416%) from 7963 Ft last month.')
-    expect(brief).toContain('Most of that rise was one purchase: AirPods Pro 3, 89 897 Ft on 2026-08-22.')
-    expect(brief).toContain('Recommend leaving the AirPods Pro 3 purchase (89 897 Ft) as it is')
-    for (const gone of ['SPENDING BY CATEGORY', 'NET BY MONTH', 'DUE IN THE NEXT 30 DAYS', 'COMMITTED VERSUS ACTUAL']) {
-      expect(brief).not.toContain(gone)
-    }
+  it('asks only the third for advice', () => {
+    expect(buildRequests(august, pickStory(august)).system).toBe(CARD_SYSTEM_PROMPT)
+    expect(CARD_SYSTEM_PROMPT).not.toMatch(/recommend/i)
+    expect(CARD_SYSTEM_PROMPT).toContain('One plain prose paragraph')
+    expect(moved).toContain('do not recommend anything')
+    expect(behind).toContain('do not recommend anything')
+    expect(advice).toContain('Make this one recommendation')
   })
 
-  it('keeps the month in figures and the stated direction', () => {
-    expect(brief).toContain('THE MONTH IN FIGURES')
-    expect(brief).toContain('income exceeded expenses by this much, so the month did not overspend')
+  it('shares the rules on amounts with the plain note, word for word', () => {
+    const rules = INSIGHT_SYSTEM_PROMPT.slice(INSIGHT_SYSTEM_PROMPT.indexOf('NEVER OPEN WITH'), INSIGHT_SYSTEM_PROMPT.indexOf('EVERY PARAGRAPH'))
+    expect(rules).toContain('Copy it character for character.')
+    expect(CARD_SYSTEM_PROMPT).toContain(rules)
   })
 
-  // With all seven lines, two of three probe notes recited them and ran long.
-  it('trims the figures to what a steady frame needs', () => {
-    expect(brief).toContain('Income: 585 140 Ft')
-    expect(brief).toContain('Expenses: 468 482 Ft')
-    for (const gone of ['Savings rate', 'Expense transactions recorded', 'Net after savings', 'Savings put aside']) {
-      expect(brief).not.toContain(gone)
-    }
+  it('shows a card what came before it', () => {
+    expect(moved).not.toContain(ALREADY_READ_HEADING)
+    expect(behind).toContain('"One."')
+    expect(behind).not.toContain('"Two."')
+    expect(advice).toContain('"One."')
+    expect(advice).toContain('"Two."')
   })
 
-  it('keeps the savings lines when the frame is a strong month', () => {
-    const strong = buildPromptFromSnapshot({ ...august, verdict: 'strong' }, { story: true }).prompt
-    expect(strong).toContain('Savings put aside: 50 000 Ft')
-    expect(strong).toContain('Net after savings: 66 658 Ft')
-    expect(strong).toContain('Savings rate: 9% of income')
-    expect(strong).not.toContain('Expense transactions recorded')
+  it('does not count figures from the card before as data', () => {
+    const { requests } = buildRequests(august, pickStory(august))
+    expect(findInventedFigures('It was 999 Ft.', requests[1](['It was 999 Ft.']))).toEqual(['999 Ft'])
+  })
+
+  it('accepts each card its own figures and no others', () => {
+    expect(findInventedFigures('Other Expense rose 112 771 Ft to 120 734 Ft.', moved)).toEqual([])
+    expect(findInventedFigures('The AirPods Pro 3 were 89 897 Ft; Food & Groceries was up 47 218 Ft.', behind)).toEqual([])
+    expect(findInventedFigures('The AirPods Pro 3 were 89 897 Ft.', moved)).toEqual(['89 897 Ft'])
+    expect(findInventedFigures('Fitness reached 29 570 Ft.', cards(august).join('\n'))).toEqual(['29 570 Ft'])
+  })
+
+  it('warns only the first card off earlier openings', () => {
+    expect(moved).toContain(PRIOR_OPENINGS_HEADING)
+    expect(behind + advice).not.toContain(PRIOR_OPENINGS_HEADING)
+    expect(buildRequests(august, pickStory(august), { priorOpenings: false }).requests[0]([])).not.toContain(PRIOR_OPENINGS_HEADING)
+  })
+
+  it('is one request with the full prompt when there is no story', () => {
+    const { system, requests } = buildRequests({ ...august, verdict: 'sparse' }, null)
+    expect(requests).toHaveLength(1)
+    expect(system).toContain('THE LAST PARAGRAPH IS AN ACTION')
+    expect(requests[0]([])).toContain('There is very little data for this month')
   })
 
   // Two of three probe notes opened "The story of August 2026…" under headings
   // named THE STORY and THE ACTION.
-  it('never names what it is writing as a story or an action', () => {
-    expect(brief).not.toMatch(/\bstory\b/i)
-    expect(brief).not.toMatch(/\baction\b/i)
-    expect(brief).toContain('The capitalised headings are labels for you: do not repeat them or refer to them.')
+  it('never names what it is writing', () => {
+    for (const prompt of [...cards(august), ...cards(january), CARD_SYSTEM_PROMPT]) {
+      expect(prompt).not.toMatch(/\b(?:story|action|cards?)\b/i)
+    }
+    expect(moved).toContain('The capitalised headings are labels for you: do not repeat them or refer to them.')
   })
 
   it('forbids causes and derived figures', () => {
-    expect(brief).toContain('offer no cause of your own')
-    expect(brief).toContain('none worked out from them')
+    expect(behind).toContain('offer no cause of your own')
+    for (const prompt of cards(august)) expect(prompt).toContain('none worked out from them')
+  })
+})
+
+describe('the month\'s last note', () => {
+  const [moved, behind, advice] = cards(august)
+
+  it('says what moved, what was behind it and what to do', () => {
+    expect(moved).toContain('Part of a note for August 2026.')
+    expect(moved).toContain('Other Expense: 120 734 Ft, up 112 771 Ft (1416%) from 7963 Ft last month.')
+    expect(behind).toContain('Most of the rise in Other Expense was one purchase: AirPods Pro 3, 89 897 Ft on 22 August. It was not a recurring charge.')
+    expect(behind).toContain('Also: Food & Groceries: 86 165 Ft, up 47 218 Ft (121%) from 38 947 Ft last month.')
+    expect(behind).toContain('Start with the largest expense in Other Expense, then the other change.')
+    expect(advice).toContain('Recommend leaving the AirPods Pro 3 purchase (89 897 Ft) as it is')
   })
 
-  // The brief is also the figure check's data: a note can only quote what the
-  // story put in front of it.
-  it('narrows what the figure check accepts to what the story gives', () => {
-    const faithful =
-      'Other Expense rose 112 771 Ft to 120 734 Ft, and 89 897 Ft of it was the AirPods Pro 3. Food & Groceries was up 47 218 Ft.'
-    expect(findInventedFigures(faithful, brief)).toEqual([])
-    expect(findInventedFigures('Fitness reached 29 570 Ft.', brief)).toEqual(['29 570 Ft'])
+  it('states the direction, with only the figures a steady frame needs', () => {
+    expect(moved).toContain('Income: 585 140 Ft')
+    expect(moved).toContain('Expenses: 468 482 Ft')
+    expect(moved).toContain('income exceeded expenses by this much, so the month did not overspend')
+    for (const gone of ['Savings rate', 'Expense transactions recorded', 'Net after savings', 'Savings put aside', 'Six-month average']) {
+      expect(cards(august).join('\n')).not.toContain(gone)
+    }
   })
 
-  it('opens a deficit story with the shortfall', () => {
-    const deficit = buildPromptFromSnapshot(
-      { ...august, verdict: 'deficit', kpis: { ...august.kpis, operatingNet: -40_000 } },
-      { story: true },
-    ).prompt
+  it('keeps the savings lines when the frame is a strong month', () => {
+    const [strong] = cards({ ...august, verdict: 'strong' })
+    expect(strong).toContain('Savings put aside: 50 000 Ft')
+    expect(strong).toContain('Net after savings: 66 658 Ft')
+    expect(strong).toContain('Savings rate: 9% of income')
+  })
+
+  it('opens an overspent month with the shortfall', () => {
+    const [deficit] = cards({ ...august, verdict: 'deficit', kpis: { ...august.kpis, operatingNet: -40_000 } })
     expect(deficit).toContain('Open with the shortfall and its size')
     expect(deficit).toContain('expenses exceeded income by 40 000 Ft')
   })
 
-  it('says plainly when nothing cleared the floor, naming the small moves instead of the floor', () => {
-    const flat = august.categories.map((c) => ({ ...c, prevValue: c.value - 1_000 }))
-    const prompt = buildPromptFromSnapshot({ ...august, categories: flat }, { story: true }).prompt
-    expect(prompt).toContain('Nothing moved much: no category changed enough to single out.')
-    expect(prompt).toContain('up 1000 Ft')
-    // July 2026's model read the floor figure as "Housing increased by 14 485 Ft".
-    expect(prompt).not.toContain('23 424 Ft')
-    expect(prompt).toContain('Nothing needs changing')
-    // The lean control keeps the v2.19.2 wording.
-    const lean = buildPromptFromSnapshot({ ...august, categories: flat }, { leanStory: true }).prompt
-    expect(lean).toContain('No category changed by more than 23 424 Ft (5% of this month')
+  it('names the next month in the advice', () => {
+    const spread = { ...august, categoryDetail: [detail('Other Expense', 20_000, {}, 11)] }
+    expect(cards(spread)[2]).toContain('Recommend watching Other Expense in September: 120 734 Ft this month against 7963 Ft last month')
   })
 
-  it('falls back to the full prompt for a sparse month', () => {
-    const sparse = buildPromptFromSnapshot({ ...august, verdict: 'sparse' }, { story: true }).prompt
-    expect(sparse).not.toContain('WHAT MOVED')
-    expect(sparse).toContain('There is very little data for this month')
+  it('mentions missing rates once, in the first card', () => {
+    const [first, ...rest] = cards({ ...august, kpis: { ...august.kpis, unconvertibleCount: 3 } })
+    expect(first).toContain('INCOMPLETE FIGURES')
+    expect(rest.join('\n')).not.toContain('INCOMPLETE FIGURES')
+  })
+
+  it('never offers the month\'s largest expense, which is usually rent', () => {
+    expect(cards(august).join('\n')).not.toMatch(/\bRent\b/)
+  })
+})
+
+describe('a quiet month', () => {
+  const [moved, behind, advice] = cards(quietAugust)
+
+  it('says so, and gives the largest category and the small changes', () => {
+    expect(moved).toContain('Nothing moved much: expenses were 468 482 Ft against 289 708 Ft last month.')
+    expect(behind).toContain('The largest category was Housing at 150 000 Ft, 32% of expenses.')
+    expect(behind).toContain('up 1000 Ft')
+    expect(behind).toContain('Start with the largest category, then the small changes.')
+    expect(advice).toContain('Nothing needs changing')
+    // July 2026's model read the floor figure as "Housing increased by 14 485 Ft".
+    expect(cards(quietAugust).join('\n')).not.toContain('23 424 Ft')
+  })
+
+  it('has no small changes to give when every category is the same', () => {
+    const same = { ...august, categories: august.categories.map((c) => ({ ...c, prevValue: c.value })) }
+    expect(cards(same)[1]).toContain('Every category was the same as last month.')
+    expect(cards(same)[1]).not.toContain('then the small changes')
+  })
+})
+
+describe('before the month is over', () => {
+  const [moved, behind, advice] = cards(january)
+
+  it('gives the days on both sides, and never "last month"', () => {
+    expect(moved).toContain('Part of a note for 1–10 January 2027.')
+    expect(moved).toContain('Income in the first 10 days of January: 300 000 Ft')
+    expect(moved).toContain('Expenses in the first 10 days of January: 120 000 Ft (up 26% from 95 000 Ft by 10 December)')
+    expect(moved).toContain('Income minus expenses so far: 180 000 Ft\n')
+    expect(moved).toContain('Groceries: 72 100 Ft, up 38 200 Ft (113%) from 33 900 Ft by 10 December.')
+    expect(moved).toContain('The month is not over: these figures cover the first 10 days of January. Say so in the first sentence.')
+    expect(behind).toContain('Groceries was spread across 6 expenses; the largest was Spar weekly shop, 16 200 Ft on 8 January.')
+    expect(advice).toContain('Recommend watching Groceries for the rest of January: 72 100 Ft so far, against 33 900 Ft by 10 December, with no single expense to cancel.')
+    expect(cards(january).join('\n')).not.toMatch(/last month|next month|overspen|Running balance|NET BY MONTH|COMMITTED VERSUS ACTUAL/)
+  })
+
+  it('states expenses over income without judging them', () => {
+    const [first] = cards({ ...january, kpis: { ...january.kpis, income: 0, net: -120_000, operatingNet: -120_000 } })
+    expect(first).toContain('Income minus expenses so far: −120 000 Ft — the month is not over, so do not call this a shortfall')
+    expect(first).toContain('Say how expenses compare with income so far, then what moved.')
+  })
+
+  it('dates a renewal', () => {
+    const s = { ...january, upcoming: [{ name: 'Grocery box', category: 'Groceries', daysAway: 5, dueOn: '2027-01-15', amount: 12_990 }] }
+    expect(cards(s)[2]).toContain('Grocery box renews on 15 January for 12 990 Ft.')
+  })
+
+  it('handles a category with nothing in it, now or before', () => {
+    const fell = { ...january, categories: [cat('Groceries', 30_000, 30_000), cat('Travel', 0, 50_000)] }
+    expect(cards(fell)[0]).toContain('Travel: nothing, against 50 000 Ft by 10 December.')
+    expect(cards(fell)[1]).toContain('There was nothing in Travel, after 50 000 Ft by 10 December.')
+    expect(cards(fell)[1]).toContain('Start with Travel.')
+    const fresh = { ...january, categories: [cat('Travel', 90_000, null)], categoryDetail: [detail('Travel', 20_000, {}, 6)] }
+    expect(cards(fresh)[0]).toContain('Travel: 90 000 Ft, with nothing in it by 10 December.')
+  })
+
+  it('gives a plain note no whole-month blocks', () => {
+    const plain = buildRequests({ ...january, verdict: 'sparse' }, null).requests[0]([])
+    expect(plain).toContain('Note for 1–10 January 2027.')
+    expect(plain).toContain('Income in the first 10 days of January: 300 000 Ft')
+    expect(plain).not.toMatch(/NET BY MONTH|COMMITTED VERSUS ACTUAL|Savings rate/)
+  })
+
+  it('does not call a busy first month empty', () => {
+    const plain = buildRequests({ ...january, prev: null }, null).requests[0]([])
+    expect(plain).toContain('there is nothing earlier to compare them with')
+    expect(plain).not.toContain('There is very little data')
   })
 })
 
 describe('month carry-over in the prompt', () => {
   const withBalance: InsightSnapshot = { ...august, balance: { carriedIn: 330_000, closing: 710_000 } }
 
-  it('adds one running-balance line to both prompt shapes, framed as brought forward', () => {
-    for (const variants of [{}, { story: false }]) {
-      const { prompt } = buildPromptFromSnapshot(withBalance, variants)
+  it('adds one running-balance line, framed as brought forward', () => {
+    for (const prompt of [cards(withBalance).join('\n'), buildRequests(withBalance, null).requests[0]([])]) {
       const line = prompt.split('\n').filter((l) => l.includes('Running balance'))
       expect(line).toHaveLength(1)
       expect(line[0]).toContain('330 000')
@@ -299,14 +403,11 @@ describe('month carry-over in the prompt', () => {
   })
 
   it('lets a note quote the balance without tripping the figure checker', () => {
-    const { prompt } = buildPromptFromSnapshot(withBalance)
-    expect(findInventedFigures('You closed the month at 710 000 Ft.', prompt)).toEqual([])
+    expect(findInventedFigures('You closed the month at 710 000 Ft.', cards(withBalance)[0])).toEqual([])
   })
 
   it('leaves the prompt untouched when the balance is unavailable', () => {
-    expect(buildPromptFromSnapshot({ ...august, balance: null }).prompt).toBe(
-      buildPromptFromSnapshot(august).prompt,
-    )
+    expect(cards({ ...august, balance: null })).toEqual(cards(august))
   })
 })
 
@@ -328,15 +429,16 @@ describe('advice in a month that overspent or nearly did', () => {
       category: 'Other Expense',
       purchase: { description: 'AirPods Pro 3', amount: 89_897 },
     })
-    const prompt = buildPromptFromSnapshot(deficit).prompt
+    const prompt = cards(deficit)[2]
     expect(prompt).toContain('Expenses ran 2203 Ft over income')
+    expect(prompt).toContain('Recommend holding off on other one-off purchases in Other Expense in September.')
     expect(prompt).not.toContain('leaving the AirPods Pro 3 purchase')
-    expect(prompt).not.toContain('leaving spending as it is')
   })
 
   it('names a renewal due in the category that moved as the lever', () => {
     const s = { ...deficit, upcoming: [{ name: 'Gadget plan', category: 'Other Expense', daysAway: 4, dueOn: '2026-09-04', amount: 3_990 }] }
     expect(pickStory(s)!.action).toMatchObject({ kind: 'close-gap', renewal: { name: 'Gadget plan', amount: 3_990, dueOn: '2026-09-04' } })
+    expect(cards(s)[2]).toContain('Gadget plan renews on 4 September for 3990 Ft.')
   })
 
   describe('when nothing moved enough to headline', () => {
@@ -351,19 +453,16 @@ describe('advice in a month that overspent or nearly did', () => {
       const { headline, action } = pickStory(s)!
       expect(headline).toBeNull()
       expect(action).toMatchObject({ kind: 'close-gap', category: 'Food & Groceries', rose: true })
-      const prompt = buildPromptFromSnapshot(s).prompt
-      expect(prompt).toContain("Recommend bringing Food & Groceries back toward last month's")
-      expect(prompt).not.toContain('bringing Housing')
+      expect(cards(s)[2]).toContain("Recommend bringing Food & Groceries back toward last month's")
+      expect(cards(s)[2]).not.toContain('bringing Housing')
+      expect(cards(s)[0]).not.toContain('it is what drove the shortfall')
     })
 
     it('trims the largest day-to-day category when none rose', () => {
       const s = { ...deficit, categories: byName({}) }
-      const { action } = pickStory(s)!
-      expect(action).toMatchObject({ kind: 'close-gap', category: 'Other Expense', rose: false })
-      const prompt = buildPromptFromSnapshot(s).prompt
-      expect(prompt).toContain('Recommend trimming Other Expense, the largest day-to-day category at 120 734 Ft this month, by 2203 Ft next month.')
-      expect(prompt).not.toContain('back toward')
-      expect(prompt).toContain('Nothing moved: every category was the same as last month.')
+      expect(pickStory(s)!.action).toMatchObject({ kind: 'close-gap', category: 'Other Expense', rose: false })
+      expect(cards(s)[2]).toContain('Recommend trimming Other Expense, the largest day-to-day category at 120 734 Ft this month, by 2203 Ft in September.')
+      expect(cards(s)[2]).not.toContain('back toward')
     })
 
     it('advises on day-to-day spending as a whole when every category is a fixed cost', () => {
@@ -373,54 +472,17 @@ describe('advice in a month that overspent or nearly did', () => {
         categoryDetail: deficit.categoryDetail.map((d) => ({ ...d, largest: { ...d.largest, recurring: true } })),
       }
       expect(pickStory(s)!.action).toMatchObject({ kind: 'close-gap', category: null })
-      expect(buildPromptFromSnapshot(s).prompt).toContain('Recommend trimming 2203 Ft from day-to-day spending next month, not from fixed costs.')
+      expect(cards(s)[2]).toContain('Recommend trimming 2203 Ft from day-to-day spending in September, not from fixed costs.')
     })
   })
 
   it('advises on the margin in a tight month', () => {
     const tight = { ...august, verdict: 'tight' as const, kpis: { ...august.kpis, operatingNet: 30_000 } }
     expect(pickStory(tight)!.action).toMatchObject({ kind: 'close-gap', verdict: 'tight', gap: 30_000 })
-    expect(buildPromptFromSnapshot(tight).prompt).toContain('The month kept only 30 000 Ft of its income')
+    expect(cards(tight)[2]).toContain('The month kept only 30 000 Ft of its income')
   })
 
   it('leaves surplus months on the earlier rules', () => {
     expect(pickStory(august)!.action.kind).toBe('leave-alone')
-  })
-
-  it('restores the earlier advice for the lean control arm', () => {
-    expect(pickStory(deficit, { gapAction: false })!.action.kind).toBe('leave-alone')
-  })
-})
-
-describe('the context block', () => {
-  const brief = buildPromptFromSnapshot(august).prompt
-
-  it('adds up to three background lines between what moved and the recommendation', () => {
-    const block = brief.slice(brief.indexOf('FOR CONTEXT'), brief.indexOf('WHAT TO RECOMMEND'))
-    expect(brief.indexOf('WHAT MOVED')).toBeLessThan(brief.indexOf('FOR CONTEXT'))
-    expect(block).toContain('Put aside for savings: 50 000 Ft (9% of income).')
-    expect(block).toContain('Six-month average net after savings: 22 207 Ft; this month, after savings: 66 658 Ft.')
-    expect(block).toContain('Fixed monthly commitments: 200 871 Ft')
-    expect(block.trim().split('\n').length - 1).toBeLessThanOrEqual(3)
-  })
-
-  it('never offers the month\'s largest expense, which is usually rent', () => {
-    expect(brief).not.toContain('Largest single expense')
-  })
-
-  it('keeps the note short and the context out of the advice', () => {
-    expect(brief).toContain('Write three short paragraphs.')
-    expect(brief).toContain('do not present them as the cause of what moved or recommend anything from them')
-  })
-
-  it('lets a note quote the context figures without tripping the figure checker', () => {
-    const note = 'You put aside 50 000 Ft, against a six-month average of 22 207 Ft after savings.'
-    expect(findInventedFigures(note, brief)).toEqual([])
-  })
-
-  it('is absent from the lean control arm', () => {
-    const lean = buildPromptFromSnapshot(august, { leanStory: true }).prompt
-    expect(lean).not.toContain('FOR CONTEXT')
-    expect(lean).toContain('Write two or three paragraphs.')
   })
 })

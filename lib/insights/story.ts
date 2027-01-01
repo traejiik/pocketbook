@@ -167,12 +167,12 @@ export function largestCategory(s: InsightSnapshot): InsightSnapshot['categories
   return s.categories.reduce((a, b) => (b.value > a.value ? b : a))
 }
 
-function actionFor(s: InsightSnapshot, headline: CategoryMove | null, gapAction: boolean): StoryAction {
-  // A month that overspent, or nearly did, is advised about the gap. The earlier
+function actionFor(s: InsightSnapshot, headline: CategoryMove | null): StoryAction {
+  // A month that overspent, or nearly did, is advised about the gap. The
   // rules below could tell a deficit month to "leave spending as it is" whenever
   // its biggest rise was a one-off — July 2026 ran 2203 Ft short and was told
   // exactly that.
-  if (gapAction && (s.verdict === 'deficit' || s.verdict === 'tight')) {
+  if (s.verdict === 'deficit' || s.verdict === 'tight') {
     const lever = headline ?? gapLever(s)
     return {
       kind: 'close-gap',
@@ -216,11 +216,8 @@ function actionFor(s: InsightSnapshot, headline: CategoryMove | null, gapAction:
  * category that fell sharply can be the thing that moved. Ranking is by amount,
  * never percentage: Fitness's 2385% was 28 380 Ft; Other Expense's 1416% was
  * 112 771 Ft.
- *
- * `gapAction: false` restores the pre-2.19.3 advice (no `close-gap`), for the
- * probe's lean-story control arm.
  */
-export function pickStory(s: InsightSnapshot, opts: { gapAction?: boolean } = {}): Story | null {
+export function pickStory(s: InsightSnapshot): Story | null {
   if (s.verdict === 'sparse' || s.prev === null || s.categories.length === 0) return null
 
   const floor = s.kpis.expense * HEADLINE_FLOOR_SHARE
@@ -231,5 +228,5 @@ export function pickStory(s: InsightSnapshot, opts: { gapAction?: boolean } = {}
     .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
 
   const headline = ranked[0] ?? null
-  return { headline, also: ranked[1] ?? null, action: actionFor(s, headline, opts.gapAction !== false) }
+  return { headline, also: ranked[1] ?? null, action: actionFor(s, headline) }
 }
