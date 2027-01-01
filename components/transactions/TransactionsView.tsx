@@ -27,6 +27,7 @@ import { PaginationControls } from '@/components/ui/pagination';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
 import type { OriginalMoney } from '@/lib/foreign-currencies';
 import type { AnchorRates } from '@/lib/fx';
+import { setLedgerParam } from '@/lib/transactions/query';
 import { anchorValue } from '@/lib/transactions/anchor';
 import { isSavingsType, matchesTypeFilter, parseTypeFilter, signedForType, typeGlyph, type TxType, type TxTypeFilter } from '@/lib/transactions/type';
 
@@ -149,27 +150,11 @@ export function TransactionsView({
     [currentMonthISO, router, searchParams],
   );
 
-  const urlQuery = searchParams.get('q') ?? '';
-  const [search, setSearch] = useState(urlQuery);
-
-  // Closing the mobile/tablet search drops `?q=`, so searching the same term again
-  // from the header is a new URL and reopens the results.
-  const clearUrlQuery = useCallback(() => {
-    if (!searchParams.has('q')) return;
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete('q');
-    const rest = params.toString();
-    router.replace(rest ? `/transactions?${rest}` : '/transactions', { scroll: false });
-  }, [router, searchParams]);
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>(() => {
-    return parseTypeFilter(searchParams.get('type'));
-  });
-
-  useEffect(() => {
-    const q = searchParams.get('q') ?? '';
-    setSearch(q);
-    setTypeFilter(parseTypeFilter(searchParams.get('type')));
-  }, [searchParams]);
+  // Both filters are read from the address; there is no second copy to keep in step.
+  const search = searchParams.get('q') ?? '';
+  const typeFilter = parseTypeFilter(searchParams.get('type'));
+  const setSearch = (v: string) => setLedgerParam('q', v);
+  const setTypeFilter = (v: TypeFilter) => setLedgerParam('type', v === 'all' ? null : v);
 
   const [catFilter, setCatFilter] = useState('all');
   const [reviewFilter, setReviewFilter] = useState(false);
@@ -396,8 +381,6 @@ export function TransactionsView({
           filter={typeFilter}
           setTypeFilter={setTypeFilter}
           monthLabel={monthLabel}
-          urlQuery={urlQuery}
-          onSearchClosed={clearUrlQuery}
           onPrev={() => navigateMonth('prev')}
           onNext={() => navigateMonth('next')}
           isCurrentMonth={isCurrentMonth}
@@ -422,8 +405,6 @@ export function TransactionsView({
           toHuf={toHuf}
           anchorCurrency={anchorCurrency}
           monthLabel={monthLabel}
-          urlQuery={urlQuery}
-          onSearchClosed={clearUrlQuery}
           onRowClick={handleRowClick}
           afterControls={reviewBar}
           closedControls={(searchButton) => (

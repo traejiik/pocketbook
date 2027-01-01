@@ -1,12 +1,13 @@
 'use client';
 
-import { useRouter, usePathname } from 'next/navigation';
-import { Search } from 'lucide-react';
-import { useState, useEffect, useRef, type KeyboardEvent } from 'react';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
 import { NotificationsBell } from '@/components/shell/NotificationsBell';
 import { ProfileMenu } from '@/components/shell/ProfileMenu';
 import { titleForPath, navIdForPath } from '@/components/shell/nav';
+import { SearchField } from '@/components/transactions/SearchField';
+import { setLedgerParam } from '@/lib/transactions/query';
 import { ExportTransactionsButton } from '@/components/transactions/ExportTransactionsDialog';
 
 interface HeaderProps {
@@ -19,7 +20,7 @@ interface HeaderProps {
 export function Header({ displayName = 'User', className }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const [searchValue, setSearchValue] = useState('');
+  const searchParams = useSearchParams();
   const searchRef = useRef<HTMLInputElement>(null);
 
   const title = titleForPath(pathname);
@@ -38,14 +39,17 @@ export function Header({ displayName = 'User', className }: HeaderProps) {
   }, []);
 
   function handleSearchKey(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter' && searchValue.trim()) {
-      router.push(`/transactions?q=${encodeURIComponent(searchValue.trim())}`);
-      setSearchValue('');
-      searchRef.current?.blur();
+    const input = e.currentTarget;
+    const text = input.value.trim();
+    if (e.key === 'Enter' && text && !isTransactions) {
+      input.value = '';
+      input.blur();
+      router.push(`/transactions?q=${encodeURIComponent(text)}`);
     }
     if (e.key === 'Escape') {
-      setSearchValue('');
-      searchRef.current?.blur();
+      input.value = '';
+      input.blur();
+      if (isTransactions) setLedgerParam('q', null);
     }
   }
 
@@ -60,18 +64,18 @@ export function Header({ displayName = 'User', className }: HeaderProps) {
 
       {/* Search */}
       <div className="flex-1 max-w-[400px]">
-        <label className="hidden min-[1025px]:flex items-center gap-2.5 h-9 px-3.5 rounded-[10px] border shell-field shell-sub focus-within:ring-2 focus-within:ring-current cursor-text">
-          <Search className="w-[15px] h-[15px]" />
-          <input
-            ref={searchRef}
-            className="flex-1 bg-transparent outline-none text-[12.5px] text-[var(--top-ink,hsl(var(--foreground)))] placeholder:text-[var(--top-sub,hsl(var(--muted-foreground)))] min-w-0"
-            placeholder="Search this month’s transactions…"
-            value={searchValue}
-            onChange={(e) => setSearchValue(e.target.value)}
-            onKeyDown={handleSearchKey}
-          />
-          <span className="mono text-[10px]">⌘K</span>
-        </label>
+        {/* On Transactions this is the page's own search and filters as you type. */}
+        <SearchField
+          value={isTransactions ? searchParams.get('q') ?? '' : ''}
+          onValue={(v) => { if (isTransactions) setLedgerParam('q', v); }}
+          label="Search this month’s transactions"
+          placeholder="Search this month’s transactions…"
+          hint={<span className="mono text-[10px]" aria-hidden="true">⌘K</span>}
+          inputRef={searchRef}
+          onKeyDown={handleSearchKey}
+          className="hidden h-9 rounded-[10px] px-3.5 shell-field shell-sub focus-within:ring-2 focus-within:ring-current desk:flex"
+          inputClassName="text-[12.5px] text-[var(--top-ink,hsl(var(--foreground)))] placeholder:text-[var(--top-sub,hsl(var(--muted-foreground)))]"
+        />
       </div>
 
       <div className="ml-auto flex items-center gap-2">
