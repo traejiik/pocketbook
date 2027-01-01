@@ -34,7 +34,7 @@ export function RuleOfferToast({
   onDismiss: () => void;
 }) {
   return (
-    <div className="flex min-h-[54px] items-center gap-2.5 rounded-full border border-border bg-popover py-2.5 pl-5 pr-2.5 text-[13px] font-medium text-popover-foreground shadow-[0_4px_12px_rgba(0,0,0,0.1)] md:pl-4">
+    <div className="flex min-h-[54px] items-center gap-2.5 rounded-full border border-border bg-popover py-1 pl-5 pr-1 text-[13px] font-medium text-popover-foreground shadow-[0_4px_12px_rgba(0,0,0,0.1)] md:pl-4">
       <Wand2 aria-hidden className="hidden h-4 w-4 shrink-0 text-muted-foreground md:block" />
       <p className="min-w-0 text-left leading-[22px] md:whitespace-nowrap">
         File{' '}
@@ -43,10 +43,10 @@ export function RuleOfferToast({
         <span className="hidden md:inline"> from now on?</span>
       </p>
       <div className="flex shrink-0 items-center gap-1">
-        <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={onDismiss}>
+        <Button variant="ghost" className="hidden md:inline-flex" onClick={onDismiss}>
           Not now
         </Button>
-        <Button size="lg" className="rounded-full md:h-8 md:px-3 md:text-[13px]" onClick={onRemember}>
+        <Button onClick={onRemember}>
           Remember
         </Button>
       </div>

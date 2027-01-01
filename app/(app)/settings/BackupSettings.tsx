@@ -85,8 +85,8 @@ export function BackupSettings({
               Daily at 02:30 UTC · custom-format archive verified before retention.
             </div>
           </div>
-          <Button size="sm" disabled={isPending} onClick={backupNow}>
-            <DatabaseBackup className="mr-1.5 h-3.5 w-3.5" />
+          <Button disabled={isPending} onClick={backupNow}>
+            <DatabaseBackup className="h-3.5 w-3.5" />
             {isPending ? 'Backing up' : 'Back up now'}
           </Button>
         </div>

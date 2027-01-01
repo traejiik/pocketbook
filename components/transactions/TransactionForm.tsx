@@ -403,7 +403,7 @@ export function TransactionForm({
         >
           <SheetHeader className="flex-row items-center justify-between gap-2 py-1 pl-5 pr-2 min-[1025px]:pt-3">
             <SheetTitle className="text-[15px]">{editingTx ? 'Edit transaction' : 'New transaction'}</SheetTitle>
-            <SheetClose render={<Button variant="ghost" className="size-11 p-0 text-muted-foreground" />}>
+            <SheetClose render={<Button variant="ghost" size="icon" className="text-muted-foreground" />}>
               <XIcon className="size-[18px]" />
               <span className="sr-only">Close</span>
             </SheetClose>
@@ -596,7 +596,7 @@ export function TransactionForm({
                     </Select>
                   )}
                   {earlyNote && (
-                    <p className={cn('text-[11.5px]', earlyNote.tone === 'warning' ? 'text-warning' : 'text-muted-foreground')}>
+                    <p className={cn('text-[11.5px]', earlyNote.tone === 'warning' ? 'text-warning-ink' : 'text-muted-foreground')}>
                       {earlyNote.text}
                     </p>
                   )}
@@ -614,18 +614,21 @@ export function TransactionForm({
                 <Button
                   type="button"
                   variant="ghost"
+                  size="icon"
                   aria-label="Delete this transaction"
                   title="Delete"
                   onClick={() => setDeleteConfirmOpen(true)}
-                  className="-ml-2.5 h-12 w-10 shrink-0 p-0 text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent xl:h-10"
+                  className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
                 >
                   <Trash2 className="size-[18px]" />
                 </Button>
               )}
-              <Button type="submit" disabled={!!pot?.over} className="h-12 flex-1 rounded-[12px] text-[15px] xl:h-10 xl:text-sm">
-                {editingTx ? 'Save changes'
-                  : isSavingsType(type) && amtNum > 0 ? `${ADD_LABEL[type]} ${fmtAnchor(amtNum, currency)}`
-                  : ADD_LABEL[type]}
+              <Button type="submit" size="sheet" disabled={!!pot?.over} className="min-w-0 flex-1 shrink">
+                <span className="truncate">
+                  {editingTx ? 'Save changes'
+                    : isSavingsType(type) && amtNum > 0 ? `${ADD_LABEL[type]} ${fmtAnchor(amtNum, currency)}`
+                    : ADD_LABEL[type]}
+                </span>
                 <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
               </Button>
             </div>
@@ -642,7 +645,7 @@ export function TransactionForm({
             <DialogDescription>This cannot be undone.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+            <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
             <Button variant="destructive" onClick={handleDelete}>Delete</Button>
           </DialogFooter>
         </DialogContent>

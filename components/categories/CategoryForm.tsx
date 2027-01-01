@@ -84,7 +84,7 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
       >
         <SheetHeader className="flex-row items-center justify-between gap-2 py-1 pl-5 pr-2 min-[1025px]:pt-3">
           <SheetTitle className="text-[15px]">{target?.category ? 'Edit category' : 'New category'}</SheetTitle>
-          <SheetClose render={<Button variant="ghost" className="size-11 p-0 text-muted-foreground" />}>
+          <SheetClose render={<Button variant="ghost" size="icon" className="text-muted-foreground" />}>
             <XIcon className="size-[18px]" />
             <span className="sr-only">Close</span>
           </SheetClose>
@@ -331,7 +331,7 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, onClo
           </div>
 
           {clash && (
-            <p role="status" className="text-[12px] leading-[17px] text-warning">Also used by {clash}</p>
+            <p role="status" className="text-[12px] leading-[17px] text-warning-ink">Also used by {clash}</p>
           )}
           {hexInvalid && (
             <p id={`${id}-hex-error`} role="alert" className="text-[12px] leading-[17px] text-destructive">Use six digits, like #3FBF7F</p>
@@ -378,17 +378,18 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, onClo
           <Button
             type="button"
             variant="ghost"
+            size="icon"
             aria-label="Delete this category"
             title="Delete"
             disabled={isPending}
             onClick={() => onDelete(saved)}
-            className="-ml-2.5 h-12 w-10 shrink-0 p-0 text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent xl:h-10"
+            className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
           >
             <Trash2 className="size-[18px]" />
           </Button>
         )}
-        <Button type="submit" disabled={isPending} className="h-12 flex-1 rounded-[12px] text-[15px] xl:h-10 xl:text-sm">
-          {saved ? 'Save changes' : `Add ${kind.toLowerCase()} category`}
+        <Button type="submit" size="sheet" disabled={isPending} className="min-w-0 flex-1 shrink">
+          <span className="truncate">{saved ? 'Save changes' : `Add ${kind.toLowerCase()} category`}</span>
           <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
         </Button>
       </div>

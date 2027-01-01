@@ -43,7 +43,7 @@ export function useDiscardGuard({ open, isDirty, onClose }: DiscardGuardOptions)
             <DialogDescription>They have not been saved.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>Keep editing</DialogClose>
+            <DialogClose render={<Button variant="secondary" />}>Keep editing</DialogClose>
             <Button variant="destructive" onClick={onClose}>Discard</Button>
           </DialogFooter>
         </DialogContent>

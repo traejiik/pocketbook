@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from 'react'
 import { markDrawn } from '@/lib/draw-once'
 import Link from 'next/link'
 import { ChevronRight, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { HATCH_BACKGROUND, PillBar } from '@/components/finance/PillBar'
 import { CalmCard, CalmCardHead } from '@/components/finance/CalmCard'
@@ -66,13 +67,9 @@ const TREND_RANGE = 150
 
 function AddExpenseButton({ onClick, className }: { onClick: () => void; className: string }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex items-center justify-center gap-1.5 bg-secondary/90 hover:bg-secondary text-foreground font-medium motion-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${className}`}
-    >
-      <Plus className="w-3.5 h-3.5" /> Add expense
-    </button>
+    <Button variant="secondary" onClick={onClick} className={className}>
+      <Plus /> Add expense
+    </Button>
   )
 }
 
@@ -138,7 +135,7 @@ export function DashboardChartSection({
                 {dayLine} · your first expense will show up here
               </div>
             </div>
-            <AddExpenseButton onClick={openNew} className="mt-4 w-full h-11 rounded-[12px] text-[13px]" />
+            <AddExpenseButton onClick={openNew} className="mt-4 w-full" />
             {ghostCats.length > 0 && (
               <div className="mt-5 space-y-3">
                 {ghostCats.map((b) => (
@@ -216,7 +213,7 @@ export function DashboardChartSection({
                   <div className="mt-1 text-[12px] text-muted-foreground">
                     {dayLine} · your first expense of the month will show up here
                   </div>
-                  <AddExpenseButton onClick={openNew} className="mt-4 h-9 rounded-[10px] px-3.5 text-[12px]" />
+                  <AddExpenseButton onClick={openNew} className="mt-4" />
                 </div>
               )}
               {isEmpty

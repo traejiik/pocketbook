@@ -96,7 +96,7 @@ export function AutoFileRules({ categoryId, initialRules }: { categoryId: string
 
       <div className="mt-2 flex gap-2">
         <Select value={match} onValueChange={(v) => v && setMatch(v as RuleMatch)}>
-          <SelectTrigger aria-label="Match" className="h-11! w-auto shrink-0 rounded-[12px] pl-3 text-[13px] xl:h-10!">
+          <SelectTrigger aria-label="Match" className="h-11! w-auto shrink-0 rounded-[12px] pl-3 text-[13px]">
             <SelectValue>{MATCH_LABEL[match]}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -113,15 +113,14 @@ export function AutoFileRules({ categoryId, initialRules }: { categoryId: string
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); add() } }}
           placeholder="Merchant"
           disabled={isPending}
-          className="h-11 min-w-0 flex-1 rounded-[12px] px-3.5 xl:h-10"
+          className="h-11 min-w-0 flex-1 rounded-[12px] px-3.5"
         />
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={add}
           disabled={isPending || !pattern.trim()}
           aria-label="Add rule"
-          className="h-11 shrink-0 rounded-[12px] px-3.5 text-[13px] xl:h-10"
         >
           Add
         </Button>

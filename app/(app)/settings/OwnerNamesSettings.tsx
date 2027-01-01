@@ -55,7 +55,7 @@ export function OwnerNamesSettings({ displayName, instanceName }: { displayName:
           </div>
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" size="sm" disabled={pending || !dirty}>Save names</Button>
+        <Button type="submit" disabled={pending || !dirty}>Save names</Button>
       </form>
     </section>
   );

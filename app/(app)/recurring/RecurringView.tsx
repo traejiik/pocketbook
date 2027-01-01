@@ -110,9 +110,9 @@ function CompactRuleRow({
         <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] text-muted-foreground">
           <span className="truncate">{cadenceLabel(rule)} · {rule.category.name}</span>
           <span>·</span>
-          <span className={cn('tabular', urgent && 'text-warning')}>{dayText(daysAway)}</span>
+          <span className={cn('tabular', urgent && 'text-warning-ink')}>{dayText(daysAway)}</span>
           {rule.installmentTotal != null && (
-            <span className="mono text-[10px] text-warning rounded-full bg-warning/10 px-1.5 py-px">
+            <span className="mono text-[10px] text-warning-ink rounded-full bg-warning/10 px-1.5 py-px">
               {(rule.installmentPaid ?? 0)}/{rule.installmentTotal}
             </span>
           )}
@@ -301,7 +301,7 @@ export function RecurringView({ rules, archivedRules, categories, budget, anchor
         <div className="text-[12.5px] text-muted-foreground">
           Subscriptions, installments, and recurring income.
         </div>
-        <Button size="sm" onClick={openNew} className="hidden md:inline-flex">
+        <Button onClick={openNew} className="hidden md:inline-flex">
           <Plus className="w-3.5 h-3.5" />
           New rule
         </Button>
@@ -380,7 +380,7 @@ export function RecurringView({ rules, archivedRules, categories, budget, anchor
           icon={RepeatIcon}
           title={`No ${tab === 'EXPENSE' ? 'expense' : tab === 'INCOME' ? 'income' : 'savings'} rules`}
           body="Add a recurring rule to track subscriptions, installments, and regular income."
-          action={<Button size="sm" onClick={openNew}>New rule</Button>}
+          action={<Button onClick={openNew}>New rule</Button>}
         />
       ) : (
         <>

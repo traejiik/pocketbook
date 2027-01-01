@@ -294,22 +294,21 @@ export function NotificationSettings({ initialSettings }: { initialSettings: Aut
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-secondary/20 px-6 py-4">
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={isPending || !webhookUrl.trim() || !settings.username.trim()} onClick={sendTest}>
-              <Send className="mr-1.5 h-3.5 w-3.5" />Send test
+            <Button variant="secondary" disabled={isPending || !webhookUrl.trim() || !settings.username.trim()} onClick={sendTest}>
+              <Send className="h-3.5 w-3.5" />Send test
             </Button>
             {settings.configured && (
-              <Button variant="ghost" size="sm" disabled={isPending} onClick={disconnect}>
-                <Link2Off className="mr-1.5 h-3.5 w-3.5" />Disconnect
+              <Button variant="ghost" disabled={isPending} onClick={disconnect}>
+                <Link2Off className="h-3.5 w-3.5" />Disconnect
               </Button>
             )}
           </div>
           <Button
-            size="sm"
             disabled={isPending || !canSave}
             title={!canSave ? 'Send a successful test before saving this identity.' : undefined}
             onClick={save}
           >
-            <Check className="mr-1.5 h-3.5 w-3.5" />Save settings
+            <Check className="h-3.5 w-3.5" />Save settings
           </Button>
         </div>
       </div>

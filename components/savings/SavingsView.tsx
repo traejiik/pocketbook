@@ -143,7 +143,7 @@ export function SavingsView({
             icon={PiggyBank}
             title="No savings pots yet"
             body="A pot is a savings category. Add one, then log deposits into it."
-            action={<Link href="/categories" className={buttonVariants({ size: 'sm' })}>Add a savings category</Link>}
+            action={<Link href="/categories" className={buttonVariants()}>Add a savings category</Link>}
           />
         </CalmCard>
       </div>
@@ -152,11 +152,11 @@ export function SavingsView({
 
   const actions = (
     <>
-      <Button variant="outline" onClick={() => openNewOfType('WITHDRAWAL')} disabled={!canWithdraw} className="h-11 md:h-9">
+      <Button variant="surface" onClick={() => openNewOfType('WITHDRAWAL')} disabled={!canWithdraw}>
         <ArrowDown className="w-4 h-4" aria-hidden="true" />
         Withdraw
       </Button>
-      <Button onClick={() => openNewOfType('SAVINGS')} aria-label="Add to savings" className="h-11 md:h-9">
+      <Button onClick={() => openNewOfType('SAVINGS')} aria-label="Add to savings">
         <Plus className="w-4 h-4" aria-hidden="true" />
         <span className="md:hidden">Add</span>
         <span className="hidden md:inline">Add to savings</span>

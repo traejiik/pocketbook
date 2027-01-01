@@ -65,7 +65,7 @@ export function CategoryResolver({
   return (
     <section aria-labelledby="import-resolve-heading" className="pt-4">
       <div className="flex items-baseline gap-2 pb-2">
-        <h3 id="import-resolve-heading" className="text-[11px] mono uppercase tracking-[0.12em] text-warning font-medium">
+        <h3 id="import-resolve-heading" className="text-[11px] mono uppercase tracking-[0.12em] text-warning-ink font-medium">
           Needs a category
         </h3>
         <span className="mono text-[11px] text-muted-foreground">{gaps.length}</span>
@@ -77,7 +77,7 @@ export function CategoryResolver({
           : <>Each choice applies to every {noun} in the file that used that name.</>}
       </p>
 
-      <ul className="calm-card divide-y divide-border/40 overflow-hidden">
+      <ul className="calm-inset divide-y divide-border/40 overflow-hidden">
         {gaps.map((gap) => {
           const kindCategories = categories.filter((c) => c.kind === gap.kind)
           const suggested = gap.suggestedCategoryId ? kindCategories.find((c) => c.id === gap.suggestedCategoryId) : undefined
@@ -109,11 +109,11 @@ export function CategoryResolver({
               </div>
               {/* A fixed grid, not a flex row: every picker lines up whether or not
                   its gap can be created (a name from the file can, a missing one can't). */}
-              <div className="grid grid-cols-[minmax(0,1fr)_92px] sm:grid-cols-[190px_92px] items-center gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_120px] sm:grid-cols-[190px_120px] items-center gap-2">
                 <Select value="" onValueChange={(v) => v && onPick(gap, v)}>
                   <SelectTrigger
                     aria-label={title ? `Category for ${title}` : `Category for ${KIND_LABEL[gap.kind]} rows with none`}
-                    className="h-11! md:h-10! min-[1025px]:h-9! w-full text-[12.5px] border-warning/60 text-warning"
+                    className="h-11! w-full rounded-[12px] text-[12.5px] border-warning/60 text-warning-ink"
                   >
                     <SelectValue>Pick a category</SelectValue>
                   </SelectTrigger>
@@ -125,25 +125,23 @@ export function CategoryResolver({
                 </Select>
                 {suggested ? (
                   <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-11 md:h-10 min-[1025px]:h-9 w-full px-2 text-[12.5px]"
+                    variant="surface"
+                    className="w-full"
                     disabled={disabled}
                     aria-label={`Use ${suggested.name} for ${title ?? 'these rows'}`}
                     onClick={() => onPick(gap, suggested.id)}
                   >
-                    <Check className="w-3.5 h-3.5 mr-1" />
+                    <Check className="w-3.5 h-3.5" />
                     Use
                   </Button>
                 ) : gap.name ? (
                   <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-11 md:h-10 min-[1025px]:h-9 w-full px-2 text-[12.5px]"
+                    variant="surface"
+                    className="w-full"
                     disabled={disabled}
                     onClick={() => onCreate(gap)}
                   >
-                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    <Plus className="w-3.5 h-3.5" />
                     {creating === gap.key ? 'Creating' : 'Create'}
                   </Button>
                 ) : (

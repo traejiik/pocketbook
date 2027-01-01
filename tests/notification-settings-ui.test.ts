@@ -189,7 +189,7 @@ describe('notification settings verification behaviour', () => {
     // Intentionally locks all returned Notifications markup, classes, copy, and hierarchy.
     // Update this fingerprint only when a layout change has been explicitly approved.
     expect(createHash('sha256').update(jsxBlock).digest('hex')).toBe(
-      '9249785cea3f8e06a8476051f805894ac52d5216bbbec1a5a52e74ea713e1199',
+      '97310257f2e96331c859fc99ad6ee81f939e338c44e0699fdd72141fb3b16c64',
     )
 
     expect(jsxBlock).toContain('<section id="notifications">')

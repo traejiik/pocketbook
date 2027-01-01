@@ -94,7 +94,7 @@ export function RenewalsView({ renewals, anchorCurrency = 'HUF' }: Props) {
             ? `FX unavailable for the next ${horizon} days`
             : <><span className="tabular">{fmtAnchor(total, anchorCurrency)}</span> due in next {horizon} days</>}
           {unconvertibleOccurrences > 0 && (
-            <span className="block text-warning">
+            <span className="block text-warning-ink">
               {unconvertibleOccurrences} charge{unconvertibleOccurrences === 1 ? '' : 's'} excluded from the total because exchange rates are missing.
             </span>
           )}
@@ -138,7 +138,7 @@ export function RenewalsView({ renewals, anchorCurrency = 'HUF' }: Props) {
                 <div className="text-[12px] tabular text-foreground/85">
                   Next charges · {missingFx < list.length ? fmtAnchor(subTotal, anchorCurrency) : 'FX unavailable'}
                   {missingFx > 0 && missingFx < list.length && (
-                    <span className="text-warning"> · {missingFx} without FX</span>
+                    <span className="text-warning-ink"> · {missingFx} without FX</span>
                   )}
                 </div>
               </div>
@@ -192,7 +192,7 @@ export function RenewalsView({ renewals, anchorCurrency = 'HUF' }: Props) {
                     </div>
                     {/* HUF + daysAway — desktop only */}
                     <div className="hidden sm:block text-right">
-                      {hufEquivalent === null && <div className="text-[11.5px] text-warning">No FX rate</div>}
+                      {hufEquivalent === null && <div className="text-[11.5px] text-warning-ink">No FX rate</div>}
                       {rule.currency !== anchorCurrency && hufEquivalent !== null && (
                         <div className="text-[11.5px] text-muted-foreground tabular">
                           ≈ {fmtAnchor(hufEquivalent, anchorCurrency)}

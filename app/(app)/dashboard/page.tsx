@@ -128,9 +128,9 @@ export default async function DashboardPage() {
         <aside className="calm-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <p className="text-sm">Add your display name and instance name in Settings.</p>
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/settings/general#owner-names" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Edit names</Link>
+            <Link href="/settings/general#owner-names" className={buttonVariants({ variant: 'secondary' })}>Edit names</Link>
             <form action={dismissOwnerNamesPrompt}>
-              <Button type="submit" variant="ghost" size="sm">Dismiss</Button>
+              <Button type="submit" variant="ghost">Dismiss</Button>
             </form>
           </div>
         </aside>

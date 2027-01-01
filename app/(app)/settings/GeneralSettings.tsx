@@ -309,12 +309,12 @@ export function GeneralSettings({
               </div>
               <div className="flex items-center gap-2">
                 {savedOpening && (
-                  <Button variant="ghost" size="sm" onClick={handleOpeningClear} disabled={isPending}>
+                  <Button variant="ghost" onClick={handleOpeningClear} disabled={isPending}>
                     Clear
                   </Button>
                 )}
-                <Button size="sm" onClick={handleOpeningSave} disabled={isPending || !openingValid || !openingDirty}>
-                  <Check className="w-3.5 h-3.5 mr-1.5" />Save
+                <Button onClick={handleOpeningSave} disabled={isPending || !openingValid || !openingDirty}>
+                  <Check className="w-3.5 h-3.5" />Save
                 </Button>
               </div>
             </div>
@@ -322,13 +322,13 @@ export function GeneralSettings({
 
           {/* Tracked currencies */}
           <div className="calm-card p-6">
-            <div className="flex items-baseline justify-between mb-1">
+            <div className="flex items-center justify-between gap-3 mb-1">
               <div>
                 <div className="text-[13px] font-semibold tracking-tight">Tracked currencies</div>
                 <div className="text-[11.5px] text-muted-foreground mt-0.5">Rates expressed as 1 unit → {anchorMeta?.code}.</div>
               </div>
-              <Button variant="outline" size="sm" onClick={() => setAddCurrencyOpen(true)}>
-                <Plus className="w-3.5 h-3.5 mr-1.5" />Add currency
+              <Button variant="secondary" onClick={() => setAddCurrencyOpen(true)}>
+                <Plus className="w-3.5 h-3.5" />Add currency
               </Button>
             </div>
 
@@ -378,14 +378,14 @@ export function GeneralSettings({
                             aria-label={`Manual rate ${r.from} to ${r.to}`}
                             value={r.rate}
                             onChange={e => handleRateChange(idx, parseFloat(e.target.value) || 0)}
-                            className="h-9 text-[12px] mono"
+                            className="h-11 rounded-[12px] text-[12px] mono"
                           />
-                          <Button variant="outline" size="sm" className="h-9 px-2" onClick={() => handleRateSave(idx)}>
+                          <Button variant="secondary" size="icon" aria-label={`Save rate ${r.from} to ${r.to}`} onClick={() => handleRateSave(idx)}>
                             <Check className="w-3.5 h-3.5" />
                           </Button>
                         </div>
                       ) : (
-                        <div className="h-9 rounded-md border border-border bg-secondary/40 px-3 flex items-center justify-between">
+                        <div className="h-11 rounded-[12px] border border-border bg-secondary/40 px-3 flex items-center justify-between">
                           <span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
                             <Repeat className="w-3 h-3" aria-hidden />
                             Auto-updated
@@ -395,7 +395,7 @@ export function GeneralSettings({
                       )}
                     </div>
                     {/* Remove */}
-                    <Button variant="ghost" size="sm" className="h-9 w-9 p-0 text-muted-foreground hover:text-destructive" onClick={() => handleRemoveCurrency(r.from, r.to)}>
+                    <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => handleRemoveCurrency(r.from, r.to)}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </div>
@@ -424,14 +424,14 @@ export function GeneralSettings({
                             aria-label={`Manual rate ${r.from} to ${r.to}`}
                             value={r.rate}
                             onChange={e => handleRateChange(idx, parseFloat(e.target.value) || 0)}
-                            className="h-9 text-base mono"
+                            className="h-11 rounded-[12px] text-base mono"
                           />
-                          <Button variant="outline" size="sm" className="h-9 px-2 shrink-0" onClick={() => handleRateSave(idx)}>
+                          <Button variant="secondary" size="icon" aria-label={`Save rate ${r.from} to ${r.to}`} onClick={() => handleRateSave(idx)}>
                             <Check className="w-3.5 h-3.5" />
                           </Button>
                         </div>
                       ) : (
-                        <div className="h-9 rounded-md border border-border bg-secondary/40 px-3 flex items-center justify-between">
+                        <div className="h-11 rounded-[12px] border border-border bg-secondary/40 px-3 flex items-center justify-between">
                           <span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
                             <Repeat className="w-3 h-3" aria-hidden />
                             Auto-updated
@@ -454,8 +454,7 @@ export function GeneralSettings({
               <div className="flex items-center gap-3 self-end sm:self-auto">
                 <div className="text-[11px] text-muted-foreground mono">frankfurter.dev · ECB feed</div>
                 <Button
-                  variant="outline"
-                  size="sm"
+                  variant="secondary"
                   disabled={isPending}
                   onClick={() => {
                     startTransition(async () => {
@@ -465,14 +464,14 @@ export function GeneralSettings({
                     });
                   }}
                 >
-                  <RefreshCw className="w-3.5 h-3.5 mr-1.5" />Sync now
+                  <RefreshCw className="w-3.5 h-3.5" />Sync now
                 </Button>
               </div>
             </div>
           </div>
 
           <div className="mt-3 p-3 rounded-md bg-warning/8 border border-warning/25 text-[12px] text-foreground/85 flex items-start gap-2.5">
-            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 text-warning shrink-0" />
+            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 text-warning-ink shrink-0" />
             <div>Each transaction locks its exchange rate when logged, so editing rates or the daily sync won&apos;t move past totals — only recurring and new transactions use the new rate. Switching the anchor currency is the exception: it re-locks every transaction to today&apos;s rates once.</div>
           </div>
         </section>
@@ -514,7 +513,7 @@ export function GeneralSettings({
           <DialogFooter>
             <Button variant="ghost" onClick={() => { setAddCurrencyOpen(false); setNewCurrencyCode(''); }}>Cancel</Button>
             <Button onClick={handleAddCurrency} disabled={isPending}>
-              <Plus className="w-3.5 h-3.5 mr-1.5" />Add
+              <Plus className="w-3.5 h-3.5" />Add
             </Button>
           </DialogFooter>
         </DialogContent>
