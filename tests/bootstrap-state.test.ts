@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import type { PrismaClient } from '@prisma/client'
 import { DEFAULT_FX_RATES, pendingMigrations, seedWork } from '../prisma/bootstrap-state'
@@ -51,6 +52,10 @@ describe('seedWork', () => {
     expect(lookup).not.toHaveBeenCalled()
   })
 
+  it('leaves a default currency that was removed alone', async () => {
+    expect(await seedWork(fakePrisma({ pairs: [] }), { csvPresent: false })).toEqual([])
+  })
+
   it('reports each missing piece', async () => {
     const reasons = await seedWork(
       fakePrisma({ settings: false, pairs: [], savings: false }),
@@ -62,5 +67,14 @@ describe('seedWork', () => {
       'savings category missing',
       'bootstrap CSV present',
     ])
+  })
+})
+
+describe('seed.ts', () => {
+  const seed = readFileSync('prisma/seed.ts', 'utf8')
+
+  it('adds the default rates on a first start only, and before the settings that mark it', () => {
+    expect(seed).toMatch(/if \(!existingSettings\) \{[\s\S]*DEFAULT_FX_RATES/)
+    expect(seed.indexOf('exchangeRate.upsert')).toBeLessThan(seed.indexOf('appSettings.create'))
   })
 })
