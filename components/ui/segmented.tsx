@@ -14,8 +14,8 @@ interface SegmentedProps<T extends string | number> {
   value: T
   onChange: (value: T) => void
   className?: string
-  /** `sm` (default) = 32px desktop pill; `lg` = 40px touch pill for tablet/mobile. */
-  size?: 'sm' | 'lg'
+  /** `sm` (default) = 32px desktop pill; `lg` = 40px touch pill for tablet/mobile; `xl` = a 52px toolbar. */
+  size?: 'sm' | 'lg' | 'xl'
   /** Stretch the control to fill its container with equal-width buttons. */
   fullWidth?: boolean
 }
@@ -67,7 +67,8 @@ export function Segmented<T extends string | number>({
   }, [activeIndex])
 
   // `sm` keeps the canonical h-[26px] desktop sizing; `lg` is the 40px touch variant.
-  const btnSize = size === 'lg' ? 'h-[34px] text-[12.5px]' : 'h-[26px] text-[12px]'
+  const btnSize = size === 'xl' ? 'h-[46px] px-1.5 text-[13px] after:hidden md:px-[18px]'
+    : size === 'lg' ? 'h-[34px] text-[12.5px]' : 'h-[26px] text-[12px]'
   return (
     <div
       ref={groupRef}

@@ -1,3 +1,4 @@
+import { monthName } from '@/lib/dashboard/months'
 import type { TxType, TxTypeFilter } from './type'
 
 // What the top of the Transactions page says about the rows on screen. Every figure
@@ -17,6 +18,13 @@ export function ledgerHeading({ category, type, reviewing, query }: {
   const q = query.trim()
   const label = [topic, reviewing && 'To review', q && `“${q}”`].filter(Boolean).join(' · ')
   return { label: label || 'Net', trend: `${topic || 'Net'} Trend` }
+}
+
+/** "December", or "December 2025" when it is not this year's. */
+export function monthTitle(monthKey: string, today: string): string {
+  const name = monthName(monthKey)
+  const year = monthKey.slice(0, 4)
+  return year === today.slice(0, 4) ? name : `${name} ${year}`
 }
 
 /** To the cent, and never −0: sums of decimals leave a tail that would show as a sign. */

@@ -37,7 +37,7 @@ const { upsertTransaction } = await import('@/server-actions/transactions')
 const { exportTransactionsCsv } = await import('@/server-actions/export')
 const { classifyImportRows, importTransactions, parseTransactionRows } = await import('@/lib/import/transactions')
 const { matchesSearch, rowLabelFor } = await import('@/components/transactions/rows')
-const { TransactionSearchFrame } = await import('@/components/transactions/MobileTransactions')
+const { LedgerList } = await import('@/components/transactions/LedgerList')
 
 const transit = {
   date: '2026-12-20', description: 'Christmas Transit', amount: 6035, currency: 'HUF' as const,
@@ -91,10 +91,8 @@ describe('finding and showing a note', () => {
   })
 
   it('marks only rows that have one, in the row and its accessible name', () => {
-    const render = (tx: SerializedTx) => renderToStaticMarkup(createElement(TransactionSearchFrame, {
-      q: 'christmas', setSearch: () => {}, searchGroups: [{ date: tx.date, items: [tx] }], searchCount: 1,
-      toHuf: () => -6035, anchorCurrency: 'HUF', monthLabel: 'December 2026', urlQuery: 'christmas',
-      onRowClick: () => {}, closedControls: () => null, ledger: null,
+    const render = (tx: SerializedTx) => renderToStaticMarkup(createElement(LedgerList, {
+      groups: [{ date: tx.date, items: [tx] }], value: () => -6035, anchor: 'HUF', onRow: () => {},
     }))
     expect(render(row)).toContain('title="Ticket + HU pass"')
     expect(render({ ...row, note: null })).not.toContain('title=')

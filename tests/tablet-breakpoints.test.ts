@@ -112,7 +112,7 @@ describe('tablet breakpoint contract', () => {
     expect(header).toContain('w-[148px] shrink-0');
     expect(header).toContain('max-w-[400px]');
     // The search field is for desktop; ⌘K leaves the key alone where it does not show.
-    expect(header).toContain('<label className="hidden min-[1025px]:flex');
+    expect(header).toContain('className="hidden h-9 rounded-[10px] px-3.5 shell-field shell-sub focus-within:ring-2 focus-within:ring-current desk:flex"');
     expect(header).toContain('searchRef.current?.offsetParent');
     expect(header).toContain('<NotificationsBell />');
     expect(header).toContain('<ProfileMenu displayName={displayName} />');
@@ -148,64 +148,37 @@ describe('tablet breakpoint contract', () => {
     for (const text of [dashboard, months, figures, spending]) expect(text).not.toMatch(/\b(lg|xl):/);
   });
 
-  test('transactions render dedicated mobile, tablet, and desktop ledger tiers', () => {
+  test('transactions keep one filtered list and switch only how it is laid out', () => {
     const tx = source('components/transactions/TransactionsView.tsx');
+    expect(tx).toContain('px-5 pt-[26px] pb-9 md:px-7 md:pt-7');
+    expect(tx).toContain('<LedgerTable {...ledger} groups={groups} className="hidden md:block" />');
+    expect(tx).toContain('<LedgerList {...ledger} groups={groups} className="md:hidden" />');
+    // The category list needs a wide window
+    expect(tx).toContain('sticky top-5 hidden wide:block');
+    // Rule 18: nothing here measures the viewport to choose a layout.
+    for (const file of ['TransactionsView', 'TransactionSearch', 'LedgerToolbar', 'LedgerTable', 'StatementTop']) {
+      expect(source(`components/transactions/${file}.tsx`)).not.toMatch(/innerWidth|matchMedia|useIsMobile|\blg:|\bxl:|min-\[1025px\]/);
+    }
 
-    // Shared container; mobile padding below md, v5 padding from md up
-    expect(tx).toContain('px-4 lg:px-7 pb-9 pt-1 max-w-[1320px] mx-auto');
+    const table = source('components/transactions/LedgerTable.tsx');
+    expect(table).toContain('size={32} className="desk:hidden"');
+    expect(table).toContain('hidden text-right desk:block">In {anchor}');
+    expect(source('components/transactions/LedgerList.tsx')).toContain('size={36}');
 
-    // Three breakpoint tiers, each gated by Tailwind visibility (no JS detection)
-    expect(tx).toContain('<MobileTransactions');
-    expect(tx).toContain('hidden md:block lg:hidden md:max-w-[920px] md:mx-auto');
-    expect(tx).toContain('hidden lg:block');
+    // Search has its own button below desktop, where the header has no field
+    const search = source('components/transactions/TransactionSearch.tsx');
+    expect(search).toContain('aria-label="Search transactions"');
+    expect(search).toContain('size-12 shrink-0');
+    expect(search).toContain('md:size-11 desk:hidden');
 
-    // Per-tier grids
-    // Desktop narrows its fixed columns below xl, or the description gets no width at 1025px
-    expect(tx).toContain(
-      "'grid-cols-[64px_minmax(0,1fr)_140px_136px_100px_20px] xl:grid-cols-[110px_1fr_220px_150px_130px_36px]'",
-    );
-    expect(tx).toContain("const TABLET_GRID = 'grid-cols-[80px_1fr_190px_130px]'");
+    // Export sits in the toolbar, and at the end of the ledger on phones
+    expect(source('components/transactions/LedgerToolbar.tsx')).toContain('max-md:hidden');
+    expect(tx).toContain("'mt-4 w-full md:hidden'");
 
-    // Tablet rows carry a 32px category avatar; desktop keeps the In-HUF column
-    expect(tx).toContain('<CategoryAvatar name={tx.category.name} color={tx.category.color} size={32} />');
-
-    // Desktop wraps its tier in the shared search frame so the controls stay on
-    // a single non-wrapping row from 1024px: the full search field only appears
-    // at xl, collapsing to the tablet/mobile search affordance until then. The
-    // type toggle is bumped to 36px (h-9) so it matches the search/select height.
-    expect(tx).toContain('<div className="flex h-full items-center gap-3 flex-nowrap">');
-    expect(tx).toContain('hidden xl:flex items-center gap-2.5 h-9');
-    expect(tx).toContain('xl:hidden shrink-0 [&>button]:w-9 [&>button]:h-9');
-    // The search field gives way to long balances, so the strip never passes the ledger
-    expect(tx).toContain('w-[240px] min-w-[120px] cursor-text');
-    // Below xl there is no search field, so the category select gives way instead
-    expect(tx).toContain('relative min-w-12 xl:shrink-0');
-    expect(tx).toContain('appearance-none w-full max-w-[180px] truncate h-9');
-    expect(tx).toContain('<Segmented className="shrink-0 [&>button]:h-[30px]"');
-
-    // Shared month/net pill replaces the loose nav + plain-text net
-    expect(tx).toContain('<MonthNetStrip');
-    const strip = source('components/transactions/MonthNetStrip.tsx');
-    expect(strip).toContain('bg-card border border-border/45');
-    expect(strip).toContain("net >= 0 ? 'text-income' : 'text-expense'");
-    expect(strip).toContain('hidden min-[1440px]:inline');
-
-    // Mobile tier: 36px avatar rows + animated floating search overlay
-    const mobile = source('components/transactions/MobileTransactions.tsx');
-    expect(mobile).toContain('color={tx.category.color} size={36}');
-    expect(mobile).toContain('Type to search ${monthLabel} by description, category or note');
-    expect(mobile).toContain('aria-label="Search transactions"');
-
-    // Tablet borrows the mobile animated search affordance so the type strip
-    // and month/net strip can stay on one row through 768-1024px.
-    expect(tx).toContain('TransactionSearchFrame');
-    expect(tx).toContain('closedControls={(searchButton) => (');
-    expect(tx).not.toContain('w-[196px] shrink-0 cursor-text');
-
-    // Segmented control keeps the v5 desktop pill sizing and gains a 40px touch variant
     const segmented = source('components/ui/segmented.tsx');
     expect(segmented).toContain('h-[26px]');
     expect(segmented).toContain('h-[34px]');
+    expect(segmented).toContain('h-[46px]');
   });
 
   test('recurring, settings, and supporting pages adopt v5 padding and grids', () => {

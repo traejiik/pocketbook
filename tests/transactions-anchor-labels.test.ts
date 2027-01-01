@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync } from 'node:fs'
@@ -8,10 +8,8 @@ import type { AnchorRates } from '@/lib/fx'
 import { anchorValue } from '@/lib/transactions/anchor'
 import type { SerializedTx } from '@/components/transactions/TransactionsView'
 
-// The export button pulls in a Server Action (and Prisma); the ledger markup doesn't need it.
-vi.mock('@/server-actions/export', () => ({ exportTransactionsCsv: vi.fn() }))
-
-const { MobileTransactions, searchHint } = await import('@/components/transactions/MobileTransactions')
+import { LedgerList } from '@/components/transactions/LedgerList'
+import { searchHint } from '@/components/transactions/TransactionSearch'
 
 const SPACE = '[\\s\\u00a0\\u202f]'
 // Only consulted for rows without a frozen value; every fixture below carries one.
@@ -33,28 +31,12 @@ function tx(overrides: Partial<SerializedTx>): SerializedTx {
 }
 
 function renderLedger(row: SerializedTx, anchorCurrency: string, known = rates) {
-  const noop = () => {}
   return renderToStaticMarkup(
-    createElement(MobileTransactions, {
-      baseGroups: [{ date: row.date, items: [row] }],
-      baseCount: 1,
-      mobileNet: 0,
-      searchGroups: [],
-      searchCount: 0,
-      q: '',
-      setSearch: noop,
-      filter: 'all',
-      setTypeFilter: noop,
-      monthLabel: 'October 2026',
-      onPrev: noop,
-      onNext: noop,
-      isCurrentMonth: true,
-      anchorCurrency,
-      toHuf: (t: SerializedTx) => anchorValue(t, known),
-      onRowClick: noop,
-      page: 1,
-      totalPages: 1,
-      onPageChange: noop,
+    createElement(LedgerList, {
+      groups: [{ date: row.date, items: [row] }],
+      value: (t: SerializedTx) => anchorValue(t, known),
+      anchor: anchorCurrency,
+      onRow: () => {},
     }),
   )
 }
@@ -86,8 +68,8 @@ describe('converted amounts follow the anchor currency', () => {
   })
 
   it('names the desktop conversion column after the anchor', () => {
-    const view = readFileSync(path.resolve(__dirname, '../components/transactions/TransactionsView.tsx'), 'utf8')
-    expect(view).toContain('In {anchorCurrency}')
+    const view = readFileSync(path.resolve(__dirname, '../components/transactions/LedgerTable.tsx'), 'utf8')
+    expect(view).toContain('In {anchor}')
     expect(view).not.toContain('In HUF')
   })
 })
@@ -109,5 +91,12 @@ describe('a row without a rate', () => {
     const html = renderLedger(tx({ amount: -12.4, amountAnchor: null, currency: 'GBP' }), 'HUF', { HUF: 1 })
     expect(html).toContain('No rate')
     expect(html).not.toContain('≈')
+  })
+})
+
+describe('the sheet on every other page', () => {
+  it('is told the main currency', () => {
+    const shell = readFileSync(path.resolve(__dirname, '../components/shell/AppShell.tsx'), 'utf8')
+    expect(shell).toContain('anchorCurrency={shortcuts.anchorCurrency}')
   })
 })

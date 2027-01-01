@@ -132,6 +132,7 @@ export function AppShell({
             onFormSubmit={handleFormSubmit}
             deleteConfirmOpen={deleteConfirmOpen}
             setDeleteConfirmOpen={setDeleteConfirmOpen}
+            anchorCurrency={shortcuts.anchorCurrency}
           />
         )}
       </div>

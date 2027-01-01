@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ledgerHeading, ledgerTotal, spendingByCategory, trendDays, trendPath, trendSteps,
+  ledgerHeading, ledgerTotal, monthTitle, spendingByCategory, trendDays, trendPath, trendSteps,
 } from '@/lib/transactions/ledger'
 import type { TxType } from '@/lib/transactions/type'
 
@@ -23,6 +23,13 @@ describe('ledgerHeading', () => {
     expect(ledgerHeading({ category: null, type: 'EXPENSE', reviewing: true, query: ' spar ' }))
       .toEqual({ label: 'Expenses · To review · “spar”', trend: 'Expenses Trend' })
     expect(ledgerHeading({ ...plain, query: 'spar' })).toEqual({ label: '“spar”', trend: 'Net Trend' })
+  })
+})
+
+describe('monthTitle', () => {
+  it('adds the year only when it is not this one', () => {
+    expect(monthTitle('2026-12', '2026-12-29')).toBe('December')
+    expect(monthTitle('2026-12', '2027-01-01')).toBe('December 2026')
   })
 })
 

@@ -2,10 +2,9 @@ export const dynamic = 'force-dynamic'
 
 import { Suspense } from 'react';
 import { prisma } from '@/lib/prisma';
-import { monthKeyOf } from '@/lib/format';
+import { civilTodayUtc } from '@/lib/format';
 import { originalOf } from '@/lib/foreign-currencies';
 import { frozenToAnchor, getAnchorCurrency, getAnchorRates, type Currency } from '@/lib/fx';
-import { getOpeningBalance } from '@/lib/aggregations';
 import { TransactionsView, type SerializedTx } from '@/components/transactions/TransactionsView';
 import type { SerializedCategory, SerializedRecurringRule } from '@/components/transactions/TransactionForm';
 
@@ -21,8 +20,9 @@ export default async function TransactionsPage({
   // hour or two before UTC midnight under `TZ=Europe/Budapest`, so the previous
   // month's last day leaked into the list. The default month follows the server's
   // local calendar, like `civilTodayUtc` on the dashboard.
-  const currentMonthISO = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : monthKeyOf(new Date());
-  const [y, m] = currentMonthISO.split('-').map(Number);
+  const today = civilTodayUtc().toISOString().slice(0, 10);
+  const monthKey = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : today.slice(0, 7);
+  const [y, m] = monthKey.split('-').map(Number);
   const from = new Date(Date.UTC(y, m - 1, 1));
   const to = new Date(Date.UTC(y, m, 1));
 
@@ -98,13 +98,6 @@ export default async function TransactionsPage({
     categoryId: r.categoryId,
   }));
 
-  const monthLabel = from.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-
-  // Month-to-month carry-over: the signed net of everything before this month
-  // (plus the Settings starting balance, when one applies). Null only when that
-  // starting balance has no FX path.
-  const opening = await getOpeningBalance(currentMonthISO);
-
   return (
     <Suspense>
       <TransactionsView
@@ -112,10 +105,9 @@ export default async function TransactionsPage({
         categories={serialisedCategories}
         recurringRules={serialisedRules}
         rates={rates}
-        monthLabel={monthLabel}
-        currentMonthISO={currentMonthISO}
+        monthKey={monthKey}
+        today={today}
         anchorCurrency={anchorCurrency}
-        openingBalance={opening.opening}
       />
     </Suspense>
   );
