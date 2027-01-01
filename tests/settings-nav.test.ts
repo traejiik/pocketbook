@@ -40,6 +40,7 @@ describe('settings sections', () => {
       { source: '/settings/general', destination: '/settings/money', permanent: true },
       { source: '/settings/ai-insights', destination: '/settings/insights', permanent: true },
       { source: '/settings/security', destination: '/settings/devices', permanent: true },
+      { source: '/renewals', destination: '/recurring', permanent: true },
     ]);
   });
 
@@ -63,13 +64,13 @@ describe('settings sections', () => {
 });
 
 describe('savings navigation', () => {
-  test('sits under Renewals in the sidebar, and has its own tab on mobile', () => {
+  test('sits under Recurring in the sidebar, and has its own tab on mobile', () => {
     const ids = NAV.map((item) => item.id)
-    expect(ids.indexOf('savings')).toBe(ids.indexOf('renewals') + 1)
+    expect(ids.indexOf('savings')).toBe(ids.indexOf('recurring') + 1)
 
     const dock = readFileSync('components/shell/MobileNav.tsx', 'utf8')
     expect(dock).toContain("{ id: 'savings', label: 'Savings', icon: PiggyBank }")
-    expect(dock).toContain("const MORE_IDS = new Set(['renewals', 'categories', 'insights', 'settings']);")
+    expect(dock).toContain("const MORE_IDS = new Set(['categories', 'insights', 'settings']);")
     expect(dock).toContain('const MORE = NAV.filter((item) => MORE_IDS.has(item.id));')
   })
 })

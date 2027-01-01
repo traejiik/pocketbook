@@ -27,7 +27,6 @@ export async function POST(request: Request) {
     revalidatePath('/transactions')
     revalidatePath('/dashboard')
     revalidatePath('/savings')
-    revalidatePath('/renewals')
     revalidatePath('/recurring')
   }
 

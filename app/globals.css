@@ -445,7 +445,7 @@
     color: var(--top-sub, hsl(var(--muted-foreground)));
   }
 
-  /* Shared renewal/installment badge styling. */
+  /* How many installments are paid, on the Dashboard. */
   .renewal-badge {
     background: var(--count);
     color: var(--warning-ink);
@@ -549,12 +549,6 @@
 
   .motion-pop {
     animation: motion-pop 320ms var(--ease-out-quart) 840ms backwards;
-  }
-
-  /* Timeline markers ride a full-width track and move by transform, so a
-     horizon or data change slides them to their new day rather than jumping. */
-  .motion-track {
-    transition: transform 320ms var(--ease-out-quart);
   }
 
   /* Segmented control: the shared selected pill slides between options. Width
@@ -719,7 +713,6 @@ html[data-drawn] .motion-pop {
     animation: none !important;
   }
 
-  .motion-track,
   .segmented-indicator {
     transition: none !important;
   }

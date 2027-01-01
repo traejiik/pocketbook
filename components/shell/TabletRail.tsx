@@ -7,11 +7,13 @@ import { Plus, ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { LogoMark } from '@/components/shell/LogoMark';
-import { AddHint, NAV_ROW, NAV_ROW_OFF, NAV_ROW_ON, NavPill, RenewalsBadge } from '@/components/shell/NavPill';
+import { AddHint, NAV_ROW, NAV_ROW_OFF, NAV_ROW_ON, NavLabel, NavPill } from '@/components/shell/NavPill';
 import { NAV, navIdForPath, navIndexForPath } from '@/components/shell/nav';
+import type { Countdown } from '@/lib/recurring/countdown';
 
 interface TabletRailProps {
-  upcomingRenewalsCount?: number;
+  /** What is due within 3 days: a dot on the rail, words in the drawer. */
+  coming?: Countdown | null;
   onQuickAdd?: () => void;
   className?: string;
 }
@@ -32,7 +34,7 @@ interface TabletRailProps {
  * work and labels never appear before there is room for them. Drawer rows are
  * padded so every icon sits exactly where it sits on the rail.
  */
-export function TabletRail({ upcomingRenewalsCount = 0, onQuickAdd, className }: TabletRailProps) {
+export function TabletRail({ coming = null, onQuickAdd, className }: TabletRailProps) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(true);
   const railToggleRef = useRef<HTMLButtonElement>(null);
@@ -62,7 +64,7 @@ export function TabletRail({ upcomingRenewalsCount = 0, onQuickAdd, className }:
     if (inRail) (collapsed ? railToggleRef : drawerToggleRef).current?.focus();
   }, [collapsed]);
 
-  const shared = { pathname, upcomingRenewalsCount, onQuickAdd, onToggle: () => setCollapsed((c) => !c) };
+  const shared = { pathname, coming, onQuickAdd, onToggle: () => setCollapsed((c) => !c) };
 
   return (
     <>
@@ -97,14 +99,14 @@ interface RailPanelProps {
   collapsed: boolean;
   inert: boolean;
   pathname: string;
-  upcomingRenewalsCount: number;
+  coming: Countdown | null;
   onQuickAdd?: () => void;
   onToggle: () => void;
   toggleRef: RefObject<HTMLButtonElement | null>;
   className?: string;
 }
 
-function RailPanel({ collapsed, inert, pathname, upcomingRenewalsCount, onQuickAdd, onToggle, toggleRef, className }: RailPanelProps) {
+function RailPanel({ collapsed, inert, pathname, coming, onQuickAdd, onToggle, toggleRef, className }: RailPanelProps) {
   const activeId = navIdForPath(pathname);
 
   return (
@@ -130,13 +132,13 @@ function RailPanel({ collapsed, inert, pathname, upcomingRenewalsCount, onQuickA
           {NAV.map((item) => {
             const active = activeId === item.id;
             const Icon = item.icon;
-            const showBadge = item.id === 'renewals' && upcomingRenewalsCount > 0;
+            const note = item.id === 'recurring' ? coming : null;
             return (
               <Link
                 key={item.id}
                 href={`/${item.id}`}
                 aria-current={active ? 'page' : undefined}
-                aria-label={item.label}
+                aria-label={note ? `${item.label}, ${note.spoken}` : item.label}
                 title={collapsed ? item.label : undefined}
                 className={cn(
                   NAV_ROW,
@@ -145,18 +147,15 @@ function RailPanel({ collapsed, inert, pathname, upcomingRenewalsCount, onQuickA
                 )}
               >
                 <Icon className={cn('size-[18px] shrink-0', active && 'text-primary')} />
-                {!collapsed && <span className="flex-1">{item.label}</span>}
-                {showBadge &&
-                  (collapsed ? (
-                    <span
-                      className={cn(
-                        'absolute top-[9px] right-[9px] size-2 rounded-full bg-warning ring-2',
-                        active ? 'ring-nav-current' : 'ring-background',
-                      )}
-                    />
-                  ) : (
-                    <RenewalsBadge count={upcomingRenewalsCount} />
-                  ))}
+                {!collapsed && <NavLabel label={item.label} note={note?.text} />}
+                {collapsed && note && (
+                  <span
+                    className={cn(
+                      'absolute top-[9px] right-[9px] size-2 rounded-full bg-warning ring-2',
+                      active ? 'ring-nav-current' : 'ring-background',
+                    )}
+                  />
+                )}
               </Link>
             );
           })}

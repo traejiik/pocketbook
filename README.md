@@ -45,7 +45,7 @@ Numbers lead. Surfaces recede. A single calm blue is reserved for what matters.
 - **🔁 Recurring & installments** — subscriptions, rent, and installment plans tracked with idempotent auto-logging and reconciled counters. Paid a bill early? Log it early and the rule skips that due date instead of logging it twice.
 - **↪️ Month carry-over** — each month opens with the previous months' net, derived from the ledger rather than posted as a transaction, so editing history never leaves a stale balance. An optional opening balance in Settings anchors the running total to what you actually held when you started logging, and any category can be left out of the balance (transfers, reimbursements) without changing its Net.
 - **🐷 Savings that add up** — every savings category is a pot. The Savings page shows the all-time total, what went in and what came back out, each pot's balance and a month-by-month history; withdrawals are recorded as their own type, so they lower the pot and return to your balance without ever counting as income.
-- **📅 Renewal radar** — a cash-out timeline that tells you what's leaving your account in the next 30/60/90 days.
+- **📅 Coming up** — what's leaving your account in the next 7 or 30 days, with a countdown in the menu from three days before.
 - **⚡ Fast and honest UI** — optimistic writes, skeletons instead of spinners, tabular numerics on every figure, dark-mode-first, and a real `⌘K` search.
 - **📥 One-way CSV import** — bootstrap from your old spreadsheet in one shot.
 - **💾 Verified backups & Discord alerts** — scheduled operations, backup health, and per-event Discord controls live in Settings without extra sidecar containers.
@@ -69,15 +69,9 @@ Press `N` to log a transaction without leaving the page. The amount comes first,
 
 ### Recurring rules — subscriptions & installments
 
-One page of tiles: what is left each month, the next rule due with the days counting down, the coming 7 or 30 days, subscriptions and savings with their yearly cost, and how far each installment plan has come. Choose weekly, fortnightly, monthly, quarterly, yearly, or a custom interval in weeks, months, or years. Renewals counts the charges due within the selected horizon while keeping one row per rule.
+One page of tiles: what is left each month, the next rule due with the days counting down, the coming 7 or 30 days, subscriptions and savings with their yearly cost, and how far each installment plan has come. Choose weekly, fortnightly, monthly, quarterly, yearly, or a custom interval in weeks, months, or years. From three days before a rule is due, the menu counts down under Recurring.
 
 ![Recurring rules](docs/screenshots/recurring.png)
-
-### Renewals — see the cash-out coming
-
-A timeline strip plus week/month grouping so nothing surprises you on the statement.
-
-![Upcoming renewals](docs/screenshots/renewals.png)
 
 ### Categories — identity with stats
 

@@ -7,6 +7,7 @@ import { NotificationsProvider } from '@/components/providers/notifications-cont
 import { getAnchorCurrency, getAnchorRates } from '@/lib/fx';
 import { getPotBalances, getRecentTransactions, getUpcomingRenewals } from '@/lib/aggregations';
 import { DRAW_ONCE_SCRIPT } from '@/lib/draw-once';
+import { civilTodayUtc } from '@/lib/format';
 import { originalOf } from '@/lib/foreign-currencies';
 import { prisma } from '@/lib/prisma';
 import { loadResolverContext } from '@/lib/categorise/context';
@@ -21,8 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await auth();
   if (!session?.user?.id) redirect('/login');
 
-  const [renewals, renewalsSoon, categories, recurringRules, rates, pots, resolverContext, recent, anchorCurrency] = await Promise.all([
-    getUpcomingRenewals(30),
+  const [renewalsSoon, categories, recurringRules, rates, pots, resolverContext, recent, anchorCurrency] = await Promise.all([
     getUpcomingRenewals(7),
     prisma.category.findMany({ orderBy: { name: 'asc' } }),
     prisma.recurringRule.findMany({ where: { archived: false }, orderBy: { name: 'asc' } }),
@@ -85,7 +85,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <NotificationsProvider renewalsCount={renewalsSoon.length}>
         <TransactionSheetProvider potBalances={potBalances} resolver={resolver}>
           <AppShell
-            upcomingRenewalsCount={renewals.length}
+            today={civilTodayUtc().toISOString().slice(0, 10)}
             categories={serialisedCategories}
             recurringRules={serialisedRules}
             rates={rates}

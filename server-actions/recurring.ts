@@ -140,7 +140,6 @@ export async function upsertRecurringRule(input: RecurringRuleInput): Promise<Re
     });
     revalidateFinanceTags(CACHE_TAGS.recurring);
     revalidatePath('/recurring');
-    revalidatePath('/renewals');
     revalidatePath('/dashboard');
     revalidatePath('/savings');
     return { ok: true };
@@ -167,7 +166,6 @@ export async function upsertRecurringRule(input: RecurringRuleInput): Promise<Re
     ...(catchUp.transactions.length > 0 ? [CACHE_TAGS.transactions] : []),
   );
   revalidatePath('/recurring');
-  revalidatePath('/renewals');
   revalidatePath('/dashboard');
   revalidatePath('/savings');
 
@@ -193,7 +191,6 @@ export async function archiveRecurringRule(id: string) {
 
   revalidateFinanceTags(CACHE_TAGS.recurring);
   revalidatePath('/recurring');
-  revalidatePath('/renewals');
   revalidatePath('/dashboard');
   revalidatePath('/savings');
 }
@@ -219,7 +216,6 @@ export async function deleteRecurringRule(id: string): Promise<{ ok: true } | { 
 
   revalidateFinanceTags(CACHE_TAGS.recurring);
   revalidatePath('/recurring');
-  revalidatePath('/renewals');
   revalidatePath('/dashboard');
   revalidatePath('/savings');
   return { ok: true };
@@ -257,7 +253,6 @@ export async function unarchiveRecurringRule(id: string): Promise<{ ok: true } |
 
   revalidateFinanceTags(CACHE_TAGS.recurring);
   revalidatePath('/recurring');
-  revalidatePath('/renewals');
   revalidatePath('/dashboard');
   revalidatePath('/savings');
   return { ok: true };

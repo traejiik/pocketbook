@@ -6,18 +6,20 @@ import { Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { LogoMark } from '@/components/shell/LogoMark';
-import { AddHint, NAV_ROW, NAV_ROW_OFF, NAV_ROW_ON, NavPill, RenewalsBadge } from '@/components/shell/NavPill';
+import { AddHint, NAV_ROW, NAV_ROW_OFF, NAV_ROW_ON, NavLabel, NavPill } from '@/components/shell/NavPill';
 import { NAV, navIdForPath, navIndexForPath } from '@/components/shell/nav';
+import type { Countdown } from '@/lib/recurring/countdown';
 
 interface SidebarProps {
-  upcomingRenewalsCount?: number;
+  /** What is due within 3 days, under Recurring. */
+  coming?: Countdown | null;
   onQuickAdd?: () => void;
   className?: string;
 }
 
 // Desktop sidebar (lg+): 224px, on the page's own colour. In a short window the
 // menu scrolls and Add stays put.
-export function Sidebar({ upcomingRenewalsCount = 0, onQuickAdd, className }: SidebarProps) {
+export function Sidebar({ coming = null, onQuickAdd, className }: SidebarProps) {
   const pathname = usePathname();
   const activeId = navIdForPath(pathname);
 
@@ -36,16 +38,17 @@ export function Sidebar({ upcomingRenewalsCount = 0, onQuickAdd, className }: Si
           {NAV.map((item) => {
             const active = activeId === item.id;
             const Icon = item.icon;
+            const note = item.id === 'recurring' ? coming : null;
             return (
               <Link
                 key={item.id}
                 href={`/${item.id}`}
                 aria-current={active ? 'page' : undefined}
+                aria-label={note ? `${item.label}, ${note.spoken}` : undefined}
                 className={cn(NAV_ROW, 'gap-3 pl-[17px] pr-3', active ? NAV_ROW_ON : NAV_ROW_OFF)}
               >
                 <Icon className={cn('size-[18px] shrink-0', active && 'text-primary')} />
-                <span className="flex-1">{item.label}</span>
-                {item.id === 'renewals' && upcomingRenewalsCount > 0 && <RenewalsBadge count={upcomingRenewalsCount} />}
+                <NavLabel label={item.label} note={note?.text} />
               </Link>
             );
           })}

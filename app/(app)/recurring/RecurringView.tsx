@@ -15,6 +15,7 @@ import { NewRuleBar, NewRuleTile, PlanTile, SingleTile } from '@/components/recu
 import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { Segmented } from '@/components/ui/segmented'
+import { useToday } from '@/lib/hooks/use-today'
 import { recurringOverview, type RecurringFilter, type RuleCategory } from '@/lib/recurring/overview'
 import { fitTiles } from '@/lib/recurring/tiles'
 import type { SerialisedRule } from '@/lib/recurring/view-model'
@@ -42,7 +43,8 @@ interface Props {
   subscriptionsId: string | null
 }
 
-export function RecurringView({ rules, archivedRules, categories, anchorCurrency: anchor, rates, today, subscriptionsId }: Props) {
+export function RecurringView({ rules, archivedRules, categories, anchorCurrency: anchor, rates, today: serverToday, subscriptionsId }: Props) {
+  const today = useToday(serverToday)
   const [filter, setFilter] = useState<RecurringFilter>('ALL')
   const [groupId, setGroupId] = useState<GroupId>('subscriptions')
   // Goes back by itself when the save fails.

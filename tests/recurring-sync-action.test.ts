@@ -37,7 +37,6 @@ describe('syncDueRecurringRulesAction', () => {
     await expect(syncDueRecurringRulesAction()).resolves.toEqual({ rulesProcessed: 1, transactionsCreated: 2 })
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/transactions')
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/dashboard')
-    expect(mocks.revalidatePath).toHaveBeenCalledWith('/renewals')
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/recurring')
   })
 })

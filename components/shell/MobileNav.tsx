@@ -17,6 +17,7 @@ import { useFabContext } from '@/components/providers/fab-context';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
 import { MobileNavList, type HoldItem } from '@/components/shell/MobileNavList';
 import { NAV, navIdForPath } from '@/components/shell/nav';
+import type { Countdown } from '@/lib/recurring/countdown';
 
 // Four destinations and More. Dashboard reads "Home" here, as phone tab bars do.
 const TABS: { id: string; label: string; icon: LucideIcon }[] = [
@@ -27,7 +28,7 @@ const TABS: { id: string; label: string; icon: LucideIcon }[] = [
 ];
 const MORE_TAB = TABS.length;
 
-const MORE_IDS = new Set(['renewals', 'categories', 'insights', 'settings']);
+const MORE_IDS = new Set(['categories', 'insights', 'settings']);
 const MORE = NAV.filter((item) => MORE_IDS.has(item.id));
 
 // Glyphs that enclose a shape fill in when lit; the line-only ones just thicken.
@@ -52,7 +53,8 @@ export interface NavShortcuts {
 
 interface MobileNavProps {
   onAdd: () => void;
-  upcomingRenewalsCount?: number;
+  /** What is due within 3 days: a dot on Recurring. */
+  coming?: Countdown | null;
   shortcuts: NavShortcuts;
 }
 
@@ -74,7 +76,7 @@ const AT_REST: Touch = { press: -1, open: false, tab: 1, hover: -1, slide: false
  * switch, hold a tab for what is recent there (Add is then its Close), and
  * scroll down to fold it into the current tab, so the page keeps the room.
  */
-export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: MobileNavProps) {
+export function MobileNav({ onAdd, coming = null, shortcuts }: MobileNavProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { fabAction, requestRule } = useFabContext();
@@ -139,13 +141,12 @@ export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: Mobil
       MORE.map((item) => ({
         key: item.id,
         label: item.label,
-        meta: item.id === 'renewals' && upcomingRenewalsCount > 0 ? `${upcomingRenewalsCount} due` : undefined,
         lead: { icon: item.icon },
         to: { id: item.id, href: `/${item.id}` },
         current: item.id === activeId,
       })),
     ];
-  }, [shortcuts, upcomingRenewalsCount, activeId, openEdit, openNew, openNewOfType, requestRule]);
+  }, [shortcuts, activeId, openEdit, openNew, openNewOfType, requestRule]);
 
   function update(patch: Partial<Touch>) {
     live.current = { ...live.current, ...patch };
@@ -430,12 +431,12 @@ export function MobileNav({ onAdd, upcomingRenewalsCount = 0, shortcuts }: Mobil
         <Halo on={haloOn} tab={touch.press} slide={touch.slide} />
 
         {TABS.map(({ id, label, icon: Icon }, i) => {
-          const showDot = id === 'recurring' && upcomingRenewalsCount > 0 && i !== active;
-          const { glyph, ...props } = tabProps(i, id, showDot ? `${label}, ${upcomingRenewalsCount} due soon` : label);
+          const note = id === 'recurring' ? coming : null;
+          const { glyph, ...props } = tabProps(i, id, note ? `${label}, ${note.spoken}` : label);
           return (
             <Link key={id} href={`/${id}`} {...props}>
               <Glyph icon={Icon} {...glyph}>
-                {id === 'recurring' && upcomingRenewalsCount > 0 && (
+                {note && (
                   <span
                     aria-hidden
                     className={cn(

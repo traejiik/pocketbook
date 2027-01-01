@@ -74,7 +74,6 @@ export async function commitTransactionImport(rows: unknown[], remember: unknown
   revalidatePath('/transactions')
   revalidatePath('/dashboard')
   revalidatePath('/savings')
-  revalidatePath('/renewals')
   revalidatePath('/recurring')
   revalidatePath('/categories')
   if (result.rulesCreated > 0) revalidatePath('/settings', 'layout')
@@ -116,7 +115,6 @@ export async function commitRecurringImport(rules: unknown[]): Promise<Recurring
 
   revalidateFinanceTags(CACHE_TAGS.recurring, ...(result.backfilled > 0 ? [CACHE_TAGS.transactions] : []))
   revalidatePath('/recurring')
-  revalidatePath('/renewals')
   revalidatePath('/dashboard')
   revalidatePath('/savings')
   if (result.backfilled > 0) revalidatePath('/transactions')
