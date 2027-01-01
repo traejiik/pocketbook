@@ -73,9 +73,10 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
   const openEdit = useCallback((rule: SerialisedRule) => openSheet(rule.kind as CategoryKindName, rule), [openSheet])
   const openNew = useCallback(() => openSheet(filter === 'ALL' ? 'EXPENSE' : filter, null), [openSheet, filter])
 
-  function closeSheet() {
+  /** `gone` is a rule that was just archived or deleted: the list must not come back for the few it leaves. */
+  function closeSheet(gone?: string) {
     setSheetOpen(false)
-    if (fromList) setListOpen(true)
+    if (fromList && listed && listed.rules.filter((r) => r.id !== gone).length > TILE_ROWS) setListOpen(true)
     setFromList(false)
   }
 
@@ -107,9 +108,13 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
   }
 
   async function onArchive(rule: EditableRule) {
-    await archiveRecurringRule(rule.id)
-    notify.success(`Archived ${rule.name}`)
-    closeSheet()
+    try {
+      await archiveRecurringRule(rule.id)
+      notify.success(`Archived ${rule.name}`)
+      closeSheet(rule.id)
+    } catch {
+      toast.error('Could not archive the rule')
+    }
   }
 
   async function onDelete(rule: EditableRule) {
@@ -120,7 +125,7 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
         return
       }
       notify.success(`Deleted ${rule.name}`)
-      closeSheet()
+      closeSheet(rule.id)
     } catch {
       toast.error('Could not delete the rule')
     }
@@ -128,9 +133,13 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
 
   function onRestore(rule: SerialisedRule) {
     startTransition(async () => {
-      const result = await unarchiveRecurringRule(rule.id)
-      if ('error' in result) toast.error(result.error)
-      else notify.success(`Restored ${rule.name}`)
+      try {
+        const result = await unarchiveRecurringRule(rule.id)
+        if ('error' in result) toast.error(result.error)
+        else notify.success(`Restored ${rule.name}`)
+      } catch {
+        toast.error('Could not restore the rule')
+      }
     })
   }
 
@@ -196,7 +205,7 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
         categories={categories}
         anchorCurrency={anchor}
         rates={rates}
-        onClose={closeSheet}
+        onClose={() => closeSheet()}
         onArchive={onArchive}
         onDelete={onDelete}
       />
