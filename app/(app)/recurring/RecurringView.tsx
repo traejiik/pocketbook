@@ -271,13 +271,17 @@ export function RecurringView({ rules, archivedRules, categories, budget, anchor
   }
 
   async function deleteRule(id: string, name: string) {
-    const result = await deleteRecurringRule(id)
-    if (result && 'error' in result) {
-      toast.error(result.error)
-      return
+    try {
+      const result = await deleteRecurringRule(id)
+      if (result && 'error' in result) {
+        toast.error(result.error)
+        return
+      }
+      notify.success(`Deleted ${name}`)
+      setSheetOpen(false) // no-op when invoked from the archived list
+    } catch {
+      toast.error('Could not delete the rule')
     }
-    notify.success(`Deleted ${name}`)
-    setSheetOpen(false) // no-op when invoked from the archived list
   }
 
   function onDelete(id: string, name: string) {

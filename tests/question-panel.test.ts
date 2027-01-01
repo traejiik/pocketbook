@@ -59,3 +59,24 @@ describe('the question panel', () => {
 it('page shortcuts stay quiet under a sheet', () => {
   expect(source('lib/hooks/use-global-keys.ts')).toContain('[role="dialog"], [role="alertdialog"]')
 })
+
+describe('deleting a transaction or a rule', () => {
+  const forms = ['components/transactions/TransactionForm.tsx', 'components/recurring/RecurringForm.tsx']
+
+  it.each(forms)('%s asks in its own sheet', (path) => {
+    expect(source(path)).not.toContain('@/components/ui/dialog')
+    expect(source(path)).toContain('<SheetQuestion guard={guard} question={')
+    expect(source(path)).toMatch(/onClick=\{guard\.ask\}/)
+    expect(source(path)).toContain('data-question-trigger')
+  })
+
+  it('a running delete keeps the sheet open and both answers off', () => {
+    for (const path of forms) expect(source(path)).toMatch(/useDiscardGuard\(\{[^}]*busy/)
+  })
+
+  it('needs no state above the sheet', () => {
+    for (const path of ['components/shell/AppShell.tsx', 'components/transactions/TransactionsView.tsx', forms[0]]) {
+      expect(source(path)).not.toMatch(/deleteConfirmOpen/i)
+    }
+  })
+})

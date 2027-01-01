@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef, useState, useTransition, type ComponentProps, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useTransition, type ComponentProps, type RefObject } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
@@ -12,10 +12,8 @@ import { KindStrip } from '@/components/finance/KindStrip'
 import { Button } from '@/components/ui/button'
 import { PICKER_OFF, PICKER_ON, PICKER_OPTION, PICKER_TRACK } from '@/components/ui/picker'
 import { DatePicker } from '@/components/ui/date-picker'
-import {
-  Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
 import { SheetQuestion, useDiscardGuard, type SheetGuard } from '@/components/ui/discard-guard'
+import { QuestionPanel } from '@/components/ui/question-panel'
 import { Input } from '@/components/ui/input'
 import { OptionSwitch } from '@/components/ui/option-switch'
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
@@ -146,7 +144,8 @@ export function RecurringForm({ open, target, ...props }: Omit<FormProps, 'targe
   const useBottomSheet = useIsMobile('(max-width: 1024px)', true)
   const amountRef = useRef<HTMLInputElement>(null)
   const dirtyRef = useRef(false)
-  const guard = useDiscardGuard({ open, isDirty: () => dirtyRef.current, onClose: props.onClose })
+  const [deleting, startDelete] = useTransition()
+  const guard = useDiscardGuard({ open, isDirty: () => dirtyRef.current, onClose: props.onClose, busy: deleting })
 
   return (
     <Sheet open={open} onOpenChange={guard.onOpenChange}>
@@ -157,21 +156,22 @@ export function RecurringForm({ open, target, ...props }: Omit<FormProps, 'targe
         initialFocus={useBottomSheet || target?.rule ? undefined : amountRef}
       >
         <SheetHeader title={target?.rule ? 'Edit recurring rule' : 'New recurring rule'} />
-        {target && <FormBody key={target.key} target={target} amountRef={amountRef} dirtyRef={dirtyRef} guard={guard} {...props} />}
+        {target && <FormBody key={target.key} target={target} amountRef={amountRef} dirtyRef={dirtyRef} guard={guard} deleting={deleting} {...props} onDelete={(rule) => startDelete(() => props.onDelete(rule))} />}
       </SheetContent>
     </Sheet>
   )
 }
 
-function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyRef, guard, onClose, onArchive, onDelete }: FormProps & {
+function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyRef, guard, deleting, onClose, onArchive, onDelete }: Omit<FormProps, 'onDelete'> & {
   amountRef: RefObject<HTMLInputElement | null>
   dirtyRef: RefObject<boolean>
   guard: SheetGuard
+  deleting: boolean
+  onDelete: (rule: EditableRule) => void
 }) {
   const saved = target.rule
   const id = useId()
   const [isPending, startTransition] = useTransition()
-  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const { register, handleSubmit, watch, setValue, trigger, formState: { errors, isSubmitted } } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(formSchema),
@@ -296,243 +296,226 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
   const planError = errors.installmentPaid?.message ?? errors.installmentTotal?.message
 
   return (
-    <>
-      <form
-        onSubmit={submit}
-        onKeyDown={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-            e.preventDefault()
-            if (guard.asking) return
-            submit()
-          }
-        }}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <div inert={!!guard.asking} className="transition-opacity inert:opacity-[.32] min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4">
-          <KindStrip label="Kind" value={kind} onChange={changeKind} />
+    <form
+      onSubmit={submit}
+      onKeyDown={(e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault()
+          if (guard.asking) return
+          submit()
+        }
+      }}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <div inert={!!guard.asking} className="transition-opacity inert:opacity-[.32] min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4">
+        <KindStrip label="Kind" value={kind} onChange={changeKind} />
 
-          <AmountField
-            id="rule-amount"
-            kind={kind}
-            sign={kind === 'INCOME' ? '+' : '−'}
-            value={amount}
-            onChange={(text) => setValue('amount', text, { shouldValidate: isSubmitted })}
-            currency={currency}
-            onCurrencyChange={(next) => setValue('currency', next)}
-            inputRef={(el) => { amountField.ref(el); amountRef.current = el }}
-            error={errors.amount?.message}
-          >
-            {rate !== null && (
-              <div>
-                {amountNum > 0 && <><span className="text-foreground">≈ {fmtAnchor(amountNum * rate, anchorCurrency)}</span> at </>}
-                1 {currency} = {rate < 1 ? rate.toPrecision(3) : rate.toFixed(2)} {anchorCurrency}
-              </div>
-            )}
-          </AmountField>
-
-          <div className="space-y-1.5">
-            <Input
-              aria-label="Name"
-              placeholder="Name"
-              autoComplete="off"
-              aria-invalid={!!errors.name}
-              aria-describedby={errors.name ? `${id}-name-error` : undefined}
-              className="h-11 rounded-[12px] px-3.5 xl:h-10"
-              {...register('name')}
-            />
-            {errors.name && <p id={`${id}-name-error`} className="text-[11px] text-destructive">{errors.name.message}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <CategoryPills
-              label="Category"
-              categories={eligible}
-              value={categoryId}
-              onPick={(next) => setValue('categoryId', next, { shouldValidate: isSubmitted })}
-              errorId={errors.categoryId ? `${id}-category-error` : undefined}
-            />
-            {errors.categoryId && <p id={`${id}-category-error`} className="text-[11px] text-destructive">{errors.categoryId.message}</p>}
-          </div>
-
-          {/* When it charges: how often, from which date, and that in words */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-2.5 max-[359px]:flex-wrap">
-              <span aria-hidden className="text-[13px] text-muted-foreground">Every</span>
-              <Stepper
-                label="Repeats every"
-                value={interval}
-                min={1}
-                max={cadenceLimits[cycle]}
-                onChange={(next) => setValue('cycleInterval', next)}
-              />
-              <div role="group" aria-label="Unit" className={cn(PICKER_TRACK, 'grid min-w-0 flex-1 grid-cols-3 max-[359px]:basis-full')}>
-                {recurringCycleSchema.options.map((unit) => (
-                  <button
-                    key={unit}
-                    type="button"
-                    aria-pressed={cycle === unit}
-                    onClick={() => changeUnit(unit)}
-                    className={cn(
-                      PICKER_OPTION,
-                      'h-10 min-w-0 text-[13px] xl:h-8',
-                      cycle === unit ? PICKER_ON : PICKER_OFF,
-                    )}
-                  >
-                    {unitLabel(unit, interval)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex gap-2 max-[359px]:flex-wrap">
-              <DatePicker
-                value={nextDue}
-                onChange={changeNextDue}
-                display={<><span className="text-muted-foreground">Next due</span> <span className="tabular">{fmtDate(nextDue)}</span></>}
-                className={cn(DATE_FIELD, saved && cycle !== 'WEEKLY' && 'max-sm:[&>svg]:hidden')}
-              />
-              {saved && cycle !== 'WEEKLY' && (
-                <NumberField
-                  label="Billing day"
-                  className="w-[134px] shrink-0 max-[359px]:w-full"
-                  aria-invalid={!!errors.anchorDay}
-                  aria-describedby={`${id}-schedule`}
-                  {...register('anchorDay')}
-                />
-              )}
-            </div>
-            <p id={`${id}-schedule`} role="status" className={cn('text-[12px] leading-[17px]', errors.anchorDay ? 'text-destructive' : 'text-muted-foreground')}>
-              {errors.anchorDay ? 'Enter a billing day from 1 to 31' : schedule}
-            </p>
-          </div>
-
-          <section aria-labelledby={`${id}-options`} className="space-y-1">
-            <h3 id={`${id}-options`} className="text-[13px] font-medium leading-5">Options</h3>
+        <AmountField
+          id="rule-amount"
+          kind={kind}
+          sign={kind === 'INCOME' ? '+' : '−'}
+          value={amount}
+          onChange={(text) => setValue('amount', text, { shouldValidate: isSubmitted })}
+          currency={currency}
+          onCurrencyChange={(next) => setValue('currency', next)}
+          inputRef={(el) => { amountField.ref(el); amountRef.current = el }}
+          error={errors.amount?.message}
+        >
+          {rate !== null && (
             <div>
-              {!saved && !hasInstallment && (
-                <>
-                  <OptionSwitch
-                    id={`${id}-backfill`}
-                    label="Log past charges"
-                    about={catchUp ?? 'Adds the payments already made'}
-                    checked={backfill}
-                    onChange={(next) => setValue('backfill', next)}
-                  />
-                  {/* A yearly rule logs its latest charge, whatever the window. */}
-                  {backfill && !(cycle === 'ANNUAL' && interval === 1) && (
-                    <div className="flex items-center justify-between gap-4 pb-1.5">
-                      <span aria-hidden className="text-[12px] text-muted-foreground">Months to go back</span>
-                      <Stepper
-                        label="Months to go back"
-                        value={backfillMonths}
-                        min={1}
-                        max={MAX_BACKFILL_MONTHS}
-                        onChange={(next) => setValue('backfillMonths', next)}
-                      />
-                    </div>
-                  )}
-                </>
-              )}
-              <OptionSwitch
-                id={`${id}-plan`}
-                label="Installment plan"
-                about={(hasInstallment && Number(installmentPaid) > 0 && catchUp) || 'Stops after a set number of payments'}
-                checked={hasInstallment}
-                onChange={(next) => setValue('hasInstallment', next)}
-              />
-              {hasInstallment && (
-                <div className="space-y-2 pt-1 pb-1.5">
-                  <div className="flex gap-2">
-                    <NumberField
-                      label="Paid" placeholder="0" className="flex-1"
-                      aria-invalid={!!errors.installmentPaid}
-                      aria-describedby={planError ? `${id}-plan-error` : undefined}
-                      {...register('installmentPaid', planField)}
-                    />
-                    <NumberField
-                      label="out of" placeholder="12" className="flex-1"
-                      aria-invalid={!!errors.installmentTotal}
-                      aria-describedby={planError ? `${id}-plan-error` : undefined}
-                      {...register('installmentTotal', planField)}
-                    />
-                  </div>
-                  {planError && <p id={`${id}-plan-error`} role="alert" className="text-[11px] text-destructive">{planError}</p>}
-                  <DatePicker
-                    value={installmentEndsOn ?? ''}
-                    onChange={(next) => setValue('installmentEndsOn', next)}
-                    display={installmentEndsOn
-                      ? <><span className="text-muted-foreground">Ends on</span> <span className="tabular">{fmtDate(installmentEndsOn)}</span></>
-                      : <span className="text-muted-foreground">Ends on (optional)</span>}
-                    className={DATE_FIELD}
-                  />
-                </div>
-              )}
+              {amountNum > 0 && <><span className="text-foreground">≈ {fmtAnchor(amountNum * rate, anchorCurrency)}</span> at </>}
+              1 {currency} = {rate < 1 ? rate.toPrecision(3) : rate.toFixed(2)} {anchorCurrency}
             </div>
-          </section>
+          )}
+        </AmountField>
+
+        <div className="space-y-1.5">
+          <Input
+            aria-label="Name"
+            placeholder="Name"
+            autoComplete="off"
+            aria-invalid={!!errors.name}
+            aria-describedby={errors.name ? `${id}-name-error` : undefined}
+            className="h-11 rounded-[12px] px-3.5 xl:h-10"
+            {...register('name')}
+          />
+          {errors.name && <p id={`${id}-name-error`} className="text-[11px] text-destructive">{errors.name.message}</p>}
         </div>
 
-        {/* Footer: stays put while the fields scroll */}
-        <SheetQuestion guard={guard}>
-          <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
-            {/* A rule with charges is archived, which Restore undoes; one without is deleted. */}
-            {saved && (saved.hasTransactions ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Archive this rule"
-                title="Archive"
-                disabled={isPending}
-                onClick={() => startTransition(() => onArchive(saved))}
-                className="-ml-2.5 self-center text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
-              >
-                <Archive className="size-[18px]" />
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Delete this rule"
-                title="Delete"
-                disabled={isPending}
-                onClick={() => setConfirmDelete(true)}
-                className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
-              >
-                <Trash2 className="size-[18px]" />
-              </Button>
-            ))}
-            <Button type="submit" size="sheet" disabled={isPending} className="min-w-0 flex-1 shrink">
-              <span className="truncate">{saved ? 'Save changes' : `Add recurring ${kind.toLowerCase()}`}</span>
-              <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
-            </Button>
-          </div>
-        </SheetQuestion>
-      </form>
+        <div className="space-y-1.5">
+          <CategoryPills
+            label="Category"
+            categories={eligible}
+            value={categoryId}
+            onPick={(next) => setValue('categoryId', next, { shouldValidate: isSubmitted })}
+            errorId={errors.categoryId ? `${id}-category-error` : undefined}
+          />
+          {errors.categoryId && <p id={`${id}-category-error`} className="text-[11px] text-destructive">{errors.categoryId.message}</p>}
+        </div>
 
-      {saved && (
-        <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-          <DialogContent showCloseButton={false}>
-            <DialogHeader>
-              <DialogTitle>Delete {saved.name}?</DialogTitle>
-              <DialogDescription>It has not charged anything yet. This cannot be undone.</DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
-              <Button
-                variant="destructive"
-                disabled={isPending}
-                onClick={() => startTransition(async () => {
-                  await onDelete(saved)
-                  setConfirmDelete(false)
-                })}
-              >
-                Delete
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
+        {/* When it charges: how often, from which date, and that in words */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2.5 max-[359px]:flex-wrap">
+            <span aria-hidden className="text-[13px] text-muted-foreground">Every</span>
+            <Stepper
+              label="Repeats every"
+              value={interval}
+              min={1}
+              max={cadenceLimits[cycle]}
+              onChange={(next) => setValue('cycleInterval', next)}
+            />
+            <div role="group" aria-label="Unit" className={cn(PICKER_TRACK, 'grid min-w-0 flex-1 grid-cols-3 max-[359px]:basis-full')}>
+              {recurringCycleSchema.options.map((unit) => (
+                <button
+                  key={unit}
+                  type="button"
+                  aria-pressed={cycle === unit}
+                  onClick={() => changeUnit(unit)}
+                  className={cn(
+                    PICKER_OPTION,
+                    'h-10 min-w-0 text-[13px] xl:h-8',
+                    cycle === unit ? PICKER_ON : PICKER_OFF,
+                  )}
+                >
+                  {unitLabel(unit, interval)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex gap-2 max-[359px]:flex-wrap">
+            <DatePicker
+              value={nextDue}
+              onChange={changeNextDue}
+              display={<><span className="text-muted-foreground">Next due</span> <span className="tabular">{fmtDate(nextDue)}</span></>}
+              className={cn(DATE_FIELD, saved && cycle !== 'WEEKLY' && 'max-sm:[&>svg]:hidden')}
+            />
+            {saved && cycle !== 'WEEKLY' && (
+              <NumberField
+                label="Billing day"
+                className="w-[134px] shrink-0 max-[359px]:w-full"
+                aria-invalid={!!errors.anchorDay}
+                aria-describedby={`${id}-schedule`}
+                {...register('anchorDay')}
+              />
+            )}
+          </div>
+          <p id={`${id}-schedule`} role="status" className={cn('text-[12px] leading-[17px]', errors.anchorDay ? 'text-destructive' : 'text-muted-foreground')}>
+            {errors.anchorDay ? 'Enter a billing day from 1 to 31' : schedule}
+          </p>
+        </div>
+
+        <section aria-labelledby={`${id}-options`} className="space-y-1">
+          <h3 id={`${id}-options`} className="text-[13px] font-medium leading-5">Options</h3>
+          <div>
+            {!saved && !hasInstallment && (
+              <>
+                <OptionSwitch
+                  id={`${id}-backfill`}
+                  label="Log past charges"
+                  about={catchUp ?? 'Adds the payments already made'}
+                  checked={backfill}
+                  onChange={(next) => setValue('backfill', next)}
+                />
+                {/* A yearly rule logs its latest charge, whatever the window. */}
+                {backfill && !(cycle === 'ANNUAL' && interval === 1) && (
+                  <div className="flex items-center justify-between gap-4 pb-1.5">
+                    <span aria-hidden className="text-[12px] text-muted-foreground">Months to go back</span>
+                    <Stepper
+                      label="Months to go back"
+                      value={backfillMonths}
+                      min={1}
+                      max={MAX_BACKFILL_MONTHS}
+                      onChange={(next) => setValue('backfillMonths', next)}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+            <OptionSwitch
+              id={`${id}-plan`}
+              label="Installment plan"
+              about={(hasInstallment && Number(installmentPaid) > 0 && catchUp) || 'Stops after a set number of payments'}
+              checked={hasInstallment}
+              onChange={(next) => setValue('hasInstallment', next)}
+            />
+            {hasInstallment && (
+              <div className="space-y-2 pt-1 pb-1.5">
+                <div className="flex gap-2">
+                  <NumberField
+                    label="Paid" placeholder="0" className="flex-1"
+                    aria-invalid={!!errors.installmentPaid}
+                    aria-describedby={planError ? `${id}-plan-error` : undefined}
+                    {...register('installmentPaid', planField)}
+                  />
+                  <NumberField
+                    label="out of" placeholder="12" className="flex-1"
+                    aria-invalid={!!errors.installmentTotal}
+                    aria-describedby={planError ? `${id}-plan-error` : undefined}
+                    {...register('installmentTotal', planField)}
+                  />
+                </div>
+                {planError && <p id={`${id}-plan-error`} role="alert" className="text-[11px] text-destructive">{planError}</p>}
+                <DatePicker
+                  value={installmentEndsOn ?? ''}
+                  onChange={(next) => setValue('installmentEndsOn', next)}
+                  display={installmentEndsOn
+                    ? <><span className="text-muted-foreground">Ends on</span> <span className="tabular">{fmtDate(installmentEndsOn)}</span></>
+                    : <span className="text-muted-foreground">Ends on (optional)</span>}
+                  className={DATE_FIELD}
+                />
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* Footer: stays put while the fields scroll */}
+      <SheetQuestion guard={guard} question={saved && (
+        <QuestionPanel
+          title={`Delete ${saved.name}?`}
+          description="It has not charged anything yet. This cannot be undone."
+          pending={deleting}
+          onKeep={guard.keep}
+          onConfirm={() => onDelete(saved)}
+        />
+      )}>
+        <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+          {/* A rule with charges is archived, which Restore undoes; one without is deleted. */}
+          {saved && (saved.hasTransactions ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Archive this rule"
+              title="Archive"
+              disabled={isPending}
+              onClick={() => startTransition(() => onArchive(saved))}
+              className="-ml-2.5 self-center text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+            >
+              <Archive className="size-[18px]" />
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Delete this rule"
+              title="Delete"
+              disabled={isPending}
+              data-question-trigger
+              onClick={guard.ask}
+              className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
+            >
+              <Trash2 className="size-[18px]" />
+            </Button>
+          ))}
+          <Button type="submit" size="sheet" disabled={isPending} className="min-w-0 flex-1 shrink">
+            <span className="truncate">{saved ? 'Save changes' : `Add recurring ${kind.toLowerCase()}`}</span>
+            <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
+          </Button>
+        </div>
+      </SheetQuestion>
+    </form>
   )
 }
 

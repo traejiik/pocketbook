@@ -146,7 +146,7 @@ describe('sheets', () => {
     expect(sheet.slice(sheet.indexOf('function SheetHeader'))).toContain('shrink-0');
     for (const file of FORMS) {
       expect(source(file)).toMatch(/min-h-0 flex-1 [^"]*overflow-y-auto/);
-      expect(source(file)).toMatch(/Footer: stays put[^\n]*\n\s*<SheetQuestion guard=\{guard\}[^\n]*>\n\s*<div className="flex shrink-0/);
+      expect(source(file)).toMatch(/Footer: stays put[^\n]*\n\s*<SheetQuestion guard=\{guard\}[\s\S]{0,700}?<div className="flex shrink-0/);
     }
   });
 });

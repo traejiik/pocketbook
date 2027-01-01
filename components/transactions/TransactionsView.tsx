@@ -123,7 +123,6 @@ export function TransactionsView({
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [reviewFilter, setReviewFilter] = useState(false);
   const [page, setPage] = useState(1);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   // Another month starts over, except for the search and type, which are in the address.
   // Any other choice goes back to the first page.
@@ -365,14 +364,12 @@ export function TransactionsView({
         </div>
       </div>
 
-      {/* Shared sheet + delete dialog */}
+      {/* The shared sheet */}
       <TransactionForm
         categories={categories}
         recurringRules={recurringRules}
         rates={rates}
         onFormSubmit={handleFormSubmit}
-        deleteConfirmOpen={deleteConfirmOpen}
-        setDeleteConfirmOpen={setDeleteConfirmOpen}
         anchorCurrency={anchorCurrency}
       />
     </>

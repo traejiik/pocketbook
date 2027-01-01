@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -20,6 +20,7 @@ import { addCycles, parseDateOnly, formatDateOnly, type Cadence } from '@/lib/re
 import { Button } from '@/components/ui/button';
 import { PICKER_OFF, PICKER_ON, PICKER_OPTION, PICKER_TRACK } from '@/components/ui/picker';
 import { SheetQuestion, useDiscardGuard } from '@/components/ui/discard-guard';
+import { QuestionPanel } from '@/components/ui/question-panel';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -29,15 +30,6 @@ import {
   SheetContent,
   SheetHeader,
 } from '@/components/ui/sheet';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  DialogClose,
-} from '@/components/ui/dialog';
 import {
   Select,
   SelectContent,
@@ -104,8 +96,6 @@ interface TransactionFormProps {
    * no rule files its merchant there yet ("Always file … under …?").
    */
   onFormSubmit: (input: TxInput, category: SerializedCategory, extra: { ruleOffer: RuleOffer | null }) => void;
-  deleteConfirmOpen: boolean;
-  setDeleteConfirmOpen: (open: boolean) => void;
   anchorCurrency?: string;
 }
 
@@ -136,8 +126,6 @@ export function TransactionForm({
   recurringRules,
   rates,
   onFormSubmit,
-  deleteConfirmOpen,
-  setDeleteConfirmOpen,
   anchorCurrency = 'HUF',
 }: TransactionFormProps) {
   const { open, editingTx, newType, potBalances, resolver, close } = useTransactionSheet();
@@ -366,16 +354,18 @@ export function TransactionForm({
     close();
   }
 
-  async function handleDelete() {
+  const [deleting, startDelete] = useTransition();
+  function handleDelete() {
     if (!editingTx) return;
-    try {
-      await deleteTransaction(editingTx.id);
-      notify.success('Transaction deleted.');
-      setDeleteConfirmOpen(false);
-      close();
-    } catch {
-      toast.error('Failed to delete transaction.');
-    }
+    startDelete(async () => {
+      try {
+        await deleteTransaction(editingTx.id);
+        notify.success('Transaction deleted.');
+        close();
+      } catch {
+        toast.error('Failed to delete transaction.');
+      }
+    });
   }
 
   const amountField = register('amount');
@@ -383,264 +373,258 @@ export function TransactionForm({
     open,
     isDirty: () => hasUnsavedInput(getValues(), editingTx ? valuesOf(editingTx) : null, ['amount', 'description', 'note']),
     onClose: close,
+    busy: deleting,
   });
 
   return (
-    <>
-      <Sheet open={open} onOpenChange={guard.onOpenChange}>
-        <SheetContent
-          side={useBottomSheet ? 'bottom' : 'right'}
-          // A new entry on desktop starts at the amount. On touch that would throw the
-          // keyboard over the sheet, so focus stays where it lands by default.
-          initialFocus={useBottomSheet || editingTx ? undefined : amountRef}
+    <Sheet open={open} onOpenChange={guard.onOpenChange}>
+      <SheetContent
+        side={useBottomSheet ? 'bottom' : 'right'}
+        // A new entry on desktop starts at the amount. On touch that would throw the
+        // keyboard over the sheet, so focus stays where it lands by default.
+        initialFocus={useBottomSheet || editingTx ? undefined : amountRef}
+      >
+        <SheetHeader title={editingTx ? 'Edit transaction' : 'New transaction'} />
+
+        {/* ⌘↵ handled via onKeyDown on the form element */}
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          onKeyDown={e => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+              e.preventDefault();
+              if (guard.asking) return;
+              handleSubmit(onSubmit)();
+            }
+          }}
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <SheetHeader title={editingTx ? 'Edit transaction' : 'New transaction'} />
+          <div inert={!!guard.asking} className="transition-opacity inert:opacity-[.32] min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4 xl:space-y-4">
 
-          {/* ⌘↵ handled via onKeyDown on the form element */}
-          <form
-            onSubmit={handleSubmit(onSubmit)}
-            onKeyDown={e => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                e.preventDefault();
-                if (guard.asking) return;
-                handleSubmit(onSubmit)();
-              }
-            }}
-            className="flex min-h-0 flex-1 flex-col"
-          >
-            <div inert={!!guard.asking} className="transition-opacity inert:opacity-[.32] min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4 xl:space-y-4">
-
-              {/* Type, and which way savings move */}
-              <div className="space-y-1.5">
-                <KindStrip label="Type" value={typeKind} onChange={v => { if (typeKind !== v) setValue('type', v); }} />
-                {typeKind === 'SAVINGS' && (
-                  <Segmented
-                    size={useBottomSheet ? 'lg' : 'sm'}
-                    fullWidth
-                    options={SAVINGS_DIRECTION}
-                    value={type as 'SAVINGS' | 'WITHDRAWAL'}
-                    onChange={v => setValue('type', v)}
-                  />
-                )}
-              </div>
-
-              {/* Amount: the sheet's headline. What it converts to and what it leaves
-                  in the pot stack right under it, in that order. */}
-              <AmountField
-                id="tx-amount"
-                kind={typeKind}
-                sign={signForType(type) < 0 ? '−' : '+'}
-                value={amtStr ?? ''}
-                onChange={text => setValue('amount', text, { shouldValidate: !!errors.amount })}
-                currency={currency}
-                onCurrencyChange={v => setValue('currency', v)}
-                inputRef={el => { amountField.ref(el); amountRef.current = el; }}
-                error={errors.amount?.message}
-              >
-                {/* From the stored amount, so it holds still while the amount is edited. */}
-                {editingTx?.original && (
-                  <div>
-                    Converted from <span className="text-foreground">{fmtOriginal(editingTx.original)}</span> at 1 {editingTx.original.currency} = {fmtOriginalRate(editingTx.amount, editingTx.original)} {editingTx.currency}
-                  </div>
-                )}
-                {currency !== anchorCurrency && anchorAmount !== null && rate !== undefined && (
-                  <div>
-                    {amtNum > 0 && <><span className="text-foreground">≈ {fmtAnchor(anchorAmount, anchorCurrency)}</span> at </>}
-                    1 {currency} = {fmtOriginalRate(rate, { amount: 1, currency })} {anchorCurrency}
-                  </div>
-                )}
-                {pot && (
-                  <div role={pot.over ? 'alert' : undefined} className={pot.over ? 'text-destructive' : undefined}>
-                    {pot.prefix}<span className={pot.over ? undefined : 'text-foreground'}>{fmtAnchor(pot.amount, anchorCurrency)}</span> {pot.text}
-                  </div>
-                )}
-              </AmountField>
-
-              {/* Description */}
-              <div className="space-y-1.5">
-                <Input
-                  id="tx-description"
-                  aria-label="Description"
-                  placeholder="Description"
-                  aria-invalid={!!errors.description}
-                  aria-describedby={errors.description ? 'tx-description-error' : undefined}
-                  className={cn('h-11 rounded-[12px] px-3.5 xl:h-10', errors.description && 'border-destructive')}
-                  {...register('description')}
-                  value={descVal}
-                  onChange={e => setValue('description', e.target.value)}
+            {/* Type, and which way savings move */}
+            <div className="space-y-1.5">
+              <KindStrip label="Type" value={typeKind} onChange={v => { if (typeKind !== v) setValue('type', v); }} />
+              {typeKind === 'SAVINGS' && (
+                <Segmented
+                  size={useBottomSheet ? 'lg' : 'sm'}
+                  fullWidth
+                  options={SAVINGS_DIRECTION}
+                  value={type as 'SAVINGS' | 'WITHDRAWAL'}
+                  onChange={v => setValue('type', v)}
                 />
-                {errors.description && (
-                  <p id="tx-description-error" className="text-[11px] text-destructive">{errors.description.message}</p>
-                )}
-              </div>
-
-              {/* Category pills */}
-              <div className="space-y-1.5">
-                <CategoryPills
-                  label={isWithdrawal ? 'Withdraw from' : typeKind === 'SAVINGS' ? 'Deposit to' : 'Category'}
-                  categories={eligibleCategories}
-                  value={categoryId}
-                  onPick={pickCategory}
-                  suggestedId={suggestedId}
-                  extra={isWithdrawal ? c => (
-                    <span className="tabular text-muted-foreground">· {fmtAnchor(potBalances[c.id] ?? 0, anchorCurrency)}</span>
-                  ) : undefined}
-                  errorId={errors.categoryId ? 'tx-category-error' : undefined}
-                />
-                {autoFiled && autoFiled.categoryId === categoryId && (
-                  <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-                    <Wand2 className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                    Auto-filed by your rule for <span className="mono text-foreground">{autoFiled.pattern}</span>
-                  </p>
-                )}
-                {errors.categoryId && (
-                  <p id="tx-category-error" className="text-[11px] text-destructive">{errors.categoryId.message}</p>
-                )}
-              </div>
-
-              {/* Date: most entries are today's or yesterday's, one tap each */}
-              <div role="group" aria-label="Date" className={cn(PICKER_TRACK, 'grid grid-cols-[1fr_1fr_1.35fr]')}>
-                {[{ label: 'Today', value: today }, { label: 'Yesterday', value: yesterday }].map(d => (
-                  <button
-                    key={d.value}
-                    type="button"
-                    aria-pressed={dateVal === d.value}
-                    onClick={() => setValue('date', d.value)}
-                    className={cn(
-                      PICKER_OPTION,
-                      'h-10 xl:h-8 text-[13px]',
-                      dateVal === d.value ? PICKER_ON : PICKER_OFF,
-                    )}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-                <DatePicker
-                  id="tx-date"
-                  value={dateVal}
-                  onChange={v => setValue('date', v)}
-                  display={otherDay ? undefined : 'Pick a date'}
-                  className={cn(
-                    PICKER_OPTION,
-                    'h-10 xl:h-8 justify-center border-0 px-2 text-[13px] sm:text-[13px]',
-                    otherDay ? cn(PICKER_ON, 'dark:bg-card') : cn(PICKER_OFF, 'bg-transparent dark:bg-transparent'),
-                  )}
-                />
-              </div>
-
-              {/* Note: free text for you, after the fields every entry needs. The
-                  placeholder stands in for a label. Auto-filing reads the description only. */}
-              <div className="space-y-1.5">
-                <Textarea
-                  id="tx-note"
-                  aria-label="Note, optional"
-                  maxLength={NOTE_MAX}
-                  placeholder="Add a note (optional)"
-                  aria-invalid={!!errors.note}
-                  aria-describedby={errors.note ? 'tx-note-error' : undefined}
-                  className="min-h-18 max-h-32 resize-none rounded-[12px] px-3.5 py-2.5 sm:text-[13.5px] focus-visible:ring-2 focus-visible:ring-ring/60"
-                  {...register('note')}
-                />
-                {errors.note && (
-                  <p id="tx-note-error" className="text-[11px] text-destructive">{errors.note.message}</p>
-                )}
-              </div>
-
-              {/* Log recurring early — settle a rule's next payment before its due date.
-                  Withdrawals never link to a rule, so it is hidden for them. */}
-              {isWithdrawal ? null : plainLink ? (
-                <div className="text-[12px] text-muted-foreground">
-                  Linked to <span className="text-foreground">{plainLink}</span>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <Label htmlFor="tx-log-early" className="text-[13px] font-medium text-foreground">Log recurring early</Label>
-                      <div className="text-[12px] text-muted-foreground">
-                        Counts as a rule&apos;s next payment
-                      </div>
-                    </div>
-                    <Switch
-                      id="tx-log-early"
-                      checked={logEarly}
-                      disabled={!settledOn && eligibleRules.length === 0}
-                      onCheckedChange={(v) => {
-                        setValue('logEarly', v);
-                        if (!v && !settledOn) setValue('recurringRuleId', null);
-                      }}
-                    />
-                  </div>
-                  {logEarly && !settledOn && (
-                    <Select value={recurringRuleId ?? ''} onValueChange={v => v && pickEarlyRule(v)}>
-                      <SelectTrigger id="tx-recurring" aria-label="Recurring rule" className="h-9! w-full">
-                        <SelectValue>{pickedRule ? `${pickedRule.name} · due ${fmtDate(pickedRule.nextDue, { short: true })}` : 'Pick a rule'}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {eligibleRules.map(r => (
-                          <SelectItem key={r.id} value={r.id}>
-                            {r.name} · due {fmtDate(r.nextDue, { short: true })}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                  {earlyNote && (
-                    <p className={cn('text-[11.5px]', earlyNote.tone === 'warning' ? 'text-warning-ink' : 'text-muted-foreground')}>
-                      {earlyNote.text}
-                    </p>
-                  )}
-                  {!settledOn && eligibleRules.length === 0 && (
-                    <p className="text-[11.5px] text-muted-foreground">No active {type.toLowerCase()} rules.</p>
-                  )}
-                </div>
               )}
-
             </div>
 
-            {/* Footer: stays put while the fields scroll */}
-            <SheetQuestion guard={guard}>
-              <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
-                {editingTx && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Delete this transaction"
-                    title="Delete"
-                    onClick={() => setDeleteConfirmOpen(true)}
-                    className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
-                  >
-                    <Trash2 className="size-[18px]" />
-                  </Button>
-                )}
-                <Button type="submit" size="sheet" disabled={!!pot?.over} className="min-w-0 flex-1 shrink">
-                  <span className="truncate">
-                    {editingTx ? 'Save changes'
-                      : isSavingsType(type) && amtNum > 0 ? `${ADD_LABEL[type]} ${fmtAnchor(amtNum, currency)}`
-                      : ADD_LABEL[type]}
-                  </span>
-                  <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
-                </Button>
-              </div>
-            </SheetQuestion>
-          </form>
-        </SheetContent>
-      </Sheet>
+            {/* Amount: the sheet's headline. What it converts to and what it leaves
+                in the pot stack right under it, in that order. */}
+            <AmountField
+              id="tx-amount"
+              kind={typeKind}
+              sign={signForType(type) < 0 ? '−' : '+'}
+              value={amtStr ?? ''}
+              onChange={text => setValue('amount', text, { shouldValidate: !!errors.amount })}
+              currency={currency}
+              onCurrencyChange={v => setValue('currency', v)}
+              inputRef={el => { amountField.ref(el); amountRef.current = el; }}
+              error={errors.amount?.message}
+            >
+              {/* From the stored amount, so it holds still while the amount is edited. */}
+              {editingTx?.original && (
+                <div>
+                  Converted from <span className="text-foreground">{fmtOriginal(editingTx.original)}</span> at 1 {editingTx.original.currency} = {fmtOriginalRate(editingTx.amount, editingTx.original)} {editingTx.currency}
+                </div>
+              )}
+              {currency !== anchorCurrency && anchorAmount !== null && rate !== undefined && (
+                <div>
+                  {amtNum > 0 && <><span className="text-foreground">≈ {fmtAnchor(anchorAmount, anchorCurrency)}</span> at </>}
+                  1 {currency} = {fmtOriginalRate(rate, { amount: 1, currency })} {anchorCurrency}
+                </div>
+              )}
+              {pot && (
+                <div role={pot.over ? 'alert' : undefined} className={pot.over ? 'text-destructive' : undefined}>
+                  {pot.prefix}<span className={pot.over ? undefined : 'text-foreground'}>{fmtAnchor(pot.amount, anchorCurrency)}</span> {pot.text}
+                </div>
+              )}
+            </AmountField>
 
-      {/* Delete confirmation */}
-      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Delete this transaction?</DialogTitle>
-            <DialogDescription>This cannot be undone.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
-            <Button variant="destructive" onClick={handleDelete}>Delete</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+            {/* Description */}
+            <div className="space-y-1.5">
+              <Input
+                id="tx-description"
+                aria-label="Description"
+                placeholder="Description"
+                aria-invalid={!!errors.description}
+                aria-describedby={errors.description ? 'tx-description-error' : undefined}
+                className={cn('h-11 rounded-[12px] px-3.5 xl:h-10', errors.description && 'border-destructive')}
+                {...register('description')}
+                value={descVal}
+                onChange={e => setValue('description', e.target.value)}
+              />
+              {errors.description && (
+                <p id="tx-description-error" className="text-[11px] text-destructive">{errors.description.message}</p>
+              )}
+            </div>
+
+            {/* Category pills */}
+            <div className="space-y-1.5">
+              <CategoryPills
+                label={isWithdrawal ? 'Withdraw from' : typeKind === 'SAVINGS' ? 'Deposit to' : 'Category'}
+                categories={eligibleCategories}
+                value={categoryId}
+                onPick={pickCategory}
+                suggestedId={suggestedId}
+                extra={isWithdrawal ? c => (
+                  <span className="tabular text-muted-foreground">· {fmtAnchor(potBalances[c.id] ?? 0, anchorCurrency)}</span>
+                ) : undefined}
+                errorId={errors.categoryId ? 'tx-category-error' : undefined}
+              />
+              {autoFiled && autoFiled.categoryId === categoryId && (
+                <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                  <Wand2 className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                  Auto-filed by your rule for <span className="mono text-foreground">{autoFiled.pattern}</span>
+                </p>
+              )}
+              {errors.categoryId && (
+                <p id="tx-category-error" className="text-[11px] text-destructive">{errors.categoryId.message}</p>
+              )}
+            </div>
+
+            {/* Date: most entries are today's or yesterday's, one tap each */}
+            <div role="group" aria-label="Date" className={cn(PICKER_TRACK, 'grid grid-cols-[1fr_1fr_1.35fr]')}>
+              {[{ label: 'Today', value: today }, { label: 'Yesterday', value: yesterday }].map(d => (
+                <button
+                  key={d.value}
+                  type="button"
+                  aria-pressed={dateVal === d.value}
+                  onClick={() => setValue('date', d.value)}
+                  className={cn(
+                    PICKER_OPTION,
+                    'h-10 xl:h-8 text-[13px]',
+                    dateVal === d.value ? PICKER_ON : PICKER_OFF,
+                  )}
+                >
+                  {d.label}
+                </button>
+              ))}
+              <DatePicker
+                id="tx-date"
+                value={dateVal}
+                onChange={v => setValue('date', v)}
+                display={otherDay ? undefined : 'Pick a date'}
+                className={cn(
+                  PICKER_OPTION,
+                  'h-10 xl:h-8 justify-center border-0 px-2 text-[13px] sm:text-[13px]',
+                  otherDay ? cn(PICKER_ON, 'dark:bg-card') : cn(PICKER_OFF, 'bg-transparent dark:bg-transparent'),
+                )}
+              />
+            </div>
+
+            {/* Note: free text for you, after the fields every entry needs. The
+                placeholder stands in for a label. Auto-filing reads the description only. */}
+            <div className="space-y-1.5">
+              <Textarea
+                id="tx-note"
+                aria-label="Note, optional"
+                maxLength={NOTE_MAX}
+                placeholder="Add a note (optional)"
+                aria-invalid={!!errors.note}
+                aria-describedby={errors.note ? 'tx-note-error' : undefined}
+                className="min-h-18 max-h-32 resize-none rounded-[12px] px-3.5 py-2.5 sm:text-[13.5px] focus-visible:ring-2 focus-visible:ring-ring/60"
+                {...register('note')}
+              />
+              {errors.note && (
+                <p id="tx-note-error" className="text-[11px] text-destructive">{errors.note.message}</p>
+              )}
+            </div>
+
+            {/* Log recurring early — settle a rule's next payment before its due date.
+                Withdrawals never link to a rule, so it is hidden for them. */}
+            {isWithdrawal ? null : plainLink ? (
+              <div className="text-[12px] text-muted-foreground">
+                Linked to <span className="text-foreground">{plainLink}</span>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <Label htmlFor="tx-log-early" className="text-[13px] font-medium text-foreground">Log recurring early</Label>
+                    <div className="text-[12px] text-muted-foreground">
+                      Counts as a rule&apos;s next payment
+                    </div>
+                  </div>
+                  <Switch
+                    id="tx-log-early"
+                    checked={logEarly}
+                    disabled={!settledOn && eligibleRules.length === 0}
+                    onCheckedChange={(v) => {
+                      setValue('logEarly', v);
+                      if (!v && !settledOn) setValue('recurringRuleId', null);
+                    }}
+                  />
+                </div>
+                {logEarly && !settledOn && (
+                  <Select value={recurringRuleId ?? ''} onValueChange={v => v && pickEarlyRule(v)}>
+                    <SelectTrigger id="tx-recurring" aria-label="Recurring rule" className="h-9! w-full">
+                      <SelectValue>{pickedRule ? `${pickedRule.name} · due ${fmtDate(pickedRule.nextDue, { short: true })}` : 'Pick a rule'}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {eligibleRules.map(r => (
+                        <SelectItem key={r.id} value={r.id}>
+                          {r.name} · due {fmtDate(r.nextDue, { short: true })}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                {earlyNote && (
+                  <p className={cn('text-[11.5px]', earlyNote.tone === 'warning' ? 'text-warning-ink' : 'text-muted-foreground')}>
+                    {earlyNote.text}
+                  </p>
+                )}
+                {!settledOn && eligibleRules.length === 0 && (
+                  <p className="text-[11.5px] text-muted-foreground">No active {type.toLowerCase()} rules.</p>
+                )}
+              </div>
+            )}
+
+          </div>
+
+          {/* Footer: stays put while the fields scroll */}
+          <SheetQuestion guard={guard} question={
+            <QuestionPanel
+              title="Delete this transaction?"
+              description="This cannot be undone."
+              pending={deleting}
+              onKeep={guard.keep}
+              onConfirm={handleDelete}
+            />
+          }>
+            <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+              {editingTx && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Delete this transaction"
+                  title="Delete"
+                  data-question-trigger
+                  onClick={guard.ask}
+                  className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
+                >
+                  <Trash2 className="size-[18px]" />
+                </Button>
+              )}
+              <Button type="submit" size="sheet" disabled={!!pot?.over} className="min-w-0 flex-1 shrink">
+                <span className="truncate">
+                  {editingTx ? 'Save changes'
+                    : isSavingsType(type) && amtNum > 0 ? `${ADD_LABEL[type]} ${fmtAnchor(amtNum, currency)}`
+                    : ADD_LABEL[type]}
+                </span>
+                <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
+              </Button>
+            </div>
+          </SheetQuestion>
+        </form>
+      </SheetContent>
+    </Sheet>
   );
 }
