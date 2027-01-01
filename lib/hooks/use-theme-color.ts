@@ -19,19 +19,44 @@ export function barOver(top: { top: number; height: number } | null, under: numb
   return { mix: Math.min(100, Math.round((scrolled / top.height) * 1000) / 10), past: top.height - scrolled <= REST }
 }
 
+/**
+ * What a phone shows behind the page while it is stretched: the bar's colour above it, the
+ * page's own below it. It is set before the stretch starts, so it goes by the nearer end.
+ */
+export function showsBehind({ y, height, length }: { y: number; height: number; length: number }): 'bar' | 'page' {
+  return y > 0 && y + height >= length - 1 ? 'page' : 'bar'
+}
+
+/** Calls `done` on the second frame in a row in which the page is not pulled down past its top. */
+export function settled(y: () => number, done: () => void, frame: (next: () => void) => void, left = 2) {
+  frame(() => {
+    const next = y() < 0 ? 2 : left - 1
+    if (next === 0) done()
+    else settled(y, done, frame, next)
+  })
+}
+
 const phoneColour = () => document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
 const shownBar = () => [...document.querySelectorAll<HTMLElement>(BARS)].find((bar) => bar.offsetHeight > 0)
+const isPhoneBar = (bar: HTMLElement) => bar.matches('.shell-bar-phone')
+/** The colour the bar has, or is fading to. */
+const barColour = (bar: HTMLElement) => getComputedStyle(bar).getPropertyValue('--bar').trim()
 
 let painting = 0
 let following = 0
 let fadeEnds = 0
+let pulled = false
 let sent = ''
 let sentAt = 0
 
 function paint() {
   painting = 0
   const bar = shownBar()
-  if (!bar) return
+  const root = document.documentElement
+  if (!bar) {
+    root.style.backgroundColor = ''
+    return
+  }
   const top = document.querySelector('[data-top]')
   const { mix, past } = barOver(top?.getBoundingClientRect() ?? null, bar.getBoundingClientRect().bottom)
   if (top && past !== bar.hasAttribute('data-past')) {
@@ -41,6 +66,8 @@ function paint() {
   }
   bar.toggleAttribute('data-past', past)
   bar.style.setProperty('--bar-mix', `${mix}%`)
+  const behind = showsBehind({ y: window.scrollY, height: window.innerHeight, length: root.scrollHeight })
+  root.style.backgroundColor = isPhoneBar(bar) && behind === 'bar' ? barColour(bar) : ''
   if (!following) following = requestAnimationFrame(follow)
 }
 
@@ -51,33 +78,40 @@ function follow() {
   if (!bar) return
   const now = performance.now()
   if (now >= fadeEnds) bar.removeAttribute('data-fade')
-  const colour = getComputedStyle(bar).backgroundColor
+  const colour = barColour(bar)
   // A new page brings the tag back to its first colour.
   const meta = phoneColour()
   if (meta && meta.content !== sent) sent = ''
-  if (colour !== sent && now - sentAt >= STEP) {
+  // iOS does not look while the page is pulled down, so the colour is sent once it is back.
+  if (window.scrollY < 0) pulled = true
+  else if (pulled) {
+    pulled = false
+    sent = ''
+  }
+  if (!pulled && colour !== sent && now - sentAt >= STEP) {
     sent = colour
     sentAt = now
-    tellPhone(colour)
+    tellPhone(colour, isPhoneBar(bar))
   }
-  if (colour !== sent || bar.hasAttribute('data-fade')) following = requestAnimationFrame(follow)
+  if (pulled || colour !== sent || bar.hasAttribute('data-fade')) following = requestAnimationFrame(follow)
 }
 
 /**
  * Android and iOS up to 18 read `theme-color`. Later iOS copies the background of what is
  * fixed at the top of the page, but looks only when something fixed comes or goes. So a
- * strip in the bar's own colour, no taller than its padding, is there for two frames.
+ * strip in the bar's own colour, no taller than its padding, is there for two frames. It
+ * stays through a bounce: taken away while iOS is not looking, it would leave no colour.
  */
-function tellPhone(colour: string) {
+function tellPhone(colour: string, onPhone: boolean) {
   const meta = phoneColour()
   if (meta) meta.content = colour
-  if (!CSS.supports('-webkit-touch-callout', 'none')) return
+  if (!onPhone || !CSS.supports('-webkit-touch-callout', 'none')) return
   const strip = document.createElement('div')
   strip.setAttribute('aria-hidden', 'true')
   strip.style.cssText = 'position:fixed;inset:0 0 auto;height:12px;z-index:30;pointer-events:none'
   strip.style.backgroundColor = colour
   document.body.append(strip)
-  requestAnimationFrame(() => requestAnimationFrame(() => strip.remove()))
+  settled(() => window.scrollY, () => strip.remove(), requestAnimationFrame)
 }
 
 function schedule() {

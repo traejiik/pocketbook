@@ -243,6 +243,14 @@
   --card: 228 9% 9%;
 }
 
+/* The header's colour ("Coloured tops"). Typed, so scripts read a colour and not a formula;
+   it never animates, so they read where a fade is going. */
+@property --bar {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
 @layer base {
   *,
   ::after,
