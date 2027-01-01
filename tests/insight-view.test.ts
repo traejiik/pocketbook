@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFacts, type InsightFacts } from '@/lib/insights/facts'
 import { periodFor } from '@/lib/insights/period'
-import { adviceOf, barsOf, biggestOf, cardTexts, markText, monthLimits, openingMonth, tileOf, type InsightNote } from '@/lib/insights/view'
+import { adviceOf, barsOf, biggestOf, markText, monthLimits, openingMonth, tileOf, type InsightNote } from '@/lib/insights/view'
 
 const facts: InsightFacts = {
   v: 1,
@@ -51,13 +51,6 @@ describe('the advice', () => {
 })
 
 describe('the texts', () => {
-  it('splits a saved note into its cards', () => {
-    expect(cardTexts(note('2027-01-10'))).toEqual(['A.', 'B.', 'C.'])
-  })
-  it('shows a note without facts, or one that is damaged, as text', () => {
-    expect(cardTexts({ content: 'A.\n\nB.\n\nC.', facts: null })).toBeNull()
-    expect(cardTexts({ content: 'A.', facts })).toBeNull()
-  })
   it('marks amounts, and names with their category', () => {
     expect(markText('Groceries: 72 100 Ft, up.', facts)).toEqual([
       { text: 'Groceries', category: 'g' }, { text: ': ' }, { text: '72 100 Ft', bold: true }, { text: ', up.' },

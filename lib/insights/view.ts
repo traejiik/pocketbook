@@ -16,12 +16,6 @@ export type InsightNote = {
   feedback: 'helpful' | 'not-useful' | null
 }
 
-/** The three cards' texts. Null for a note without facts: show it as text. */
-export function cardTexts(note: Pick<InsightNote, 'content' | 'facts'>): [string, string, string] | null {
-  const texts = note.content.split('\n\n').filter(Boolean)
-  return note.facts && texts.length === 3 ? [texts[0], texts[1], texts[2]] : null
-}
-
 type Bar = { text: string; short: string; height: number }
 export type Bars = { label: string; from: Bar; to: Bar }
 
