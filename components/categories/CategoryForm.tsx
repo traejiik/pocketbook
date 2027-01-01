@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useTransition, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import dynamic from 'next/dynamic'
-import { Grip, Pipette, Trash2, XIcon } from 'lucide-react'
+import { Grip, Pipette, Trash2 } from 'lucide-react'
 import { upsertCategory } from '@/server-actions/categories'
 import { AutoFileRules, type AutoFileRule } from '@/components/categories/AutoFileRules'
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { useDiscardGuard } from '@/components/ui/discard-guard'
 import { Input } from '@/components/ui/input'
 import { OptionSwitch } from '@/components/ui/option-switch'
-import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { balanceEffect, savingsEffect } from '@/lib/categories/balance-effect'
 import type { CategoryKindName } from '@/lib/transactions/type'
@@ -72,23 +72,11 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
     <Sheet open={open} onOpenChange={guard.onOpenChange}>
       <SheetContent
         side={useBottomSheet ? 'bottom' : 'right'}
-        showCloseButton={false}
         // As in the transaction sheet: a new entry on desktop starts in the headline,
         // and on touch the keyboard waits for a tap.
         initialFocus={useBottomSheet || target?.category ? undefined : nameRef}
-        className={cn(
-          'w-full mx-auto flex flex-col gap-0 p-0 overflow-hidden',
-          'max-h-[92dvh] max-w-[560px] !rounded-t-[24px]',
-          'min-[1025px]:mx-0 min-[1025px]:h-full min-[1025px]:max-h-none min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px] min-[1025px]:!rounded-none',
-        )}
       >
-        <SheetHeader className="flex-row items-center justify-between gap-2 py-1 pl-5 pr-2 min-[1025px]:pt-3">
-          <SheetTitle className="text-[15px]">{target?.category ? 'Edit category' : 'New category'}</SheetTitle>
-          <SheetClose render={<Button variant="ghost" size="icon" className="text-muted-foreground" />}>
-            <XIcon className="size-[18px]" />
-            <span className="sr-only">Close</span>
-          </SheetClose>
-        </SheetHeader>
+        <SheetHeader title={target?.category ? 'Edit category' : 'New category'} />
         {target && <FormBody key={target.key} target={target} nameRef={nameRef} dirtyRef={dirtyRef} {...props} />}
       </SheetContent>
       {guard.dialog}
@@ -222,7 +210,7 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, onClo
       }}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <div className="min-h-0 flex-1 space-y-[18px] overflow-y-auto overscroll-contain px-5 pt-1.5 pb-5">
+      <div className="min-h-0 flex-1 space-y-[18px] overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-5">
         <KindStrip label="Kind" value={kind} onChange={changeKind} />
 
         {/* Name: the sheet's headline, beside the avatar it will have in lists */}
@@ -373,7 +361,7 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, onClo
       </div>
 
       {/* Footer: stays put while the fields scroll */}
-      <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+      <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
         {saved && (
           <Button
             type="button"

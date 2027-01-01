@@ -101,9 +101,9 @@ describe('tablet breakpoint contract', () => {
     expect(mobileTopBar).toContain('titleForPath(pathname)');
     // The date subtitle was removed from the mobile top bar
     expect(mobileTopBar).not.toContain('subtitleForPath');
-    expect(source('components/shell/NotificationsBell.tsx')).toContain('!rounded-t-[24px]');
+    expect(source('components/shell/NotificationsBell.tsx')).toContain('<SheetHeader title="Notifications"');
     expect(source('components/shell/NotificationsBell.tsx')).toContain('side="bottom"');
-    expect(source('components/shell/ProfileMenu.tsx')).toContain('!rounded-t-[24px]');
+    expect(source('components/shell/ProfileMenu.tsx')).toContain('<SheetHeader title="Account"');
     expect(source('components/shell/ProfileMenu.tsx')).toContain('side="bottom"');
 
     expect(header).toContain('h-[68px] shrink-0 items-center gap-4 pl-7 pr-6');
@@ -270,11 +270,10 @@ describe('tablet breakpoint contract', () => {
 
     expect(form).toContain("useIsMobile('(max-width: 1024px)'");
     expect(form).toContain("side={useBottomSheet ? 'bottom' : 'right'}");
-    expect(form).toContain('max-w-[560px]');
-    expect(form).toContain('max-h-[92dvh]');
-    expect(form).toContain('!rounded-t-[24px]');
+    // Size, corners and the X come from the shared sheet (tests/shared-look.test.ts)
+    expect(form).toContain('<SheetHeader title=');
     // One title for every new entry, a withdrawal included
-    expect(form).toContain("{editingTx ? 'Edit transaction' : 'New transaction'}");
+    expect(form).toContain("title={editingTx ? 'Edit transaction' : 'New transaction'}");
     // Type, date and category controls stay touch-sized on mobile/tablet, shrinking only at xl
     expect(form).toContain('h-10 xl:h-8');
     // Category pills are deliberately smaller; an invisible 6px above and below keeps the tap area at 44px
@@ -286,7 +285,6 @@ describe('tablet breakpoint contract', () => {
     expect(pills).toContain('[row, ids, value]');
     expect(source('components/finance/AmountField.tsx')).toContain('<Select');
     expect(form).toContain('<DatePicker');
-    expect(form).toContain('min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px]');
     // Amount first; the optional note comes after everything required
     expectBefore(form, 'id="tx-amount"', 'id="tx-description"');
     expectBefore(form, 'id="tx-description"', '<CategoryPills');
@@ -325,10 +323,8 @@ describe('tablet breakpoint contract', () => {
 
     expect(form).toContain("useIsMobile('(max-width: 1024px)'");
     expect(form).toContain("side={useBottomSheet ? 'bottom' : 'right'}");
-    expect(form).toContain('max-w-[560px]');
-    expect(form).toContain('max-h-[92dvh]');
-    expect(form).toContain('!rounded-t-[24px]');
-    expect(form).toContain('min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px]');
+    // Size, corners and the X come from the shared sheet (tests/shared-look.test.ts)
+    expect(form).toContain('<SheetHeader title=');
     expectBefore(form, '<AmountField', '<CategoryPills');
     expectBefore(form, '<CategoryPills', 'label="Repeats every"');
     expectBefore(form, 'label="Repeats every"', 'label="Installment plan"');

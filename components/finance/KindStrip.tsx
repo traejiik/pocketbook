@@ -1,5 +1,6 @@
 'use client';
 
+import { PICKER_OFF, PICKER_OPTION, PICKER_TRACK } from '@/components/ui/picker';
 import { cn } from '@/lib/utils';
 import type { CategoryKindName } from '@/lib/transactions/type';
 
@@ -23,7 +24,7 @@ export function KindStrip({ label, value, onChange }: {
   onChange: (kind: CategoryKindName) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-3 gap-[3px] rounded-[11px] bg-secondary p-[3px]">
+    <div role="group" aria-label={label} className={cn(PICKER_TRACK, 'grid grid-cols-3')}>
       {KINDS.map((k) => (
         <button
           key={k.value}
@@ -31,10 +32,11 @@ export function KindStrip({ label, value, onChange }: {
           aria-pressed={value === k.value}
           onClick={() => onChange(k.value)}
           className={cn(
-            'h-10 xl:h-8 text-[13px] font-medium rounded-[8px] transition-colors flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+            PICKER_OPTION,
+            'h-10 xl:h-8 text-[13px] font-medium flex items-center justify-center gap-1.5',
             value === k.value
               ? `bg-card shadow-pb-1 ${KIND_TEXT[k.value]}`
-              : 'text-muted-foreground hover:text-foreground',
+              : PICKER_OFF,
           )}
         >
           <span className={cn('w-1.5 h-1.5 rounded-full', k.dot)} />

@@ -15,10 +15,6 @@ function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
   return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
 }
 
-function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
-  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
-}
-
 function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
   return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
 }
@@ -28,7 +24,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
     <SheetPrimitive.Backdrop
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-background/95 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-150 data-swiping:duration-0 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
+        "fixed inset-0 z-50 bg-foreground/38 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-150 dark:bg-background/62 data-swiping:duration-0 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
         className
       )}
       {...props}
@@ -37,9 +33,12 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
 }
 
 /**
- * A panel from any edge. From the bottom it carries a grab bar and can be dragged down
- * to close; the other sides ignore swipes. All sides share one tree, so turning a
- * tablet past 1024px moves the sheet without losing what was typed in it.
+ * A panel from the right, or from the bottom on phones and tablets. It owns the frame:
+ * size, corners, grab bar and, through `SheetHeader`, the title row and the X.
+ *
+ * From the bottom it can be dragged down to close; from the right it ignores swipes.
+ * Both share one tree, so turning a tablet past 1024px moves the sheet without losing
+ * what was typed in it.
  *
  * Touch drags work anywhere the content is scrolled to its top. A mouse only drags the
  * grab bar, so text stays selectable. Put `data-base-ui-swipe-ignore` on anything inside
@@ -49,12 +48,8 @@ function SheetContent({
   className,
   children,
   side = "right",
-  showCloseButton = true,
   ...props
-}: SheetPrimitive.Popup.Props & {
-  side?: "top" | "right" | "bottom" | "left"
-  showCloseButton?: boolean
-}) {
+}: SheetPrimitive.Popup.Props & { side?: "right" | "bottom" }) {
   const draggable = side === "bottom"
   return (
     <SheetPortal>
@@ -67,48 +62,76 @@ function SheetContent({
           data-slot="sheet-content"
           data-side={side}
           className={cn(
-            "fixed z-50 flex flex-col gap-4 bg-card bg-clip-padding text-sm text-foreground border-border shadow-lg will-change-transform transition-transform duration-[250ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:duration-[200ms] data-ending-style:ease-[cubic-bezier(0.4,0,1,1)] data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:border-t data-[side=bottom]:rounded-t-2xl data-[side=bottom]:[transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[side=bottom]:shadow-[0_3rem_0_hsl(var(--card))] data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-starting-style:translate-y-full data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-full data-[side=top]:data-starting-style:-translate-y-full sm:data-[side=left]:max-w-sm sm:data-[side=right]:max-w-sm",
+            "group/sheet fixed z-50 flex flex-col overflow-hidden bg-card text-sm text-foreground shadow-lg will-change-transform transition-transform duration-[250ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:duration-[200ms] data-ending-style:ease-[cubic-bezier(0.4,0,1,1)]",
+            "data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:mx-auto data-[side=bottom]:w-full data-[side=bottom]:max-w-[560px] data-[side=bottom]:max-h-[86dvh] data-[side=bottom]:rounded-t-[28px] data-[side=bottom]:[transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[side=bottom]:shadow-[0_3rem_0_hsl(var(--card))] data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-starting-style:translate-y-full",
+            "data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-[420px] data-[side=right]:max-w-full data-[side=right]:rounded-l-[28px] data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full",
             className
           )}
           {...props}
         >
           {draggable && (
-            <div aria-hidden className="flex shrink-0 cursor-grab justify-center pt-2.5 pb-1 active:cursor-grabbing">
+            <div aria-hidden className="flex shrink-0 cursor-grab justify-center pt-3 pb-3.5 active:cursor-grabbing">
               <div className="h-1.5 w-10 rounded-full bg-border" />
             </div>
           )}
-          <SheetPrimitive.Content className="contents">
-            {children}
-            {showCloseButton && (
-              <SheetPrimitive.Close
-                data-slot="sheet-close"
-                render={
-                  <Button
-                    variant="ghost"
-                    className="absolute top-3 right-3"
-                    size="icon"
-                  />
-                }
-              >
-                <XIcon
-                />
-                <span className="sr-only">Close</span>
-              </SheetPrimitive.Close>
-            )}
-          </SheetPrimitive.Content>
+          <SheetPrimitive.Content className="contents">{children}</SheetPrimitive.Content>
         </SheetPrimitive.Popup>
       </SheetPrimitive.Viewport>
     </SheetPortal>
   )
 }
 
-function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
+/**
+ * The title row: a title, one small line under it, and the X. Every sheet has exactly
+ * one. `children` is a full-width row below.
+ */
+function SheetHeader({
+  title,
+  description,
+  children,
+}: {
+  title: string
+  description?: React.ReactNode
+  children?: React.ReactNode
+}) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn("flex flex-col gap-0.5 p-4", className)}
-      {...props}
-    />
+      className="shrink-0 px-5 pb-2 group-data-[side=right]/sheet:px-6 group-data-[side=right]/sheet:pt-5"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <SheetPrimitive.Title
+            data-slot="sheet-title"
+            className="text-[18px] leading-[26px] font-semibold tracking-[-0.015em]"
+          >
+            {title}
+          </SheetPrimitive.Title>
+          {description && (
+            <SheetPrimitive.Description
+              data-slot="sheet-description"
+              className="truncate text-[12.5px] leading-[18px] text-muted-foreground"
+            >
+              {description}
+            </SheetPrimitive.Description>
+          )}
+        </div>
+        <SheetPrimitive.Close
+          data-slot="sheet-close"
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              className="-mt-1 -mr-2 bg-foreground/6 hover:bg-foreground/11 dark:hover:bg-foreground/11"
+            />
+          }
+        >
+          <XIcon className="size-[18px]" />
+          <span className="sr-only">Close</span>
+        </SheetPrimitive.Close>
+      </div>
+      {children}
+    </div>
   )
 }
 
@@ -116,45 +139,10 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-footer"
-      className={cn("mt-auto flex flex-col gap-2 p-4", className)}
+      className={cn("mt-auto flex shrink-0 flex-col gap-2 p-4", className)}
       {...props}
     />
   )
 }
 
-function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
-  return (
-    <SheetPrimitive.Title
-      data-slot="sheet-title"
-      className={cn(
-        "font-heading text-base font-medium text-foreground",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-function SheetDescription({
-  className,
-  ...props
-}: SheetPrimitive.Description.Props) {
-  return (
-    <SheetPrimitive.Description
-      data-slot="sheet-description"
-      className={cn("text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
-export {
-  Sheet,
-  SheetTrigger,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetFooter,
-  SheetTitle,
-  SheetDescription,
-}
+export { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetFooter }

@@ -95,3 +95,54 @@ describe('places that use the button', () => {
     expect(own).toEqual([]);
   });
 });
+
+const PICKERS = [
+  'components/ui/segmented.tsx',
+  'components/ui/stepper.tsx',
+  'components/finance/KindStrip.tsx',
+  'components/shell/ProfileMenu.tsx',
+  'components/transactions/TransactionForm.tsx',
+  'components/recurring/RecurringForm.tsx',
+];
+
+describe('pickers', () => {
+  it.each(PICKERS)('%s uses the one picker style', (file) => {
+    expect(source(file)).toMatch(/from ['"]@\/components\/ui\/picker['"]/);
+    expect(source(file)).not.toMatch(/bg-secondary(?:\/80)?[^'"]*p-\[3px\]|p-\[3px\][^'"]*bg-secondary/);
+  });
+
+  it('the sliding mark is as round as its options', () => {
+    expect(source('components/ui/segmented.tsx')).not.toMatch(/rounded-\[(8|9|10|12)px\]/);
+  });
+});
+
+const SHEETS = [
+  ...FORMS,
+  'components/import/ImportReviewSheet.tsx',
+  'components/shell/NotificationsBell.tsx',
+  'components/shell/ProfileMenu.tsx',
+];
+
+describe('sheets', () => {
+  const sheet = source('components/ui/sheet.tsx');
+
+  it('the shared sheet owns the frame', () => {
+    for (const part of ['max-w-[560px]', 'max-h-[86dvh]', 'rounded-t-[28px]', 'w-[420px]', 'rounded-l-[28px]']) {
+      expect(sheet).toContain(part);
+    }
+    expect(sheet).not.toContain('border-border');
+  });
+
+  it.each(SHEETS)('%s has no frame of its own', (file) => {
+    expect(source(file)).toContain('<SheetHeader title=');
+    expect(source(file)).not.toMatch(/rounded-t-\[24px\]|max-w-\[402px\]|92dvh|<SheetTitle|<SheetClose/);
+  });
+
+  it('the title row and the footer never scroll away', () => {
+    expect(sheet.slice(sheet.indexOf('function SheetHeader'))).toContain('shrink-0');
+    for (const file of FORMS) {
+      expect(source(file)).toMatch(/min-h-0 flex-1 [^"]*overflow-y-auto/);
+      expect(source(file)).toMatch(/Footer: stays put[^\n]*\n\s*<div className="flex shrink-0/);
+    }
+  });
+});

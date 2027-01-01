@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Trash2, Wand2, XIcon } from 'lucide-react';
+import { Trash2, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { notify } from '@/lib/ui-notify';
 
@@ -17,6 +17,7 @@ import { dayKeyOf, fmtAnchor, fmtDate, todayIso } from '@/lib/format';
 import { hasUnsavedInput } from '@/lib/forms/unsaved';
 import { addCycles, parseDateOnly, formatDateOnly, type Cadence } from '@/lib/recurring/dates';
 import { Button } from '@/components/ui/button';
+import { PICKER_OFF, PICKER_ON, PICKER_OPTION, PICKER_TRACK } from '@/components/ui/picker';
 import { useDiscardGuard } from '@/components/ui/discard-guard';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,8 +27,6 @@ import {
   Sheet,
   SheetContent,
   SheetHeader,
-  SheetTitle,
-  SheetClose,
 } from '@/components/ui/sheet';
 import {
   Dialog,
@@ -391,23 +390,11 @@ export function TransactionForm({
       <Sheet open={open} onOpenChange={guard.onOpenChange}>
         <SheetContent
           side={useBottomSheet ? 'bottom' : 'right'}
-          showCloseButton={false}
           // A new entry on desktop starts at the amount. On touch that would throw the
           // keyboard over the sheet, so focus stays where it lands by default.
           initialFocus={useBottomSheet || editingTx ? undefined : amountRef}
-          className={cn(
-            'w-full mx-auto flex flex-col gap-0 p-0 overflow-hidden',
-            'max-h-[92dvh] max-w-[560px] !rounded-t-[24px]',
-            'min-[1025px]:mx-0 min-[1025px]:h-full min-[1025px]:max-h-none min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px] min-[1025px]:!rounded-none',
-          )}
         >
-          <SheetHeader className="flex-row items-center justify-between gap-2 py-1 pl-5 pr-2 min-[1025px]:pt-3">
-            <SheetTitle className="text-[15px]">{editingTx ? 'Edit transaction' : 'New transaction'}</SheetTitle>
-            <SheetClose render={<Button variant="ghost" size="icon" className="text-muted-foreground" />}>
-              <XIcon className="size-[18px]" />
-              <span className="sr-only">Close</span>
-            </SheetClose>
-          </SheetHeader>
+          <SheetHeader title={editingTx ? 'Edit transaction' : 'New transaction'} />
 
           {/* ⌘↵ handled via onKeyDown on the form element */}
           <form
@@ -420,7 +407,7 @@ export function TransactionForm({
             }}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 pt-1.5 pb-4 xl:space-y-4">
+            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4 xl:space-y-4">
 
               {/* Type, and which way savings move */}
               <div className="space-y-1.5">
@@ -511,7 +498,7 @@ export function TransactionForm({
               </div>
 
               {/* Date: most entries are today's or yesterday's, one tap each */}
-              <div role="group" aria-label="Date" className="grid grid-cols-[1fr_1fr_1.35fr] gap-[3px] rounded-[11px] bg-secondary p-[3px]">
+              <div role="group" aria-label="Date" className={cn(PICKER_TRACK, 'grid grid-cols-[1fr_1fr_1.35fr]')}>
                 {[{ label: 'Today', value: today }, { label: 'Yesterday', value: yesterday }].map(d => (
                   <button
                     key={d.value}
@@ -519,8 +506,9 @@ export function TransactionForm({
                     aria-pressed={dateVal === d.value}
                     onClick={() => setValue('date', d.value)}
                     className={cn(
-                      'h-10 xl:h-8 text-[13px] rounded-[8px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-                      dateVal === d.value ? 'bg-card text-foreground shadow-pb-1' : 'text-muted-foreground hover:text-foreground',
+                      PICKER_OPTION,
+                      'h-10 xl:h-8 text-[13px]',
+                      dateVal === d.value ? PICKER_ON : PICKER_OFF,
                     )}
                   >
                     {d.label}
@@ -532,8 +520,9 @@ export function TransactionForm({
                   onChange={v => setValue('date', v)}
                   display={otherDay ? undefined : 'Pick a date'}
                   className={cn(
-                    'h-10 xl:h-8 justify-center rounded-[8px] border-0 px-2 text-[13px] sm:text-[13px]',
-                    otherDay ? 'bg-card dark:bg-card shadow-pb-1' : 'bg-transparent dark:bg-transparent text-muted-foreground hover:text-foreground',
+                    PICKER_OPTION,
+                    'h-10 xl:h-8 justify-center border-0 px-2 text-[13px] sm:text-[13px]',
+                    otherDay ? cn(PICKER_ON, 'dark:bg-card') : cn(PICKER_OFF, 'bg-transparent dark:bg-transparent'),
                   )}
                 />
               </div>
@@ -609,7 +598,7 @@ export function TransactionForm({
             </div>
 
             {/* Footer: stays put while the fields scroll */}
-            <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+            <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
               {editingTx && (
                 <Button
                   type="button"
