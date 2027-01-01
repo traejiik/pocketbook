@@ -50,6 +50,16 @@ describe('StatementTop', () => {
     expect(text(top({ missing: 1 }))).toContain('27 transactions · 1 without a rate')
   })
 
+  it('puts the figure and the trend on the same three lines', () => {
+    const html = top()
+    const cell = (pattern: RegExp) => html.match(pattern)?.[1] ?? ''
+    expect(cell(/<div class="([^"]*)">Net<\/div>/)).toContain('row-start-2')
+    expect(cell(/<div class="([^"]*)">Net Trend<\/div>/)).toContain('row-start-2')
+    // The chart has no text, so its baseline is its bottom edge, and the figure's digits stand on it.
+    expect(html.match(/<div class="[^"]*row-start-3[^"]*self-baseline[^"]*"/g)).toHaveLength(2)
+    expect(html.match(/<div class="[^"]*row-start-4[^"]*"/g)).toHaveLength(2)
+  })
+
   it('tells the trend in words', () => {
     expect(top()).toContain(
       'role="img" aria-label="Net through December, ending at +298 393 Ft. Highest +800 000 Ft, lowest −10 500 Ft."',
