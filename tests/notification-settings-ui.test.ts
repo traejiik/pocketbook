@@ -1,10 +1,16 @@
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/server-actions/notifications', () => ({ setNotificationSwitch: vi.fn() }))
+
+import { NotificationSettings } from '@/app/(app)/settings/NotificationSettings'
+import { NOTIFICATION_EVENT_KEYS, type NotificationEventKey } from '@/lib/notifications/types'
 
 const source = readFileSync(
-  join(process.cwd(), 'app/(app)/settings/NotificationSettings.tsx'),
+  join(process.cwd(), 'app/(app)/settings/WebhookSettings.tsx'),
   'utf8',
 )
 
@@ -45,20 +51,18 @@ describe('notification settings webhook field', () => {
     expect(webhookBlock).toContain('autoComplete="off"')
     expect(webhookBlock).toContain('autoCapitalize="none"')
     expect(webhookBlock).toContain('spellCheck={false}')
-    expect(webhookBlock).toContain('placeholder="https://discord.com/api/webhooks/123456789/token"')
+    expect(webhookBlock).toContain('placeholder="https://discord.com/api/webhooks/…"')
     expect(source).toContain("setWebhookUrl(result.settings.webhookUrl ?? '')")
   })
 
   it('describes the webhook field with its privacy helper', () => {
     const webhookBlock = sourceBetween('id="discord-webhook"', 'id="discord-username"')
 
-    expect(webhookBlock).toContain('aria-describedby="discord-webhook-help"')
-    expect(webhookBlock).toContain('id="discord-webhook-help"')
-    expect(webhookBlock).toContain('This URL can post to your Discord channel. Keep it private.')
+    expect(webhookBlock).toContain('hint="Anyone with this URL can post to your channel, so keep it private."')
   })
 
   it('uses a generic transport error without masking action validation errors', () => {
-    expect(source).toContain("toast.error('Could not save notification settings. Try again.')")
+    expect(source).toContain("notify.error('Could not save notification settings. Try again.')")
     expect(source).not.toContain('Check the webhook and avatar URLs, then try again.')
   })
 })
@@ -82,8 +86,8 @@ describe('notification settings verification behaviour', () => {
       '    })\n  }',
     )
     const footerBlock = sourceBetween(
-      '<div className="flex flex-wrap items-center justify-between',
-      '</section>',
+      '<SettingsButtons\n',
+      '</SettingsButtons>',
     )
 
     expectInOrder(sendTestBlock, [
@@ -97,7 +101,7 @@ describe('notification settings verification behaviour', () => {
     expect(sendTestBlock).toContain('avatarUrl: settings.avatarUrl,')
     expectInOrder(failedTestBlock, [
       'setTransientVerification(null)',
-      'toast.error(result.error)',
+      'notify.error(result.error)',
       'return',
     ])
     expectInOrder(successfulTestBlock, [
@@ -107,23 +111,20 @@ describe('notification settings verification behaviour', () => {
       'expiresAt: result.expiresAt,',
       'parseFreshNotificationExpiry(testedVerification.expiresAt, Date.now()) === null',
       'setTransientVerification(null)',
-      "toast.error('Could not send test notification. Try again.')",
+      "notify.error('Could not send test notification. Try again.')",
       'return',
       'setTransientVerification(testedVerification)',
-      "toast.success('Test notification sent. Settings can now be saved.')",
+      "notify.success('Test sent')",
     ])
     expectInOrder(caughtTestBlock, [
       'setTransientVerification(null)',
-      "toast.error('Could not send test notification. Try again.')",
+      "notify.error('Could not send test notification. Try again.')",
     ])
     expect(footerBlock).not.toContain('!settings.configured')
     expect(footerBlock).toContain(
       'disabled={isPending || !webhookUrl.trim() || !settings.username.trim()}',
     )
     expect(footerBlock).toContain('disabled={isPending || !canSave}')
-    expect(footerBlock).toContain(
-      "title={!canSave ? 'Send a successful test before saving this identity.' : undefined}",
-    )
   })
 
   it('trusts only an initially verified persisted identity or an unexpired matching receipt', () => {
@@ -172,110 +173,18 @@ describe('notification settings verification behaviour', () => {
     expect(transientMatchesBlock).not.toContain('Date.now()')
     expect(source).not.toContain('eslint-disable-next-line react-hooks/purity')
     expect(canSaveBlock).toContain(
-      'const canSave = persistedIdentityKey === currentIdentityKey || transientMatches',
+      'const canSave = transientMatches && persistedIdentityKey !== currentIdentityKey',
     )
   })
 
-  it('keeps the established notification layout and labels without verification chrome', () => {
-    const presetBlock = sourceBetween(
-      'const EVENT_OPTIONS: Array<{',
-      '\n]\n\nexport function NotificationSettings',
-    )
-    const jsxBlock = sourceBetween(
-      '  return (\n    <section id="notifications">',
-      '\n  )\n}',
-    )
-
-    // Intentionally locks all returned Notifications markup, classes, copy, and hierarchy.
-    // Update this fingerprint only when a layout change has been explicitly approved.
-    expect(createHash('sha256').update(jsxBlock).digest('hex')).toBe(
-      '97310257f2e96331c859fc99ad6ee81f939e338c44e0699fdd72141fb3b16c64',
-    )
-
-    expect(jsxBlock).toContain('<section id="notifications">')
-    expect(jsxBlock).toContain('className="mb-3 flex items-center gap-2"')
-    expect(jsxBlock).toContain('className="calm-card overflow-hidden"')
-    expect(jsxBlock).toContain('className="space-y-5 p-6"')
-    expect(jsxBlock).toContain('className="grid gap-4 md:grid-cols-2"')
-    expect(jsxBlock).toContain('className="grid gap-4 md:grid-cols-[minmax(0,1fr)_280px]"')
-    expect(jsxBlock).toContain('className="border-t border-border px-6 py-5"')
-    expect(jsxBlock).toContain('className="divide-y divide-border"')
-    expect(jsxBlock).toContain(
-      'className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-secondary/20 px-6 py-4"',
-    )
-
-    expect(jsxBlock).toContain('Discord webhook URL')
-    expect(jsxBlock).toContain('Discord preview')
-    expect(jsxBlock).toContain('Message presets')
-    expect(jsxBlock).toContain('Send test')
-    expect(jsxBlock).toContain('Save settings')
-    expect(jsxBlock).toContain('aria-label="Enable Discord notifications"')
-    expect(jsxBlock).toContain('{EVENT_OPTIONS.map((event) => (')
-    expect(jsxBlock).toContain('checked={settings.events[event.key]}')
-    expect(jsxBlock.match(/<Input\b/g) ?? []).toHaveLength(3)
-    expect(jsxBlock.match(/<Label\b/g) ?? []).toHaveLength(3)
-    expect(jsxBlock.match(/<Switch\b/g) ?? []).toHaveLength(2)
-    expect(jsxBlock.match(/<Button\b/g) ?? []).toHaveLength(3)
-    expect(jsxBlock.match(/<p\b/g) ?? []).toHaveLength(2)
-    expect(source.match(/^\s*\{ key: '/gm) ?? []).toHaveLength(6)
-
-    for (const [label, preview] of [
-      ['System alerts', 'Pocketbook stopped unexpectedly'],
-      ['Scheduled-job failures', 'FX sync failed · next retry in 15 minutes'],
-      ['Recurring activity', 'Logged 3 recurring transactions'],
-      ['Monthly insight ready', 'July 2026 · llama3.1:8b'],
-      ['Backup completed', 'pocketbook-20260819-023000.dump · 14 kept'],
-      ['Backup failed', 'Database connection unavailable'],
-    ] as const) {
-      expect(presetBlock).toContain(`label: '${label}', preview: '${preview}'`)
-    }
-
-    for (const forbidden of [
-      'type="file"',
-      'Upload',
-      'upload',
-      'accept="image',
-      'ImgBB',
-      'imgbb',
-      '<Badge',
-      'status-pill',
-      'rounded-full px-',
-      'role="status"',
-      'helper-row',
-      'Test required',
-      'Verified just now',
-      'Verification status',
-      'Test passed',
-      'Test succeeded',
-      'settings.status',
-      'identityVerified',
-      'verifiedAt',
-      '<a ',
-      'href=',
-    ]) {
-      expect(jsxBlock).not.toContain(forbidden)
-    }
-    expect(source).not.toContain("from '@/components/ui/badge'")
-  })
-
-  it('invalidates transient proof only when an identity field changes', () => {
-    const masterSwitchBlock = sourceBetween(
-      'aria-label="Enable Discord notifications"',
-      '<div className="grid gap-4 md:grid-cols-2">',
-    )
+  it('drops the proof when any part of the identity changes', () => {
     const webhookBlock = sourceBetween('id="discord-webhook"', 'id="discord-username"')
     const usernameBlock = sourceBetween('id="discord-username"', 'id="discord-avatar"')
-    const avatarBlock = sourceBetween('id="discord-avatar"', 'Discord preview')
-    const eventSwitchesBlock = sourceBetween(
-      '{EVENT_OPTIONS.map((event) => (',
-      '<div className="flex flex-wrap items-center justify-between',
-    )
+    const avatarBlock = sourceBetween('id="discord-avatar"', 'Pocketbook notifications connected')
 
     expect(webhookBlock).toContain('setTransientVerification(null)')
     expect(usernameBlock).toContain('setTransientVerification(null)')
     expect(avatarBlock).toContain('setTransientVerification(null)')
-    expect(masterSwitchBlock).not.toContain('setTransientVerification')
-    expect(eventSwitchesBlock).not.toContain('setTransientVerification')
   })
 
   it('expires transient proof and forwards only a receipt matching the current identity', () => {
@@ -313,7 +222,7 @@ describe('notification settings verification behaviour', () => {
       'Date.now()',
       'if (!verification.canSave) {',
       'setTransientVerification(null)',
-      'toast.error(VERIFICATION_REQUIRED_ERROR)',
+      'notify.error(VERIFICATION_REQUIRED_ERROR)',
       'return',
       'const matchingReceipt = verification.matchingReceipt',
     ])
@@ -339,7 +248,7 @@ describe('notification settings verification behaviour', () => {
     expectInOrder(failedSaveBlock, [
       "result.error.startsWith('Send a successful test')",
       'setTransientVerification(null)',
-      'toast.error(result.error)',
+      'notify.error(result.error)',
       'return',
     ])
     expectInOrder(successfulSaveBlock, [
@@ -351,7 +260,7 @@ describe('notification settings verification behaviour', () => {
       'avatarUrl: result.settings.avatarUrl,',
       'setPersistedIdentityKey(result.settings.identityVerified ? returnedIdentityKey : null)',
       'setTransientVerification(null)',
-      "toast.success('Notification settings saved')",
+      "notify.success('Notification settings saved')",
     ])
   })
 
@@ -364,7 +273,43 @@ describe('notification settings verification behaviour', () => {
       "setWebhookUrl('')",
       'setPersistedIdentityKey(null)',
       'setTransientVerification(null)',
-      "toast.success('Discord disconnected')",
+      "notify.success('Discord disconnected')",
     ])
+  })
+})
+
+describe('the Notifications page', () => {
+  const events = Object.fromEntries(NOTIFICATION_EVENT_KEYS.map((key) => [key, true])) as Record<NotificationEventKey, boolean>
+  const render = (over: Partial<Parameters<typeof NotificationSettings>[0]> = {}) =>
+    renderToStaticMarkup(h(NotificationSettings, { enabled: true, events, username: 'Ledger', configured: true, tested: true, ...over }))
+
+  it('lists what it can send, what went wrong first', () => {
+    expectInOrder(render(), [
+      'Send to Discord', 'Webhook and sender', 'Ledger',
+      'When something goes wrong', 'System alerts', 'Failed jobs', 'Backup failed',
+      'When something is done', 'Recurring logged', 'Insight ready', 'Backup done',
+    ])
+  })
+
+  it('has one named switch per message, and one for Discord', () => {
+    const html = render()
+    expect(html.match(/role="switch"/g)).toHaveLength(7)
+    for (const key of NOTIFICATION_EVENT_KEYS) expect(html).toContain(`for="event-${key}"`)
+  })
+
+  it('dims the messages while Discord is off', () => {
+    expect(render({ enabled: false }).match(/<section inert/g)).toHaveLength(2)
+    expect(render()).not.toContain('<section inert')
+  })
+
+  it('cannot be turned on without a tested webhook, and says why', () => {
+    for (const [over, why] of [
+      [{ configured: false, tested: false }, 'Connect a webhook first'],
+      [{ tested: false }, 'Send a test first'],
+    ] as const) {
+      const html = render({ enabled: false, ...over })
+      expect(html).toContain(why)
+      expect(html).toMatch(/aria-disabled="true"|data-disabled/)
+    }
   })
 })

@@ -2,16 +2,16 @@
 
 import { useState, useTransition } from 'react';
 import { RadioRow, SettingsCard } from '@/components/settings/rows';
+import { useBackTo } from '@/components/settings/use-back-to';
 import { QuestionCard } from '@/components/ui/question-panel';
 import { MAIN_CURRENCIES } from '@/lib/settings/currencies';
 import { notify } from '@/lib/ui-notify';
 import { setAnchorCurrency } from '@/server-actions/settings';
-import { useBackToMoney } from './use-back-to-money';
 
 export function MainCurrency({ anchor }: { anchor: string }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const backToMoney = useBackToMoney();
+  const backToMoney = useBackTo('/settings/money');
 
   const switchTo = (code: string) => startTransition(async () => {
     try {

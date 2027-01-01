@@ -51,7 +51,7 @@ function Names({ displayName, instanceName }: { displayName: string; instanceNam
           <SettingsField id="owner-instance-name" label="Instance name" name="instanceName" autoComplete="off" maxLength={80}
             value={instance} onChange={(e) => setInstance(e.target.value)} readOnly={pending} />
         </div>
-        {error && <CardNote role="alert" className="py-2 text-[13.5px] leading-5 text-destructive">{error}</CardNote>}
+        {error && <CardNote role="alert" className="text-destructive">{error}</CardNote>}
         <SettingsButtons><Button type="submit" disabled={pending || !dirty}>Save names</Button></SettingsButtons>
       </form>
     </SettingsCard>
@@ -94,7 +94,7 @@ function Password() {
             value={repeat} onChange={(e) => setRepeat(e.target.value)} readOnly={pending}
             error={repeat && differs ? 'The two passwords are different.' : undefined} />
         </div>
-        {error && <CardNote role="alert" className="py-2 text-[13.5px] leading-5 text-destructive">{error}</CardNote>}
+        {error && <CardNote role="alert" className="text-destructive">{error}</CardNote>}
         <SettingsButtons>
           <Button type="submit" disabled={pending || !current || next.length < passwordMinLength || next !== repeat}>Update password</Button>
         </SettingsButtons>

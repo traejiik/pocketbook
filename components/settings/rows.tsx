@@ -1,17 +1,18 @@
 'use client'
 
-import type { ComponentProps, ReactNode } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
+import { notify } from '@/lib/ui-notify'
 import { cn } from '@/lib/utils'
 
 // What every Settings page is built from. Rows draw the line above themselves, and
 // only under another row, so a field or a note after them needs nothing.
-const ROW = 'flex min-h-[60px] w-full items-center gap-3 border-border/60 py-2 text-left [[data-row]+&]:border-t'
+export const SETTINGS_ROW = 'flex min-h-[60px] w-full items-center gap-3 border-border/60 py-2 text-left [[data-row]+&]:border-t'
 
 /** One card. `dim` is for the cards around an open question. */
 export function SettingsCard({ title, dim = false, className, children }: {
@@ -50,7 +51,7 @@ export function LinkRow({ href, label, sub, value }: { href: string; label: stri
       data-row
       href={href}
       transitionTypes={['section-forward']}
-      className={cn(ROW, 'group/row rounded-[4px] outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60')}
+      className={cn(SETTINGS_ROW, 'group/row rounded-[4px] outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60')}
     >
       <RowText label={label} sub={sub} />
       {value !== undefined && <span className={VALUE}>{value}</span>}
@@ -61,7 +62,7 @@ export function LinkRow({ href, label, sub, value }: { href: string; label: stri
 
 export function InfoRow({ label, sub, value, tone }: { label: string; sub?: ReactNode; value: ReactNode; tone?: 'danger' }) {
   return (
-    <div data-row className={ROW}>
+    <div data-row className={SETTINGS_ROW}>
       <RowText label={label} sub={sub} />
       <span className={cn(VALUE, tone === 'danger' && 'text-destructive')}>{value}</span>
     </div>
@@ -77,7 +78,7 @@ export function SwitchRow({ id, label, sub, checked, disabled = false, onChange 
   onChange: (on: boolean) => void
 }) {
   return (
-    <div data-row className={ROW}>
+    <div data-row className={SETTINGS_ROW}>
       <RowText id={id} htmlFor={id} label={label} sub={sub} />
       <Switch id={id} size="lg" aria-describedby={sub ? `${id}-sub` : undefined} checked={checked} disabled={disabled} onCheckedChange={onChange} />
     </div>
@@ -94,7 +95,7 @@ export function PickRow<T extends string>({ label, options, value, disabled, sta
   onChange: (value: T) => void
 }) {
   return (
-    <div data-row className={cn(ROW, stack && 'max-md:flex-col max-md:items-stretch')}>
+    <div data-row className={cn(SETTINGS_ROW, stack && 'max-md:flex-col max-md:items-stretch')}>
       <RowText label={label} />
       <Segmented label={label} size="lg" options={options} value={value} disabled={disabled} onChange={onChange} className={stack ? 'max-md:flex max-md:[&>button]:flex-1' : undefined} />
     </div>
@@ -113,7 +114,7 @@ export function ActionRow({ id, label, sub, action, pending = false, disabled = 
   tone?: 'plain' | 'danger'
 }) {
   return (
-    <div data-row className={ROW}>
+    <div data-row className={SETTINGS_ROW}>
       <RowText id={id} label={label} sub={sub} tone={tone === 'danger' ? 'danger' : undefined} />
       <Button
         id={id}
@@ -167,7 +168,7 @@ export function RadioRow({ name, value, label, sub, checked, disabled, onChange 
   onChange: (value: string) => void
 }) {
   return (
-    <label data-row className={cn(ROW, 'cursor-pointer rounded-[4px] has-focus-visible:ring-2 has-focus-visible:ring-ring/60')}>
+    <label data-row className={cn(SETTINGS_ROW, 'cursor-pointer rounded-[4px] has-focus-visible:ring-2 has-focus-visible:ring-ring/60')}>
       <input id={`${name}-${value}`} type="radio" name={name} value={value} checked={checked} disabled={disabled} onChange={() => onChange(value)} className="peer sr-only" />
       <span aria-hidden="true" className="flex size-[22px] shrink-0 items-center justify-center rounded-full border-2 border-foreground/40 after:size-3 after:rounded-full peer-checked:after:bg-primary" />
       <RowText label={label} sub={sub} />
@@ -175,8 +176,30 @@ export function RadioRow({ name, value, label, sub, checked, disabled, onChange 
   )
 }
 
-export function CardNote({ children, ...props }: ComponentProps<'p'>) {
-  return <p className="tabular py-2 text-[13.5px] leading-5 text-pretty text-muted-foreground" {...props}>{children}</p>
+export function CardNote({ className, ...props }: ComponentProps<'p'>) {
+  return <p className={cn('tabular py-2 text-[13.5px] leading-5 text-pretty text-muted-foreground', className)} {...props} />
+}
+
+/** Something to copy out of the app, whole. `label` names it above. */
+export function CopyRow({ label, value, copyLabel }: { label: string; value: string; copyLabel: string }) {
+  const [copied, setCopied] = useState(false)
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(true)
+    } catch {
+      notify.error('Copy failed. Select it and copy it by hand.')
+    }
+  }
+  return (
+    <div data-row className={SETTINGS_ROW}>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] leading-[18px] text-muted-foreground">{label}</span>
+        <code className="mono block text-[13.5px] leading-5 break-all select-all">{value}</code>
+      </span>
+      <Button type="button" variant="secondary" aria-label={`${copied ? 'Copied' : 'Copy'} ${copyLabel}`} onClick={copy}>{copied ? 'Copied' : 'Copy'}</Button>
+    </div>
+  )
 }
 
 /** A card's buttons, on the right. `left` is the one that takes something away. */

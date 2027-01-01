@@ -307,10 +307,13 @@ export async function clearAllData(): Promise<void> {
   // Irreversible and operator-initiated, so it is logged with the row counts it
   // destroyed — the only record that the data was wiped on purpose.
   const timer = log.start('clear all data');
-  const insights = await prisma.aiInsight.deleteMany();
-  const transactions = await prisma.transaction.deleteMany();
-  const rules = await prisma.recurringRule.deleteMany();
-  const categories = await prisma.category.deleteMany();
+  // All or nothing, so a failure never leaves half a ledger.
+  const [insights, transactions, rules, categories] = await prisma.$transaction([
+    prisma.aiInsight.deleteMany(),
+    prisma.transaction.deleteMany(),
+    prisma.recurringRule.deleteMany(),
+    prisma.category.deleteMany(),
+  ]);
   timer.ok({
     insights: insights.count,
     transactions: transactions.count,

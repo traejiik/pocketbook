@@ -65,9 +65,9 @@ describe('Money', () => {
 
 describe('the question about a currency', () => {
   it.each([
-    ['EUR', 'HUF', 'Recurring rules in EUR drop out of your totals until you add it again. Past transactions keep their value.'],
+    ['EUR', 'HUF', 'Recurring rules and new payments in EUR drop out of your totals until you add it again. Past transactions keep their value.'],
     ['CHF', 'HUF', 'Past transactions keep their value.'],
-    ['EUR', 'EUR', 'Recurring rules in EUR drop out of your totals until you add it again. Past transactions keep their value. Your starting balance is in EUR, so your balance can’t be worked out until then.'],
+    ['EUR', 'EUR', 'Recurring rules and new payments in EUR drop out of your totals until you add it again. Past transactions keep their value. Your starting balance is in EUR, so your balance can’t be worked out until then.'],
   ])('%s with a starting balance in %s', (code, opening, text) => {
     expect(stopTrackingText(code, opening)).toBe(text)
   })

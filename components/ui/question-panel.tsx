@@ -90,19 +90,21 @@ export function QuestionPanel(props: QuestionProps) {
  * The same question on a page, in place of the card that asked or right under it. The
  * other cards are dimmed by the page. Esc is the safe answer.
  */
-export function QuestionCard({ returnTo, ...props }: QuestionProps & {
+export function QuestionCard({ returnTo, orTo, ...props }: QuestionProps & {
   tone?: 'danger' | 'plain'
   /** Id of the control that asked. It gets the focus back. */
   returnTo: string
+  /** Gets it instead when a yes took that control away. */
+  orTo?: string
 }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     box.current?.scrollIntoView({ block: 'nearest' })
     return () => {
       // The control may be drawn again only after this is gone.
-      requestAnimationFrame(() => document.getElementById(returnTo)?.focus())
+      requestAnimationFrame(() => (document.getElementById(returnTo) ?? (orTo ? document.getElementById(orTo) : null))?.focus())
     }
-  }, [returnTo])
+  }, [returnTo, orTo])
 
   return (
     <Question

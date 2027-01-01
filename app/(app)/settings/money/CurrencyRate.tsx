@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState, useTransition } from 'react';
 import { ActionRow, CardNote, InfoRow, PickRow, SettingsButtons, SettingsCard, SettingsField } from '@/components/settings/rows';
+import { useBackTo } from '@/components/settings/use-back-to';
 import { Button } from '@/components/ui/button';
 import { QuestionCard } from '@/components/ui/question-panel';
 import { When } from '@/components/ui/when';
@@ -11,16 +12,17 @@ import { MAIN_CURRENCIES } from '@/lib/settings/currencies';
 import { parseRate } from '@/lib/settings/rate-input';
 import { notify } from '@/lib/ui-notify';
 import { followDailyRate, removeTrackedCurrency, setManualRate } from '@/server-actions/settings';
-import { useBackToMoney } from './use-back-to-money';
 
 /** What stopping a currency does. Only the four main ones can have recurring rules. */
 export function stopTrackingText(code: string, openingCurrency: string | null): string {
   return [
-    MAIN_CURRENCIES.some((c) => c.code === code) && `Recurring rules in ${code} drop out of your totals until you add it again.`,
+    MAIN_CURRENCIES.some((c) => c.code === code) && `Recurring rules and new payments in ${code} drop out of your totals until you add it again.`,
     'Past transactions keep their value.',
     openingCurrency === code && `Your starting balance is in ${code}, so your balance can’t be worked out until then.`,
   ].filter(Boolean).join(' ');
 }
+
+const rateText = (rate: number | null) => (rate === null ? '' : String(Number(rate.toPrecision(8))));
 
 export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: {
   currency: Tracked;
@@ -31,10 +33,10 @@ export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: 
 }) {
   const { code, rate, mode, updatedAt } = currency;
   const [byHand, setByHand] = useState(mode === 'MANUAL');
-  const [text, setText] = useState(rate === null ? '' : String(Number(rate.toPrecision(8))));
+  const [text, setText] = useState(rateText(rate));
   const [asking, setAsking] = useState(false);
   const [pending, startTransition] = useTransition();
-  const backToMoney = useBackToMoney();
+  const backToMoney = useBackTo('/settings/money');
   const typed = parseRate(text);
 
   const run = (write: () => Promise<{ ok: true } | { error: string }>, done: () => void) => startTransition(async () => {
@@ -48,12 +50,15 @@ export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: 
   });
 
   const pick = (how: 'day' | 'hand') => {
-    if (how === 'hand') return setByHand(true);
+    if (how === 'hand') {
+      setText(rateText(rate));
+      return setByHand(true);
+    }
     // Nothing was saved by hand yet, so there is nothing to undo.
     if (mode === 'AUTO') return setByHand(false);
     run(() => followDailyRate(code), () => {
       setByHand(false);
-      notify.success(`${code} follows the daily rate`);
+      notify.success(fxAutoSync ? `${code} follows the daily rate` : `${code} has today’s rate`);
     });
   };
 

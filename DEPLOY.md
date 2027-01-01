@@ -148,13 +148,14 @@ Operational state is atomic under `/data/jobs`. If a state file is missing or co
 
 1. In Discord, create a webhook and copy its HTTPS URL.
 2. Sign in to Pocketbook and open Settings → Notifications.
-3. Enter the webhook, optional username and public HTTPS avatar URL, and choose event switches.
-4. Select **Send test**. The test uses those current unsaved identity fields and bypasses the master/event switches.
-5. After the test succeeds, select **Save settings** within ten minutes.
+3. Open **Webhook and sender**. Enter the webhook, a name and, if you like, a public HTTPS picture URL.
+4. Select **Send test**. The test uses what is in the fields, and is sent even while messages are off.
+5. After the test succeeds, select **Save** within ten minutes. The first webhook you save turns **Send to Discord** on.
+6. Back in Notifications, choose which messages you want. Each switch saves as soon as you press it.
 
-Discord identity means the webhook URL, username, and avatar URL together. A new or changed identity must pass one successful test before Save persists it. A successful test returns a process-local signed receipt that expires after ten minutes and is held only in browser memory until Save, expiry, an identity edit, or Disconnect. A web-process restart invalidates an outstanding unsaved receipt, so run Send test again; verification already persisted with a saved identity survives restarts. Save validates that proof and sends no second Discord message. Master/event switch-only changes keep the already verified identity and can save without another test. The card's layout is otherwise unchanged: there are no verification badges, status rows, or extra helper panels.
+Discord identity means the webhook URL, username, and avatar URL together. A new or changed identity must pass one successful test before Save persists it. A successful test returns a process-local signed receipt that expires after ten minutes and is held only in browser memory until Save, expiry, an identity edit, or Disconnect. A web-process restart invalidates an outstanding unsaved receipt, so run Send test again; verification already persisted with a saved identity survives restarts. Save validates that proof and sends no second Discord message. **Send to Discord** can only be turned on with a tested webhook, and can always be turned off. The switches never touch the identity, so they need no test.
 
-The authenticated Settings page displays the saved webhook in an editable URL field and keeps it visible after Save. Treat it as a credential: anyone holding it can post to the Discord channel. Pocketbook does not log it, include it in toasts or errors, or expose it to unauthenticated clients. Disconnect removes the stored webhook and verification from `/data/notifications.json` and clears the current browser proof. A valid receipt is neither globally revoked nor single-use; its short expiry, signature, and exact identity binding are the security boundary. Discord requests disable mentions, use `wait=true`, and time out after five seconds. Notification failures never roll back finance or backup work.
+The authenticated **Webhook and sender** page displays the saved webhook in an editable URL field and keeps it visible after Save. Treat it as a credential: anyone holding it can post to the Discord channel. Pocketbook does not log it, include it in toasts or errors, or expose it to unauthenticated clients. Disconnect removes the stored webhook and verification from `/data/notifications.json` and clears the current browser proof. A valid receipt is neither globally revoked nor single-use; its short expiry, signature, and exact identity binding are the security boundary. Discord requests disable mentions, use `wait=true`, and time out after five seconds. Notification failures never roll back finance or backup work.
 
 Production uses `/data/notifications.json`. Direct development runs use the repository-local `.data/notifications.json`, which Git ignores. `PB_NOTIFICATION_CONFIG_PATH` is an explicit path override for development or diagnostics; it selects the file location but is not a webhook environment fallback.
 
@@ -166,7 +167,7 @@ The six event switches are system alerts, scheduled-job failures, recurring acti
 
 ## iOS Shortcuts and API tokens
 
-`/api/v1/transactions` and `/api/v1/categories` accept a bearer token instead of a session, so iOS Shortcuts can log transactions. Create tokens in **Settings → Devices**. Pocketbook stores only a SHA-256 of each token and shows the token once; revoke a token there and the next request with it gets a 401. Each token may make 60 requests a minute (kept in memory, which fits the single-replica topology).
+`/api/v1/transactions` and `/api/v1/categories` accept a bearer token instead of a session, so iOS Shortcuts can log transactions. Create tokens in **Settings → Devices**. Pocketbook stores only a SHA-256 of each token and shows the token once; disconnect the device there and the next request with its token gets a 401. Each token may make 60 requests a minute (kept in memory, which fits the single-replica topology).
 
 The shortcut runs at payment time, wherever the phone is, so it must be able to reach `PB_AUTH_URL`:
 
@@ -183,7 +184,7 @@ A payment in a currency Pocketbook does not track (40 RON) is converted to the a
 
 Scheduled and manual backups share one implementation. It acquires a cross-process lock, runs `pg_dump` without a shell, passes the password only in the child environment, writes a `.partial` custom-format archive, verifies it with `pg_restore --list`, then atomically renames it to `.dump`. The newest 14 verified archives are retained. A run times out after 30 minutes; stale locks and partials are recovered safely.
 
-Settings → Database backups shows Healthy, Failed, or Never, plus last success, filename, size, retained count, next run, and an authenticated Back up now action. A failed attempt preserves the metadata for the last known-good archive.
+Settings → Data shows whether the last backup is healthy, failed or running, plus its time, filename, size, the number kept, the next run, and an authenticated **Back up now** action. A failed attempt preserves the metadata for the last known-good archive. A backup cut short by a restart shows as failed after 31 minutes.
 
 ### Restore drill
 

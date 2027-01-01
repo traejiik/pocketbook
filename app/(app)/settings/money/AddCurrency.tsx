@@ -2,16 +2,16 @@
 
 import { type FormEvent, useState, useTransition } from 'react';
 import { CardNote, SettingsButtons, SettingsCard, SettingsField } from '@/components/settings/rows';
+import { useBackTo } from '@/components/settings/use-back-to';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/lib/ui-notify';
 import { addTrackedCurrency } from '@/server-actions/settings';
-import { useBackToMoney } from './use-back-to-money';
 
-export function AddCurrency() {
+export function AddCurrency({ fxAutoSync }: { fxAutoSync: boolean }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
-  const backToMoney = useBackToMoney();
+  const backToMoney = useBackTo('/settings/money');
   const ready = /^[A-Z]{3}$/.test(code);
 
   function submit(event: FormEvent) {
@@ -39,7 +39,7 @@ export function AddCurrency() {
           value={code} onChange={(e) => { setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, '')); setError(''); }}
           readOnly={pending} error={error || undefined}
         />
-        <CardNote>Its rate is fetched when you add it, then updated every day.</CardNote>
+        <CardNote>Its rate is fetched when you add it{fxAutoSync ? ', then updated every day.' : '. Daily updates are off.'}</CardNote>
         <SettingsButtons><Button type="submit" disabled={pending || !ready}>{ready ? `Add ${code}` : 'Add currency'}</Button></SettingsButtons>
       </form>
     </SettingsCard>

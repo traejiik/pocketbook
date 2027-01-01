@@ -68,13 +68,19 @@ const notificationIdentityInputSchema = z.object({
   avatarUrl: avatarUrlSchema,
 })
 
+// Without `enabled` and `events`, the stored ones are kept.
 const notificationSettingsInputSchema = z.object({
-  enabled: z.boolean(),
+  enabled: z.boolean().optional(),
   webhookUrl: savedDiscordWebhookSchema,
   username: discordUsernameSchema,
   avatarUrl: avatarUrlSchema,
-  events: eventFlagsSchema,
+  events: eventFlagsSchema.optional(),
 })
+
+const switchSchema = z.union([
+  z.strictObject({ enabled: z.boolean() }),
+  z.strictObject({ event: z.enum(NOTIFICATION_EVENT_KEYS), on: z.boolean() }),
+])
 
 export type NotificationSettingsInput = z.infer<typeof notificationSettingsInputSchema>
 
@@ -137,11 +143,12 @@ export async function saveNotificationSettings(
 
     const nextConfig: NotificationConfig = {
       version: 2,
-      enabled: parsed.enabled,
+      // The first webhook turns Discord on: saved and silent is never what was meant.
+      enabled: parsed.enabled ?? (current.config.webhookUrl ? current.config.enabled : true),
       webhookUrl: identity.webhookUrl,
       username: identity.username,
       avatarUrl: identity.avatarUrl,
-      events: parsed.events,
+      events: parsed.events ?? current.config.events,
       verification: persistedVerification ?? receiptVerification,
     }
 
@@ -174,6 +181,44 @@ export async function saveNotificationSettings(
   })
 
   if (result.ok) revalidatePath('/settings', 'layout')
+  return result
+}
+
+/** Saves one switch and leaves the rest of the file alone. Writes queue, so two quick presses both stick. */
+export async function setNotificationSwitch(
+  change: z.infer<typeof switchSchema>,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAuthenticatedUser()
+  const parsed = switchSchema.safeParse(change)
+  if (!parsed.success) return { ok: false, error: firstValidationError(parsed.error) }
+  const next = parsed.data
+
+  const result = await withNotificationConfigMutation(async () => {
+    const { config } = await readNotificationConfig()
+    if ('enabled' in next && next.enabled) {
+      const tested = config.webhookUrl && config.verification?.identityHash === hashNotificationIdentity({
+        webhookUrl: config.webhookUrl,
+        username: config.username,
+        avatarUrl: config.avatarUrl,
+      })
+      if (!tested) return { ok: false as const, error: config.webhookUrl ? 'Send a test from Webhook and sender first.' : 'Connect a webhook first.' }
+    }
+    try {
+      await writeNotificationConfig('enabled' in next
+        ? { ...config, enabled: next.enabled }
+        : { ...config, events: { ...config.events, [next.event]: next.on } })
+      // Not the settings: they hold the webhook's address, which this page does not need.
+      return { ok: true as const }
+    } catch (err) {
+      log.error('switch save failed', { reason: 'config file not writable', err })
+      return { ok: false as const, error: 'Could not save that. Check that the notification data directory is writable.' }
+    }
+  })
+
+  if (result.ok) {
+    log.info('switch saved', 'enabled' in next ? { switch: 'enabled', on: next.enabled } : { switch: next.event, on: next.on })
+    revalidatePath('/settings', 'layout')
+  }
   return result
 }
 

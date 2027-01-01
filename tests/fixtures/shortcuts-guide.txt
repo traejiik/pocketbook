@@ -1,0 +1,83 @@
+Recommended automations for convenient payment tracking, including automatic logging of Apple Pay transactions and retrying failed logs, along with an optional shortcut for manually logging cash payments.
+Address
+https://pocketbook.example/api/v1/transactions
+Get Contents of URL Header
+KeyAuthorizationTextBearer your token
+Variable Select variable from list of available variablestext Enter text as shown
+Apple Pay Automation
+Shortcuts → Automation.
+New automation · Tap +, then Transaction (called Wallet on some iOS versions). Keep Any Card or pick your cards. Choose Run Immediately, turn Notify When Run off, tap Next, then New Blank Automation.
+Text · Type wallet-, then insert Current Date. Tap it: Date Format Custom, Custom Format yyyyMMdd-HHmmss. This names the payment; below it's the variable Text.
+Dictionary · Tap Add new item → Text six times and fill in:
+clientId
+Text
+amount
+Transaction, then tap it and choose Amount
+merchant
+Transaction → Merchant
+card
+Transaction → Card or Pass
+date
+Current Date, Date Format Custom, yyyy-MM-dd
+source
+wallet
+Save File · Save Dictionary to Shortcuts. Tap the arrow to expand:
+Ask Where to Save
+off
+Subpath
+Pocketbook/outbox/ Text .json
+Overwrite If File Exists
+on
+On some iOS versions the path field is called Destination Path.
+Connect to your Tailscale network · From the Tailscale app.
+Wait · 2 seconds, so the tunnel is up before the request.
+Get Contents of URL · Paste the address. Tap the arrow to expand:
+Method
+POST
+Headers
+the Authorization header above
+Request Body
+File, then Saved File
+If Pocketbook can't be reached the automation stops here and the file waits for the Auto Retry Automation.
+Delete Files · Saved File. Expand it and turn Confirm Before Deleting off.
+No such switch? Turn on Settings → Apps → Shortcuts → Advanced → Allow Deleting Without Confirmation first. Otherwise iOS asks every time and the automation stops.
+Get Dictionary Value · Get Value for message in Contents of URL.
+Show Notification · Dictionary Value. Pocketbook writes the line, for example “Logged LIDL, 3490 Ft, under Groceries.” When it had to guess the category it adds “Check the category in Pocketbook.”, and if it refused the payment it starts “Not logged:”.
+Disconnect from your Tailscale network
+Auto Retry Automation
+Shortcuts → Automation. Make one payment first, so the outbox folder exists (or create iCloud Drive › Shortcuts › Pocketbook › outbox in Files).
+New automation · Tap +, then Wi-Fi, and choose your home network (or Time of Day, daily). Choose Run Immediately, tap Next, then New Blank Automation.
+Connect to your Tailscale network
+Wait · 2 seconds.
+Get Contents of Folder · Tap Folder and pick iCloud Drive › Shortcuts › Pocketbook › outbox.
+Repeat with Each · Folder Contents. Put the next four steps between Repeat and End Repeat.
+Get Contents of URL · As in the Apple Pay Automation, but Request Body File is Repeat Item.
+Delete Files · Repeat Item, Confirm Before Deleting off.
+Get Dictionary Value · Get Value for message in Contents of URL.
+Show Notification · Dictionary Value, so each payment sent late tells you how it was filed.
+Disconnect from your Tailscale network · After End Repeat.
+Log Transaction through Siri (optional)
+Shortcuts → Shortcuts tab → +. Name it “Log expense”, which is also what you say to Siri.
+Ask for Input · Tap Text and choose Number. Prompt Amount?
+Get Contents of URL · https://pocketbook.example/api/v1/categories?type=EXPENSE. Expand it and add the Authorization header; leave Method as GET.
+Get Dictionary Value · Get Value for categories in Contents of URL.
+Repeat with Each · Dictionary Value. Inside it: Get Dictionary Value, Value for name in Repeat Item.
+Choose from List · Repeat Results (after End Repeat). Prompt Category?
+Ask for Input · Text. Prompt What for?
+Text · shortcut- then Current Date, Custom Format yyyyMMdd-HHmmss.
+Get Contents of URL · The address, Method POST, the header, and Request Body JSON with:
+clientId
+Text: Text
+amount
+Number: the first Provided Input (tap Select Variable, then the output of “Amount?”)
+currency
+Text: HUF, or your currency
+merchant
+Text: Provided Input from “What for?”
+categoryName
+Text: Chosen Item
+date
+Text: Current Date, Custom yyyy-MM-dd
+Get Dictionary Value · Value for message in Contents of URL.
+Show Result · Dictionary Value.
+Test it: run each once from the editor with ▶ so iOS can ask for permission. With no payment, the Apple Pay Automation shows “Not logged: Unreadable amount”, which is expected.

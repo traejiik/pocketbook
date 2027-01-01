@@ -89,7 +89,7 @@ async function writeJsonAtomic(path: string, value: unknown) {
   await chmod(path, 0o600)
 }
 
-export async function readBackupStatus(dataDirectory = '/data'): Promise<BackupStatus | null> {
+export async function readBackupStatus(dataDirectory = '/data', now = new Date()): Promise<BackupStatus | null> {
   const invalidStatus = (): BackupStatus => ({
     version: 1,
     status: 'invalid',
@@ -100,7 +100,12 @@ export async function readBackupStatus(dataDirectory = '/data'): Promise<BackupS
     const parsed = backupStatusSchema.safeParse(
       JSON.parse(await readFile(join(dataDirectory, 'last-backup.json'), 'utf8')),
     )
-    if (parsed.success) return parsed.data
+    if (parsed.success) {
+      // A restart in the middle leaves "running" behind, and nothing would ever change it.
+      const cutShort = parsed.data.status === 'running' && parsed.data.attemptedAt
+        && now.getTime() - Date.parse(parsed.data.attemptedAt) > LOCK_STALE_AFTER_MS
+      return cutShort ? { ...parsed.data, status: 'failed', error: 'It stopped before it finished.' } : parsed.data
+    }
     return invalidStatus()
   } catch (error) {
     if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') {

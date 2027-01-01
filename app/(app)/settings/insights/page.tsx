@@ -1,33 +1,31 @@
 export const dynamic = 'force-dynamic'
 
+import { Suspense } from 'react';
+import { InfoRow, LinkRow, SettingsCard } from '@/components/settings/rows';
+import { Skeleton } from '@/components/ui/skeleton';
+import { pingOllama } from '@/lib/insights/ollama';
 import { prisma } from '@/lib/prisma';
-import { pingOllama, listOllamaModels } from '@/lib/insights/ollama';
-import { AiSettings } from '../AiSettings';
+import { CheckIns } from '../InsightsSettings';
 
-// Shown only when Ollama is unreachable, so these are suggestions rather than
-// an inventory. Sizes are nominal download sizes for display.
-const FALLBACK_MODELS = [
-  { name: 'llama3.2:latest', size: 2_000_000_000 },
-  { name: 'qwen3.5:4b', size: 2_600_000_000 },
-  { name: 'mistral:7b', size: 4_100_000_000 },
-];
-
-export default async function AiSettingsPage() {
+export default async function InsightsSettingsPage() {
   const settings = await prisma.appSettings.findUnique({ where: { id: 'singleton' } });
-
-  const ollamaUrl = settings?.ollamaUrl ?? 'http://ollama:11434';
-  const [ollamaConnected, ollamaModels] = await Promise.all([
-    pingOllama(ollamaUrl),
-    listOllamaModels(ollamaUrl),
-  ]);
+  const url = settings?.ollamaUrl ?? 'http://ollama:11434';
 
   return (
-    <AiSettings
-      ollamaUrl={ollamaUrl}
-      ollamaConnected={ollamaConnected}
-      ollamaModel={settings?.ollamaModel ?? 'llama3.1:8b'}
-      ollamaModels={ollamaModels.length > 0 ? ollamaModels : FALLBACK_MODELS}
-      autoInsightsMonthly={settings?.autoInsightsMonthly ?? true}
-    />
+    <>
+      <CheckIns auto={settings?.autoInsightsMonthly ?? true} />
+      <SettingsCard title="Configuration">
+        <LinkRow href="/settings/insights/model" label="Model" value={settings?.ollamaModel ?? 'llama3.1:8b'} />
+        <Suspense fallback={<InfoRow label="Ollama" sub={url} value={<Skeleton className="h-4 w-20" />} />}>
+          <OllamaRow url={url} />
+        </Suspense>
+      </SettingsCard>
+    </>
   );
+}
+
+/** Ollama can take three seconds to not answer, so the page never waits for it. */
+async function OllamaRow({ url }: { url: string }) {
+  const connected = await pingOllama(url);
+  return <InfoRow label="Ollama" sub={url} value={connected ? 'Connected' : 'Not connected'} tone={connected ? undefined : 'danger'} />;
 }
