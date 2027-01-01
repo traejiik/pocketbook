@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition, type Compon
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
-import { Archive, Trash2, XIcon } from 'lucide-react'
+import { Archive, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { AmountField } from '@/components/finance/AmountField'
 import { CategoryPills } from '@/components/finance/CategoryPills'
@@ -18,7 +18,7 @@ import {
 import { useDiscardGuard } from '@/components/ui/discard-guard'
 import { Input } from '@/components/ui/input'
 import { OptionSwitch } from '@/components/ui/option-switch'
-import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { fmtAnchor, fmtDate, todayIso } from '@/lib/format'
 import { hasUnsavedInput } from '@/lib/forms/unsaved'
@@ -152,23 +152,11 @@ export function RecurringForm({ open, target, ...props }: Omit<FormProps, 'targe
     <Sheet open={open} onOpenChange={guard.onOpenChange}>
       <SheetContent
         side={useBottomSheet ? 'bottom' : 'right'}
-        showCloseButton={false}
         // As in the transaction sheet: a new entry on desktop starts at the amount,
         // and on touch the keyboard waits for a tap.
         initialFocus={useBottomSheet || target?.rule ? undefined : amountRef}
-        className={cn(
-          'w-full mx-auto flex flex-col gap-0 p-0 overflow-hidden',
-          'max-h-[92dvh] max-w-[560px] !rounded-t-[24px]',
-          'min-[1025px]:mx-0 min-[1025px]:h-full min-[1025px]:max-h-none min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px] min-[1025px]:!rounded-none',
-        )}
       >
-        <SheetHeader className="flex-row items-center justify-between gap-2 py-1 pl-5 pr-2 min-[1025px]:pt-3">
-          <SheetTitle className="text-[15px]">{target?.rule ? 'Edit recurring rule' : 'New recurring rule'}</SheetTitle>
-          <SheetClose render={<Button variant="ghost" size="icon" className="text-muted-foreground" />}>
-            <XIcon className="size-[18px]" />
-            <span className="sr-only">Close</span>
-          </SheetClose>
-        </SheetHeader>
+        <SheetHeader title={target?.rule ? 'Edit recurring rule' : 'New recurring rule'} />
         {target && <FormBody key={target.key} target={target} amountRef={amountRef} dirtyRef={dirtyRef} {...props} />}
       </SheetContent>
       {guard.dialog}
@@ -319,7 +307,7 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
         }}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pt-1.5 pb-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4">
           <KindStrip label="Kind" value={kind} onChange={changeKind} />
 
           <AmountField
@@ -482,7 +470,7 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
         </div>
 
         {/* Footer: stays put while the fields scroll */}
-        <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+        <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
           {/* A rule with charges is archived, which Restore undoes; one without is deleted. */}
           {saved && (saved.hasTransactions ? (
             <Button

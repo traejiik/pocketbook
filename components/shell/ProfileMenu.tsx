@@ -7,7 +7,7 @@ import { signOut, useSession } from 'next-auth/react';
 import { cn } from '@/lib/utils';
 import { PICKER_OFF, PICKER_ON, PICKER_OPTION, PICKER_TRACK } from '@/components/ui/picker';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
-import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetTrigger, SheetContent, SheetHeader } from '@/components/ui/sheet';
 import { useIsMobile } from '@/lib/hooks/use-is-mobile';
 
 interface ProfileMenuProps {
@@ -45,11 +45,7 @@ export function ProfileMenu({ displayName = 'User', showName = true, className }
 
   const body = (
     <>
-      <div className="px-4 pt-3.5 pb-3">
-        <div className="text-[13px] font-semibold tracking-tight">{displayName}</div>
-        <div className="mono text-[11px] text-muted-foreground mt-1 truncate">{email}</div>
-      </div>
-      <div className="px-4 py-3 border-t border-border/45">
+      <div className="px-4 max-md:px-5 py-3 border-t border-border/45">
         <div className="text-[11px] font-medium text-muted-foreground mb-2">Appearance</div>
         <div className={cn(PICKER_TRACK, 'flex items-center')}>
           {(['dark', 'light'] as const).map((m) => {
@@ -73,7 +69,7 @@ export function ProfileMenu({ displayName = 'User', showName = true, className }
           })}
         </div>
       </div>
-      <div className="p-1.5 border-t border-border/45">
+      <div className="p-1.5 max-md:px-2.5 border-t border-border/45">
         <button
           type="button"
           onClick={() => signOut({ callbackUrl: '/login' })}
@@ -94,11 +90,9 @@ export function ProfileMenu({ displayName = 'User', showName = true, className }
         </SheetTrigger>
         <SheetContent
           side="bottom"
-          className="mx-auto max-w-[402px] !rounded-t-[24px] gap-0 p-0 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
+          className="pb-[max(env(safe-area-inset-bottom),0.75rem)]"
         >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Account</SheetTitle>
-          </SheetHeader>
+          <SheetHeader title="Account" description={email} />
           {body}
         </SheetContent>
       </Sheet>
@@ -115,6 +109,10 @@ export function ProfileMenu({ displayName = 'User', showName = true, className }
         sideOffset={8}
         className="w-[230px] p-0 gap-0 rounded-[14px] overflow-hidden shadow-pb-2"
       >
+        <div className="px-4 pt-3.5 pb-3">
+          <div className="text-[13px] font-semibold tracking-tight">{displayName}</div>
+          <div className="mono text-[11px] text-muted-foreground mt-1 truncate">{email}</div>
+        </div>
         {body}
       </PopoverContent>
     </Popover>

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Trash2, Wand2, XIcon } from 'lucide-react';
+import { Trash2, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { notify } from '@/lib/ui-notify';
 
@@ -27,8 +27,6 @@ import {
   Sheet,
   SheetContent,
   SheetHeader,
-  SheetTitle,
-  SheetClose,
 } from '@/components/ui/sheet';
 import {
   Dialog,
@@ -392,23 +390,11 @@ export function TransactionForm({
       <Sheet open={open} onOpenChange={guard.onOpenChange}>
         <SheetContent
           side={useBottomSheet ? 'bottom' : 'right'}
-          showCloseButton={false}
           // A new entry on desktop starts at the amount. On touch that would throw the
           // keyboard over the sheet, so focus stays where it lands by default.
           initialFocus={useBottomSheet || editingTx ? undefined : amountRef}
-          className={cn(
-            'w-full mx-auto flex flex-col gap-0 p-0 overflow-hidden',
-            'max-h-[92dvh] max-w-[560px] !rounded-t-[24px]',
-            'min-[1025px]:mx-0 min-[1025px]:h-full min-[1025px]:max-h-none min-[1025px]:!w-[420px] min-[1025px]:!max-w-[420px] min-[1025px]:!rounded-none',
-          )}
         >
-          <SheetHeader className="flex-row items-center justify-between gap-2 py-1 pl-5 pr-2 min-[1025px]:pt-3">
-            <SheetTitle className="text-[15px]">{editingTx ? 'Edit transaction' : 'New transaction'}</SheetTitle>
-            <SheetClose render={<Button variant="ghost" size="icon" className="text-muted-foreground" />}>
-              <XIcon className="size-[18px]" />
-              <span className="sr-only">Close</span>
-            </SheetClose>
-          </SheetHeader>
+          <SheetHeader title={editingTx ? 'Edit transaction' : 'New transaction'} />
 
           {/* ⌘↵ handled via onKeyDown on the form element */}
           <form
@@ -421,7 +407,7 @@ export function TransactionForm({
             }}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 pt-1.5 pb-4 xl:space-y-4">
+            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4 xl:space-y-4">
 
               {/* Type, and which way savings move */}
               <div className="space-y-1.5">
@@ -612,7 +598,7 @@ export function TransactionForm({
             </div>
 
             {/* Footer: stays put while the fields scroll */}
-            <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+            <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
               {editingTx && (
                 <Button
                   type="button"

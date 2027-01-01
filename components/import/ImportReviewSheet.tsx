@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/sheet'
 import { useDiscardGuard } from '@/components/ui/discard-guard'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { cn } from '@/lib/utils'
@@ -98,20 +98,14 @@ export function ImportReviewSheet({ open, onOpenChange, title, filename, dirty, 
     <Sheet open={open} onOpenChange={guard.onOpenChange}>
       <SheetContent
         side={bottom ? 'bottom' : 'right'}
-        className={cn(
-          bottom
-            ? 'w-full mx-auto max-w-[720px] h-[92dvh] !rounded-t-[24px]'
-            : 'w-full sm:!max-w-[760px]',
-          'gap-0',
-        )}
+        // The rows need more room than a form. Phase 9 of the redesign removes these sizes.
+        className="data-[side=bottom]:h-[86dvh] data-[side=bottom]:max-w-[720px] data-[side=right]:w-[760px]"
       >
-        <SheetHeader className="border-b border-border/50 gap-2">
-          <SheetTitle>{title}</SheetTitle>
-          <SheetDescription className="mono text-[11.5px] truncate">{filename}</SheetDescription>
-          {summary}
+        <SheetHeader title={title} description={filename}>
+          <div className="pt-2 pb-1">{summary}</div>
         </SheetHeader>
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4">{children}</div>
-        <SheetFooter className="border-t border-border/50 flex-row items-center justify-end gap-2 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+        <div className="flex-1 min-h-0 overflow-y-auto border-t border-border/50 px-5 pb-4 min-[1025px]:px-6">{children}</div>
+        <SheetFooter className="border-t border-border/50 flex-row items-center justify-end gap-2 px-5 min-[1025px]:px-6 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
           {footer}
         </SheetFooter>
       </SheetContent>

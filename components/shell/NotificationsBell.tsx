@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Bell } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
-import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetTrigger, SheetContent, SheetHeader } from '@/components/ui/sheet';
 import { useNotifications } from '@/components/providers/notifications-context';
 import { useIsMobile } from '@/lib/hooks/use-is-mobile';
 
@@ -43,7 +43,7 @@ export function NotificationsBell({ className }: { className?: string }) {
       {items.map((it) => {
         const Icon = it.icon;
         return (
-          <div key={it.id} className="flex items-start gap-2.5 px-4 py-[9px] border-t border-border/40">
+          <div key={it.id} className="flex items-start gap-2.5 px-4 max-md:px-5 py-[9px] border-t border-border/40">
             <span
               className={cn(
                 'w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-px',
@@ -63,7 +63,7 @@ export function NotificationsBell({ className }: { className?: string }) {
   );
 
   const empty = (
-    <div className="px-4 pb-4 text-[12px] text-muted-foreground">Nothing yet — activity will collect here.</div>
+    <div className="px-4 max-md:px-5 pb-4 text-[12px] text-muted-foreground">Nothing yet — activity will collect here.</div>
   );
 
   if (isMobile) {
@@ -74,12 +74,9 @@ export function NotificationsBell({ className }: { className?: string }) {
         </SheetTrigger>
         <SheetContent
           side="bottom"
-          className="mx-auto max-w-[402px] !rounded-t-[24px] gap-0 p-0 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
+          className="pb-[max(env(safe-area-inset-bottom),0.75rem)]"
         >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Notifications</SheetTitle>
-          </SheetHeader>
-          {header}
+          <SheetHeader title="Notifications" description={`${items.length} recent`} />
           {items.length === 0 ? empty : list}
         </SheetContent>
       </Sheet>
