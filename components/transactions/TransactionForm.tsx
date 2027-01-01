@@ -19,7 +19,7 @@ import { hasUnsavedInput } from '@/lib/forms/unsaved';
 import { addCycles, parseDateOnly, formatDateOnly, type Cadence } from '@/lib/recurring/dates';
 import { Button } from '@/components/ui/button';
 import { PICKER_OFF, PICKER_ON, PICKER_OPTION, PICKER_TRACK } from '@/components/ui/picker';
-import { useDiscardGuard } from '@/components/ui/discard-guard';
+import { SheetQuestion, useDiscardGuard } from '@/components/ui/discard-guard';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -402,12 +402,13 @@ export function TransactionForm({
             onKeyDown={e => {
               if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
                 e.preventDefault();
+                if (guard.asking) return;
                 handleSubmit(onSubmit)();
               }
             }}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4 xl:space-y-4">
+            <div inert={!!guard.asking} className="transition-opacity inert:opacity-[.32] min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4 xl:space-y-4">
 
               {/* Type, and which way savings move */}
               <div className="space-y-1.5">
@@ -598,32 +599,33 @@ export function TransactionForm({
             </div>
 
             {/* Footer: stays put while the fields scroll */}
-            <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
-              {editingTx && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Delete this transaction"
-                  title="Delete"
-                  onClick={() => setDeleteConfirmOpen(true)}
-                  className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
-                >
-                  <Trash2 className="size-[18px]" />
+            <SheetQuestion guard={guard}>
+              <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+                {editingTx && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Delete this transaction"
+                    title="Delete"
+                    onClick={() => setDeleteConfirmOpen(true)}
+                    className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
+                  >
+                    <Trash2 className="size-[18px]" />
+                  </Button>
+                )}
+                <Button type="submit" size="sheet" disabled={!!pot?.over} className="min-w-0 flex-1 shrink">
+                  <span className="truncate">
+                    {editingTx ? 'Save changes'
+                      : isSavingsType(type) && amtNum > 0 ? `${ADD_LABEL[type]} ${fmtAnchor(amtNum, currency)}`
+                      : ADD_LABEL[type]}
+                  </span>
+                  <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
                 </Button>
-              )}
-              <Button type="submit" size="sheet" disabled={!!pot?.over} className="min-w-0 flex-1 shrink">
-                <span className="truncate">
-                  {editingTx ? 'Save changes'
-                    : isSavingsType(type) && amtNum > 0 ? `${ADD_LABEL[type]} ${fmtAnchor(amtNum, currency)}`
-                    : ADD_LABEL[type]}
-                </span>
-                <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
-              </Button>
-            </div>
+              </div>
+            </SheetQuestion>
           </form>
         </SheetContent>
-        {guard.dialog}
       </Sheet>
 
       {/* Delete confirmation */}

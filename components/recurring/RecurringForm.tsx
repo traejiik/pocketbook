@@ -15,7 +15,7 @@ import { DatePicker } from '@/components/ui/date-picker'
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
-import { useDiscardGuard } from '@/components/ui/discard-guard'
+import { SheetQuestion, useDiscardGuard, type SheetGuard } from '@/components/ui/discard-guard'
 import { Input } from '@/components/ui/input'
 import { OptionSwitch } from '@/components/ui/option-switch'
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
@@ -157,16 +157,16 @@ export function RecurringForm({ open, target, ...props }: Omit<FormProps, 'targe
         initialFocus={useBottomSheet || target?.rule ? undefined : amountRef}
       >
         <SheetHeader title={target?.rule ? 'Edit recurring rule' : 'New recurring rule'} />
-        {target && <FormBody key={target.key} target={target} amountRef={amountRef} dirtyRef={dirtyRef} {...props} />}
+        {target && <FormBody key={target.key} target={target} amountRef={amountRef} dirtyRef={dirtyRef} guard={guard} {...props} />}
       </SheetContent>
-      {guard.dialog}
     </Sheet>
   )
 }
 
-function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyRef, onClose, onArchive, onDelete }: FormProps & {
+function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyRef, guard, onClose, onArchive, onDelete }: FormProps & {
   amountRef: RefObject<HTMLInputElement | null>
   dirtyRef: RefObject<boolean>
+  guard: SheetGuard
 }) {
   const saved = target.rule
   const id = useId()
@@ -302,12 +302,13 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
             e.preventDefault()
+            if (guard.asking) return
             submit()
           }
         }}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4">
+        <div inert={!!guard.asking} className="transition-opacity inert:opacity-[.32] min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-4">
           <KindStrip label="Kind" value={kind} onChange={changeKind} />
 
           <AmountField
@@ -470,40 +471,42 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
         </div>
 
         {/* Footer: stays put while the fields scroll */}
-        <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
-          {/* A rule with charges is archived, which Restore undoes; one without is deleted. */}
-          {saved && (saved.hasTransactions ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Archive this rule"
-              title="Archive"
-              disabled={isPending}
-              onClick={() => startTransition(() => onArchive(saved))}
-              className="-ml-2.5 self-center text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
-            >
-              <Archive className="size-[18px]" />
+        <SheetQuestion guard={guard}>
+          <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+            {/* A rule with charges is archived, which Restore undoes; one without is deleted. */}
+            {saved && (saved.hasTransactions ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Archive this rule"
+                title="Archive"
+                disabled={isPending}
+                onClick={() => startTransition(() => onArchive(saved))}
+                className="-ml-2.5 self-center text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+              >
+                <Archive className="size-[18px]" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Delete this rule"
+                title="Delete"
+                disabled={isPending}
+                onClick={() => setConfirmDelete(true)}
+                className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
+              >
+                <Trash2 className="size-[18px]" />
+              </Button>
+            ))}
+            <Button type="submit" size="sheet" disabled={isPending} className="min-w-0 flex-1 shrink">
+              <span className="truncate">{saved ? 'Save changes' : `Add recurring ${kind.toLowerCase()}`}</span>
+              <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
             </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Delete this rule"
-              title="Delete"
-              disabled={isPending}
-              onClick={() => setConfirmDelete(true)}
-              className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
-            >
-              <Trash2 className="size-[18px]" />
-            </Button>
-          ))}
-          <Button type="submit" size="sheet" disabled={isPending} className="min-w-0 flex-1 shrink">
-            <span className="truncate">{saved ? 'Save changes' : `Add recurring ${kind.toLowerCase()}`}</span>
-            <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
-          </Button>
-        </div>
+          </div>
+        </SheetQuestion>
       </form>
 
       {saved && (

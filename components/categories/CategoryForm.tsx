@@ -9,7 +9,7 @@ import { AutoFileRules, type AutoFileRule } from '@/components/categories/AutoFi
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
 import { KindStrip } from '@/components/finance/KindStrip'
 import { Button } from '@/components/ui/button'
-import { useDiscardGuard } from '@/components/ui/discard-guard'
+import { SheetQuestion, useDiscardGuard, type SheetGuard } from '@/components/ui/discard-guard'
 import { Input } from '@/components/ui/input'
 import { OptionSwitch } from '@/components/ui/option-switch'
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
@@ -77,16 +77,16 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
         initialFocus={useBottomSheet || target?.category ? undefined : nameRef}
       >
         <SheetHeader title={target?.category ? 'Edit category' : 'New category'} />
-        {target && <FormBody key={target.key} target={target} nameRef={nameRef} dirtyRef={dirtyRef} {...props} />}
+        {target && <FormBody key={target.key} target={target} nameRef={nameRef} dirtyRef={dirtyRef} guard={guard} {...props} />}
       </SheetContent>
-      {guard.dialog}
     </Sheet>
   )
 }
 
-function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, onClose, onDelete }: FormProps & {
+function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, guard, onClose, onDelete }: FormProps & {
   nameRef: RefObject<HTMLInputElement | null>
   dirtyRef: RefObject<boolean>
+  guard: SheetGuard
 }) {
   const saved = target.category
   const id = useId()
@@ -205,12 +205,13 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, onClo
       onKeyDown={(e) => {
         if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
           e.preventDefault()
+          if (guard.asking) return
           submit()
         }
       }}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <div className="min-h-0 flex-1 space-y-[18px] overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-5">
+      <div inert={!!guard.asking} className="transition-opacity inert:opacity-[.32] min-h-0 flex-1 space-y-[18px] overflow-y-auto overscroll-contain px-5 min-[1025px]:px-6 pt-1.5 pb-5">
         <KindStrip label="Kind" value={kind} onChange={changeKind} />
 
         {/* Name: the sheet's headline, beside the avatar it will have in lists */}
@@ -361,26 +362,28 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, onClo
       </div>
 
       {/* Footer: stays put while the fields scroll */}
-      <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
-        {saved && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Delete this category"
-            title="Delete"
-            disabled={isPending}
-            onClick={() => onDelete(saved)}
-            className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
-          >
-            <Trash2 className="size-[18px]" />
+      <SheetQuestion guard={guard}>
+        <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+          {saved && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Delete this category"
+              title="Delete"
+              disabled={isPending}
+              onClick={() => onDelete(saved)}
+              className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
+            >
+              <Trash2 className="size-[18px]" />
+            </Button>
+          )}
+          <Button type="submit" size="sheet" disabled={isPending} className="min-w-0 flex-1 shrink">
+            <span className="truncate">{saved ? 'Save changes' : `Add ${kind.toLowerCase()} category`}</span>
+            <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
           </Button>
-        )}
-        <Button type="submit" size="sheet" disabled={isPending} className="min-w-0 flex-1 shrink">
-          <span className="truncate">{saved ? 'Save changes' : `Add ${kind.toLowerCase()} category`}</span>
-          <span aria-hidden className="hidden text-[13px] opacity-75 min-[1025px]:inline">⌘↵</span>
-        </Button>
-      </div>
+        </div>
+      </SheetQuestion>
     </form>
   )
 }
