@@ -13,6 +13,7 @@ export type SettingsPlace = {
 const SUB_TITLES: Record<string, string> = {
   'money/main-currency': 'Main currency',
   'money/starting-balance': 'Starting balance',
+  'money/subscriptions': 'Subscriptions',
   'money/add-currency': 'Add a currency',
   'insights/model': 'Model',
   'notifications/webhook': 'Webhook and sender',

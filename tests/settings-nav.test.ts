@@ -21,6 +21,7 @@ describe('settings sections', () => {
     ['/settings/money', 'money', 'Money', '/settings', false],
     ['/settings/money/rates/EUR', 'money', 'EUR', '/settings/money', true],
     ['/settings/money/main-currency', 'money', 'Main currency', '/settings/money', true],
+    ['/settings/money/subscriptions', 'money', 'Subscriptions', '/settings/money', true],
     ['/settings/devices/clx123', 'devices', 'Device', '/settings/devices', true],
     ['/settings/devices/connect', 'devices', 'Connect a device', '/settings/devices', true],
     ['/settings/data/auto-file-rules', 'data', 'Auto-file rules', '/settings/data', true],
