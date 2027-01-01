@@ -184,7 +184,7 @@ A payment in a currency Pocketbook does not track (40 RON) is converted to the a
 
 Scheduled and manual backups share one implementation. It acquires a cross-process lock, runs `pg_dump` without a shell, passes the password only in the child environment, writes a `.partial` custom-format archive, verifies it with `pg_restore --list`, then atomically renames it to `.dump`. The newest 14 verified archives are retained. A run times out after 30 minutes; stale locks and partials are recovered safely.
 
-Settings → Data shows whether the last backup is healthy, failed or running, plus its time, filename, size, the number kept, the next run, and an authenticated **Back up now** action. A failed attempt preserves the metadata for the last known-good archive.
+Settings → Data shows whether the last backup is healthy, failed or running, plus its time, filename, size, the number kept, the next run, and an authenticated **Back up now** action. A failed attempt preserves the metadata for the last known-good archive. A backup cut short by a restart shows as failed after 31 minutes.
 
 ### Restore drill
 
