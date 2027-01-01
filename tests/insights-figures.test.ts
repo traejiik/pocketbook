@@ -6,7 +6,7 @@ import { august } from './fixtures/insight-august-2026'
 
 // The full data prompt: these tests are about the checker, so they give it every
 // figure. The story brief narrows that; `insights-story.test.ts` checks it.
-const { prompt } = buildPromptFromSnapshot(august, { story: false })
+const { prompt } = buildPromptFromSnapshot(august)
 const invented = (note: string) => findInventedFigures(note, prompt)
 
 describe('findInventedFigures', () => {
@@ -71,7 +71,7 @@ describe('findInventedFigures', () => {
   })
 
   it('handles anchors written with a leading symbol', () => {
-    const usd = buildPromptFromSnapshot({ ...august, anchor: 'USD', priorNotes: [] }, { story: false }).prompt
+    const usd = buildPromptFromSnapshot({ ...august, anchor: 'USD', priorNotes: [] }).prompt
     expect(usd).toContain('$150000.00')
     expect(findInventedFigures('Rent was $150,000.00 and something cost $123.45.', usd)).toEqual(['$123.45'])
   })

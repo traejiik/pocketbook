@@ -110,6 +110,13 @@ export const getMonthKpis = cache(async (monthKey: string) => {
   return cachedKpisForRange(start.toISOString(), end.toISOString());
 });
 
+// Part of a month, for the insight check-ins. Days are `YYYY-MM-DD` and `end` is
+// exclusive. A whole month asked for this way shares its entry with `getMonthKpis`,
+// because both come to the same UTC midnights.
+const midnight = (day: string) => new Date(`${day}T00:00:00Z`).toISOString();
+
+export const getKpisBetween = cache(async (start: string, end: string) => cachedKpisForRange(midnight(start), midnight(end)));
+
 async function expensesByCategoryForRange(start: Date, end: Date) {
   const txs = await prisma.transaction.findMany({
     where: { type: 'EXPENSE', date: { gte: start, lt: end } },
@@ -148,6 +155,10 @@ const cachedExpensesByCategoryForRange = cachedAggregation(
 export const getMonthExpensesByCategory = cache(async (monthKey: string) => {
   const { start, end } = monthKeyRange(monthKey);
   return cachedExpensesByCategoryForRange(start.toISOString(), end.toISOString());
+});
+
+export const getExpensesByCategoryBetween = cache(async (start: string, end: string) => {
+  return cachedExpensesByCategoryForRange(midnight(start), midnight(end));
 });
 
 // `Date` and Prisma `Decimal` do not survive the cache's JSON round-trip, so the
@@ -394,11 +405,9 @@ const cachedMonthExpenseHighlights = cachedAggregation(
     monthExpenseHighlights(new Date(startIso), new Date(endIso), limit),
 );
 
-export const getMonthExpenseHighlights = cache(
-  async (monthKey: string, limit: number): Promise<MonthExpenseHighlights> => {
-    const { start, end } = monthKeyRange(monthKey);
-    return cachedMonthExpenseHighlights(start.toISOString(), end.toISOString(), limit);
-  },
+export const getExpenseHighlightsBetween = cache(
+  async (start: string, end: string, limit: number): Promise<MonthExpenseHighlights> =>
+    cachedMonthExpenseHighlights(midnight(start), midnight(end), limit),
 );
 
 export const getRecurringRules = cache(async () => {
@@ -726,7 +735,7 @@ export const getLatestTransactionMonth = cache(async (): Promise<string | null> 
 });
 
 export const getLastAiInsight = cache(async () => {
-  return prisma.aiInsight.findFirst({ orderBy: { generatedAt: 'desc' } });
+  return prisma.aiInsight.findFirst({ orderBy: { coversTo: 'desc' }, select: { coversTo: true } });
 });
 
 export type RecurringBudgetSummary = {

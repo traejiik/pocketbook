@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
 import { setInsightFeedback } from '@/server-actions/insights';
+import type { StreamEvent } from '@/app/api/insights/stream/route';
 import { cn } from '@/lib/utils';
 import { fmtDate } from '@/lib/format';
 
@@ -57,7 +58,6 @@ export function InsightCard({ ollamaUrl, ollamaModel, history, currentMonth, def
     state: GenState;
     text: string;
     id: string | null;
-    tokens: number;
     elapsed: string;
     errorMsg: string;
   } | null>(null);
@@ -83,37 +83,44 @@ export function InsightCard({ ollamaUrl, ollamaModel, history, currentMonth, def
 
   const generate = useCallback((month: string) => {
     setFeedback(null);
-    setGen({ month, state: 'loading', text: '', id: null, tokens: 0, elapsed: '', errorMsg: '' });
+    setGen({ month, state: 'loading', text: '', id: null, elapsed: '', errorMsg: '' });
 
     const es = new EventSource(`/api/insights/stream?month=${month}`);
-    let fullText = '';
+    const startedAt = Date.now();
+    const cards: string[] = [];
+    let card = 0;
 
     es.onmessage = (e) => {
-      const data = JSON.parse(e.data);
+      const data: StreamEvent = JSON.parse(e.data);
 
-      if (data.error) {
+      if ('error' in data) {
         setGen(g => g && g.month === month ? { ...g, state: 'error', errorMsg: data.error } : g);
         es.close();
         return;
       }
 
-      if (data.delta !== undefined) {
-        fullText += data.delta;
+      if ('card' in data) {
+        // Also sent when a card is asked for again, so it starts empty either way.
+        card = data.card;
+        cards[card] = '';
+      }
+
+      if ('delta' in data) {
+        cards[card] = (cards[card] ?? '') + data.delta;
         setGen(g => g && g.month === month
-          ? { ...g, state: 'streaming', text: fullText }
+          ? { ...g, state: 'streaming', text: cards.join('\n\n') }
           : g);
       }
 
-      if (data.done && data.saved) {
+      if ('saved' in data) {
         // What was saved is the streamed text after the server's figure repair
         // (thousands grouping), so prefer it: the live card then matches a reload.
-        const finalText: string = data.content ?? fullText;
-        setGen(g => g && g.month === month
-          ? { ...g, state: 'done', text: finalText, id: data.id ?? null, tokens: data.tokens, elapsed: data.elapsed }
-          : g);
+        const { id, content } = data.saved;
+        const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
+        setGen(g => g && g.month === month ? { ...g, state: 'done', text: content, id, elapsed } : g);
         // Reflect the new note in the in-page history (replace any same-month entry).
         setItems(prev => [
-          { id: data.id ?? month, monthCovered: month, content: finalText, modelUsed: model, generatedAt: new Date().toISOString(), feedback: null },
+          { id, monthCovered: month, content, modelUsed: model, generatedAt: new Date().toISOString(), feedback: null },
           ...prev.filter(p => p.monthCovered !== month),
         ]);
         es.close();
@@ -157,7 +164,7 @@ export function InsightCard({ ollamaUrl, ollamaModel, history, currentMonth, def
   const statusText =
     isLive && gen?.state === 'loading' ? `Connecting to Ollama at ${ollamaUrl}…`
     : isLive && gen?.state === 'streaming' ? `Streaming response from ${model}`
-    : isLive && gen?.state === 'done' ? `Generated · ${gen.tokens.toLocaleString()} tokens · ${gen.elapsed}s`
+    : isLive && gen?.state === 'done' ? `Generated in ${gen.elapsed}s`
     : isLive && gen?.state === 'error' ? gen.errorMsg
     : savedForSelected ? `Viewing ${monthLabel(selectedMonth)} · ${fmtDate(savedForSelected.generatedAt)}`
     : `No insight for ${monthLabel(selectedMonth)} yet`;

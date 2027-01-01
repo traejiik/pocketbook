@@ -32,7 +32,7 @@ describe('switching pages', () => {
 
   it('forgets them when an insight is saved, since a stream cannot revalidate', () => {
     const card = source('components/insights/InsightCard.tsx');
-    const saved = card.slice(card.indexOf('if (data.done && data.saved)'), card.indexOf('es.onerror'));
+    const saved = card.slice(card.indexOf("if ('saved' in data)"), card.indexOf('es.onerror'));
     expect(saved).toContain('router.refresh()');
   });
 });

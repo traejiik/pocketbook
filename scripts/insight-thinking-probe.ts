@@ -1,5 +1,6 @@
-// Insight thinking probe: generate one month's note against a live Ollama with
-// reasoning off and on, persist nothing, and write a side-by-side report.
+// Insight probe: write one note against a live Ollama, with reasoning off and on,
+// persist nothing, and write a side-by-side report. A note with a story takes three
+// requests, one per card, and each is measured on its own.
 //
 // Why this exists. `INSIGHT_REQUEST.think` is false because a reasoning run on
 // qwen3.5:4b once spent the whole token budget thinking and produced a blank
@@ -7,7 +8,7 @@
 // hardware, was never measured — the earlier replay was ad hoc and its command
 // was lost. This script is that measurement, committed so it can be re-run.
 //
-// It uses the exact production request: `buildInsightPrompt()` for the prompt,
+// It uses the exact production requests: `buildRequests()` for the prompts,
 // `INSIGHT_REQUEST` for the options (only `think` varies between arms), and
 // `finaliseNote()` for the defect and invented-figure counts. It never calls
 // `generateAndSaveInsight` and never writes an `AiInsight` row.
@@ -18,11 +19,10 @@
 // `next/cache` to `scripts/stubs/next-cache.ts`, producing one self-contained
 // `.cjs` that also runs inside the production image (Node 24, no tsx).
 //
-//   pnpm insights:probe [--month 2026-08] [--arms off,on,low,medium,high] [--runs 1]
+//   pnpm insights:probe [--to 2026-08-31] [--arms off,on,low,medium,high] [--runs 1]
 //                       [--timeout 1800] [--num-ctx 4096] [--out DIR]
 //                       [--ollama URL] [--model NAME] [--skip-warmup]
 //                       [--abs-deltas] [--no-state-verdict] [--no-prior-openings] [--no-story]
-//                       [--lean-story]
 //   pnpm insights:probe --dump prompt.json           build the prompt only
 //   pnpm insights:probe --prompt prompt.json ...     replay it; no database
 //
@@ -33,7 +33,7 @@
 //   scp .data/insight-probe/probe.cjs SERVER:/tmp/
 //   docker exec pocketbook-web mkdir -p /app/.probe
 //   docker cp /tmp/probe.cjs pocketbook-web:/app/.probe/probe.cjs
-//   docker exec -d pocketbook-web sh -c 'node /app/.probe/probe.cjs --month 2026-08 \
+//   docker exec -d pocketbook-web sh -c 'node /app/.probe/probe.cjs --to 2026-08-31 \
 //     --out /app/.probe/out > /app/.probe/probe.log 2>&1'
 //   docker exec pocketbook-web tail -f /app/.probe/probe.log
 //   docker cp pocketbook-web:/app/.probe/out ./insight-probe-2026-08
@@ -89,29 +89,29 @@ if (!process.env.PB_DATABASE_URL) {
 
 const USAGE = `insight-thinking-probe — compare an insight note with reasoning off and on
 
-  --month YYYY-MM   month to summarise (default: newest month with transactions)
+  --to YYYY-MM-DD   last day covered (default: the end of the newest month with
+                    transactions, or today inside it)
   --arms LIST       arms to run, in order, from off,on,low,medium,high (default: off,on)
   --runs N          samples per arm (default: 1)
   --timeout S       per-run budget in seconds (default: 1800, the cron budget)
   --num-ctx N       context window (default: INSIGHT_MODEL_OPTIONS.numCtx)
-  --out DIR         report directory (default: .data/insight-probe/<month>-<stamp>)
+  --out DIR         report directory (default: .data/insight-probe/<day>-<stamp>)
   --ollama URL      override the stored Ollama URL
   --model NAME      override the stored model
   --skip-warmup     do not load the model with a one-token request first
-  --dump FILE       write the prompt as JSON and exit
-  --prompt FILE     replay a dumped prompt instead of reading the database
+  --dump FILE       write the prompts as JSON and exit
+  --prompt FILE     replay dumped prompts instead of reading the database
 
 Prompt variants (combine freely, and pair each with a control run):
   --abs-deltas         give every delta its absolute size, not only a percentage
   --no-state-verdict   restore the old net line that leaves the sign unstated
   --no-prior-openings  drop the do-not-repeat block of recent note openings
-  --no-story           restore the full data dump instead of the brief chosen in code
-  --lean-story         restore the v2.19.2 brief (no FOR CONTEXT, old advice rules)
+  --no-story           one request with the full data instead of one per card
 `;
 
 const { values: args } = parseArgs({
   options: {
-    month: { type: 'string' },
+    to: { type: 'string' },
     ollama: { type: 'string' },
     model: { type: 'string' },
     arms: { type: 'string', default: 'off,on' },
@@ -126,7 +126,6 @@ const { values: args } = parseArgs({
     'no-state-verdict': { type: 'boolean', default: false },
     'no-prior-openings': { type: 'boolean', default: false },
     'no-story': { type: 'boolean', default: false },
-    'lean-story': { type: 'boolean', default: false },
     help: { type: 'boolean', default: false },
   },
 });
@@ -138,16 +137,22 @@ const ARMS: readonly Arm[] = ['off', 'on', 'low', 'medium', 'high'];
 const thinkOf = (arm: Arm): OllamaThink => (arm === 'off' ? false : arm === 'on' ? true : arm);
 
 type PromptFile = {
-  month: string;
+  coversTo: string;
   anchor: string;
   system: string;
-  prompt: string;
+  /** In card order, with `SAID[i]` where card `i`'s finished text goes. One for a plain note. */
+  prompts: string[];
   model?: string;
   ollamaUrl?: string;
   builtAt: string;
   /** Which prompt variants built this text. Absent on files dumped before they existed. */
-  variants?: PromptVariants;
+  variants?: ProbeVariants;
 };
+
+type ProbeVariants = PromptVariants & { story: boolean };
+
+/** Stand-ins for the cards before, filled in from each run's own answers. */
+const SAID = ['{{first card}}', '{{second card}}'];
 
 type NoteScore = {
   content: string;
@@ -161,6 +166,8 @@ type NoteScore = {
 type RunResult = {
   arm: Arm;
   run: number;
+  /** From 1. */
+  card: number;
   status: 'ok' | 'timed out' | 'error';
   detail?: string;
   wallMs: number;
@@ -228,20 +235,19 @@ function parseArms(raw: string | undefined): Arm[] {
 }
 
 /** `default` or `abs-deltas + no-state-verdict`, for the console line and the report. */
-function describeVariants(v: PromptVariants | undefined): string {
+function describeVariants(v: ProbeVariants | undefined): string {
   if (!v) return 'none recorded (file predates variants; old net wording)';
   const on = [
     v.absoluteDeltas ? 'abs-deltas' : null,
     v.stateVerdict === false ? 'no-state-verdict' : null,
     v.priorOpenings === false ? 'no-prior-openings' : null,
     v.story === false ? 'no-story' : null,
-    v.leanStory ? 'lean-story' : null,
   ].filter(Boolean);
   return on.length ? on.join(' + ') : 'default';
 }
 
 const variantFlagsPassed = (a: typeof args): boolean =>
-  Boolean(a['abs-deltas'] || a['no-state-verdict'] || a['no-prior-openings'] || a['no-story'] || a['lean-story']);
+  Boolean(a['abs-deltas'] || a['no-state-verdict'] || a['no-prior-openings'] || a['no-story']);
 
 const secs = (ms: number | undefined): string => (ms === undefined ? '–' : (ms / 1000).toFixed(1));
 const num = (n: number | undefined): string => (n === undefined ? '–' : String(n));
@@ -258,23 +264,25 @@ async function fetchVersion(baseUrl: string): Promise<string> {
   }
 }
 
-async function buildPromptFile(
-  monthArg: string | undefined,
-  variants: PromptVariants,
-): Promise<PromptFile> {
+async function buildPromptFile(toArg: string | undefined, variants: ProbeVariants): Promise<PromptFile> {
   const { prisma } = await import('../lib/prisma');
   const { getLatestTransactionMonth } = await import('../lib/aggregations');
-  const { buildInsightPrompt } = await import('../lib/insights/generation');
-  const { monthKeyOf } = await import('../lib/format');
+  const { collectInsightSnapshot } = await import('../lib/insights/data');
+  const { regenerateDay } = await import('../lib/insights/period');
+  const { buildRequests } = await import('../lib/insights/prompt');
+  const { pickStory } = await import('../lib/insights/story');
+  const { todayIso } = await import('../lib/format');
 
   const settings = await prisma.appSettings.findUnique({ where: { id: 'singleton' } });
-  const month = monthArg ?? (await getLatestTransactionMonth()) ?? monthKeyOf(new Date());
-  const { system, prompt, anchor } = await buildInsightPrompt(month, variants);
+  const today = todayIso();
+  const coversTo = toArg ?? regenerateDay((await getLatestTransactionMonth()) ?? today.slice(0, 7), today) ?? today;
+  const snapshot = await collectInsightSnapshot(coversTo);
+  const { system, requests } = buildRequests(snapshot, variants.story ? pickStory(snapshot) : null, variants);
   return {
-    month,
-    anchor,
+    coversTo,
+    anchor: snapshot.anchor,
     system,
-    prompt,
+    prompts: requests.map((request, i) => request(SAID.slice(0, i))),
     model: settings?.ollamaModel,
     ollamaUrl: settings?.ollamaUrl,
     builtAt: new Date().toISOString(),
@@ -306,8 +314,10 @@ async function warmUp(ctx: Context): Promise<string> {
   return summary;
 }
 
-async function runOne(ctx: Context, arm: Arm, run: number): Promise<RunResult> {
-  const { system, prompt, anchor } = ctx.promptFile;
+/** One request. `said` holds the finished texts of this run's earlier cards. */
+async function runOne(ctx: Context, arm: Arm, run: number, card: number, said: string[]): Promise<RunResult> {
+  const { system, prompts, anchor } = ctx.promptFile;
+  const prompt = said.reduce((text, t, i) => text.replaceAll(SAID[i], () => t), prompts[card - 1]);
   let response = '';
   let thinking = '';
   let firstThinkingMs: number | undefined;
@@ -321,11 +331,11 @@ async function runOne(ctx: Context, arm: Arm, run: number): Promise<RunResult> {
   // A thinking run is otherwise silent for many minutes; say something every 30 s.
   const heartbeat = setInterval(() => {
     console.error(
-      `  [${arm} #${run}] ${secs(elapsed())} s · thinking ${thinking.length} chars · prose ${response.length} chars`,
+      `  [${arm} #${run} card ${card}] ${secs(elapsed())} s · thinking ${thinking.length} chars · prose ${response.length} chars`,
     );
   }, 30_000);
 
-  console.log(`run: think=${thinkOf(arm)} #${run} started`);
+  console.log(`run: think=${thinkOf(arm)} #${run} card ${card} started`);
   try {
     for await (const chunk of ctx.generate({
       baseUrl: ctx.baseUrl,
@@ -361,6 +371,7 @@ async function runOne(ctx: Context, arm: Arm, run: number): Promise<RunResult> {
   return {
     arm,
     run,
+    card,
     status,
     detail,
     wallMs: Math.round(elapsed()),
@@ -370,7 +381,7 @@ async function runOne(ctx: Context, arm: Arm, run: number): Promise<RunResult> {
     responseChars: response.length,
     inlineThinkTags: (response.match(/<\/?think>/gi) ?? []).length,
     stats,
-    note: ctx.finalise(response, anchor, ctx.promptFile.prompt),
+    note: ctx.finalise(response, anchor, prompt),
     thinking,
     response,
   };
@@ -384,7 +395,7 @@ function outcome(result: RunResult): string {
 function summaryLine(result: RunResult): string {
   const s = result.stats;
   return [
-    `run: think=${thinkOf(result.arm)} #${result.run} ${outcome(result)}`,
+    `run: think=${thinkOf(result.arm)} #${result.run} card ${result.card} ${outcome(result)}`,
     `${secs(result.wallMs)} s`,
     `thinking ${result.thinkingChars} chars`,
     `note ${result.note.content.length} chars`,
@@ -396,7 +407,7 @@ function summaryLine(result: RunResult): string {
 }
 
 function writeRunFiles(outDir: string, result: RunResult): void {
-  const base = join(outDir, `${result.arm}-${result.run}`);
+  const base = join(outDir, `${result.arm}-${result.run}-${result.card}`);
   const { thinking, response, note, ...metrics } = result;
   writeFileSync(`${base}.response.md`, `${note.content}\n`);
   writeFileSync(`${base}.thinking.md`, `${thinking}\n`);
@@ -409,24 +420,25 @@ function writeRunFiles(outDir: string, result: RunResult): void {
 function writeReport(outDir: string, ctx: Context, header: ReportHeader, results: RunResult[]): void {
   const { promptFile } = ctx;
   const lines: string[] = [];
-  lines.push(`# Insight thinking probe — ${promptFile.month}`, '');
+  lines.push(`# Insight thinking probe — ${promptFile.coversTo}`, '');
   lines.push(
     `- Model: \`${ctx.model}\` at ${ctx.baseUrl} (${header.ollamaVersion}) · Node ${process.version}`,
-    `- Prompt: ${promptFile.prompt.length} chars user + ${promptFile.system.length} chars system · anchor ${promptFile.anchor} · built ${promptFile.builtAt}`,
+    `- Requests: ${promptFile.prompts.map((p) => p.length).join(' + ')} chars user, each with ${promptFile.system.length} chars system · anchor ${promptFile.anchor} · built ${promptFile.builtAt}`,
     `- Prompt variants: ${describeVariants(promptFile.variants)}`,
     `- Options: \`${JSON.stringify(ctx.options)}\` · timeout ${secs(ctx.timeoutMs)} s · arms ${header.arms.join(', ')} × ${header.runs}`,
     `- Warm-up: ${header.warmup}`,
     '',
-    'The prompt was built once and sent unchanged to every run; only `think` varies. It reads',
-    "renewals and prior-note openings as of today, so it is identical across arms but not",
-    'byte-identical to the note the cron produced on the 1st.',
+    'The prompts were built once; only `think` and the text of the cards before differ between',
+    'runs. They read renewals and prior-note openings as of today, so they are not byte-identical',
+    'to what the scheduled note was given. A model that wrote several paragraphs for one card is',
+    'shown as it answered; the app joins them.',
     '',
     '`prompt + output` counts reasoning tokens in the output. When it nears `numCtx`, Ollama',
     'drops the front of the window — the system rules — and a worse note is a context',
     'overflow, not a verdict on reasoning. Rerun that arm with `--num-ctx 8192` to separate the two.',
     '',
-    '| arm | run | outcome | wall s | first thinking s | first prose s | thinking chars | note chars | prompt tokens | output tokens | prompt + output / numCtx | tok/s | load s | done reason | repaired | defects spelled / foreign / renamed | invented figures |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| arm | run | card | outcome | wall s | first thinking s | first prose s | thinking chars | note chars | prompt tokens | output tokens | prompt + output / numCtx | tok/s | load s | done reason | repaired | defects spelled / foreign / renamed | invented figures |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
   );
   for (const r of results) {
     const s = r.stats ?? {};
@@ -437,13 +449,13 @@ function writeReport(outDir: string, ctx: Context, header: ReportHeader, results
     const tokPerSec = s.outputTokens && s.evalMs ? (s.outputTokens / (s.evalMs / 1000)).toFixed(1) : '–';
     const d = r.note.defects;
     lines.push(
-      `| ${r.arm} | ${r.run} | ${outcome(r)} | ${secs(r.wallMs)} | ${secs(r.firstThinkingMs)} | ${secs(r.firstResponseMs)} | ${r.thinkingChars} | ${r.note.content.length} | ${num(s.promptTokens)} | ${num(s.outputTokens)} | ${total} | ${tokPerSec} | ${secs(s.loadMs)} | ${s.doneReason ?? '–'} | ${r.note.repaired} | ${d.spelledNumbers} / ${d.foreignCurrency} / ${d.renamedCurrency} | ${r.note.invented.length} |`,
+      `| ${r.arm} | ${r.run} | ${r.card} | ${outcome(r)} | ${secs(r.wallMs)} | ${secs(r.firstThinkingMs)} | ${secs(r.firstResponseMs)} | ${r.thinkingChars} | ${r.note.content.length} | ${num(s.promptTokens)} | ${num(s.outputTokens)} | ${total} | ${tokPerSec} | ${secs(s.loadMs)} | ${s.doneReason ?? '–'} | ${r.note.repaired} | ${d.spelledNumbers} / ${d.foreignCurrency} / ${d.renamedCurrency} | ${r.note.invented.length} |`,
     );
   }
   lines.push('');
 
   for (const r of results) {
-    lines.push(`## think=${thinkOf(r.arm)} · run ${r.run} — ${outcome(r)} in ${secs(r.wallMs)} s`, '');
+    lines.push(`## think=${thinkOf(r.arm)} · run ${r.run} · card ${r.card} — ${outcome(r)} in ${secs(r.wallMs)} s`, '');
     if (r.inlineThinkTags > 0) {
       lines.push(`> ${r.inlineThinkTags} \`<think>\` tag(s) arrived inline in the prose; this Ollama did not split reasoning into its own field. The note below has them stripped.`, '');
     }
@@ -467,16 +479,15 @@ async function main(): Promise<void> {
   const arms = parseArms(args.arms);
   const runs = positiveInt(args.runs, 'runs', 1);
   const timeoutMs = positiveInt(args.timeout, 'timeout', 1800) * 1000;
-  if (args.month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(args.month)) {
-    throw new Error(`--month must be YYYY-MM, got "${args.month}"`);
+  if (args.to && (!/^\d{4}-\d{2}-\d{2}$/.test(args.to) || Number.isNaN(Date.parse(args.to)))) {
+    throw new Error(`--to must be YYYY-MM-DD, got "${args.to}"`);
   }
 
-  const variants: PromptVariants = {
+  const variants: ProbeVariants = {
     absoluteDeltas: args['abs-deltas'],
     stateVerdict: !args['no-state-verdict'],
     priorOpenings: !args['no-prior-openings'],
     story: !args['no-story'],
-    leanStory: args['lean-story'],
   };
 
   let prisma: { $disconnect(): Promise<void> } | undefined;
@@ -488,15 +499,15 @@ async function main(): Promise<void> {
       // container there may be no PB_DATABASE_URL to connect with.
       process.env.NEXT_PHASE = 'phase-production-build';
       promptFile = JSON.parse(readFileSync(resolve(args.prompt), 'utf-8')) as PromptFile;
-      console.log(`prompt: replaying ${args.prompt} (${promptFile.month}, built ${promptFile.builtAt})`);
+      console.log(`prompt: replaying ${args.prompt} (${promptFile.coversTo}, built ${promptFile.builtAt})`);
       console.log(`         variants ${describeVariants(promptFile.variants)} — as dumped`);
       if (variantFlagsPassed(args)) {
         console.log('         note: variant flags are ignored on replay; the text is already built');
       }
     } else {
       prisma = (await import('../lib/prisma')).prisma;
-      promptFile = await buildPromptFile(args.month, variants);
-      console.log(`prompt: built for ${promptFile.month} from the database (${promptFile.prompt.length} + ${promptFile.system.length} chars)`);
+      promptFile = await buildPromptFile(args.to, variants);
+      console.log(`prompt: ${promptFile.prompts.length} request(s) built up to ${promptFile.coversTo} from the database (${promptFile.prompts.map((p) => p.length).join(' + ')} chars, system ${promptFile.system.length})`);
       console.log(`         variants ${describeVariants(variants)}`);
     }
 
@@ -528,7 +539,7 @@ async function main(): Promise<void> {
       finalise: finaliseNote,
     };
 
-    const outDir = resolve(args.out ?? join('.data', 'insight-probe', `${promptFile.month}-${stamp()}`));
+    const outDir = resolve(args.out ?? join('.data', 'insight-probe', `${promptFile.coversTo}-${stamp()}`));
     mkdirSync(outDir, { recursive: true });
     writeFileSync(join(outDir, 'prompt.json'), JSON.stringify(promptFile, null, 2));
 
@@ -546,12 +557,16 @@ async function main(): Promise<void> {
     const results: RunResult[] = [];
     for (const arm of arms) {
       for (let run = 1; run <= runs; run++) {
-        const result = await runOne(ctx, arm, run);
-        results.push(result);
-        // Written after every run, so a failure later leaves what already finished.
-        writeRunFiles(outDir, result);
-        writeReport(outDir, ctx, header, results);
-        console.log(summaryLine(result));
+        const said: string[] = [];
+        for (let card = 1; card <= promptFile.prompts.length; card++) {
+          const result = await runOne(ctx, arm, run, card, said);
+          said.push(result.note.content);
+          results.push(result);
+          // Written after every request, so a failure later leaves what already finished.
+          writeRunFiles(outDir, result);
+          writeReport(outDir, ctx, header, results);
+          console.log(summaryLine(result));
+        }
       }
     }
 

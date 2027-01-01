@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { classifyMonth, type InsightKpis, type InsightSnapshot } from '@/lib/insights/data'
+import { periodFor } from '@/lib/insights/period'
+import { pickStory } from '@/lib/insights/story'
+import { cat } from './fixtures/insight-august-2026'
 import {
-  buildPromptFromSnapshot as buildPrompt,
+  buildPromptFromSnapshot,
+  buildRequests,
   INSIGHT_SYSTEM_PROMPT,
-  type PromptVariants,
 } from '@/lib/insights/prompt'
 
 // This file covers the full data prompt — what sparse months and months with
-// nothing to compare against get, and the control for probe runs. Production
-// months with a story get the brief instead; `insights-story.test.ts` covers that.
-const buildPromptFromSnapshot = (s: InsightSnapshot, variants: PromptVariants = {}) =>
-  buildPrompt(s, { story: false, ...variants })
+// nothing to compare against get, and the control for probe runs. A note with a
+// story asks for one card at a time instead; `insights-story.test.ts` covers that.
 
 type SnapshotOverride = Partial<Omit<InsightSnapshot, 'kpis'>> & { kpis?: Partial<InsightKpis> }
 
 function snapshot(over: SnapshotOverride = {}): InsightSnapshot {
   const base: InsightSnapshot = {
-    monthKey: '2026-08',
-    monthName: 'August 2026',
+    period: periodFor('2026-08-31'),
     anchor: 'HUF',
     kpis: {
       income: 800_000,
@@ -32,8 +32,8 @@ function snapshot(over: SnapshotOverride = {}): InsightSnapshot {
     },
     prev: { income: 800_000, expense: 420_000, savings: 100_000, operatingNet: 380_000 },
     categories: [
-      { name: 'Groceries', value: 180_000, prevValue: 140_000 },
-      { name: 'Transport', value: 60_000, prevValue: null },
+      cat('Groceries', 180_000, 140_000),
+      cat('Transport', 60_000, null),
     ],
     trend: [
       { month: 'Mar', net: 120_000 },
@@ -47,7 +47,7 @@ function snapshot(over: SnapshotOverride = {}): InsightSnapshot {
       { category: 'Transport', count: 5, largest: { description: 'Train', amount: 20_000, date: '2026-08-03T00:00:00.000Z', recurring: false } },
     ],
     expenseCount: 42,
-    upcoming: [{ name: 'Netflix', category: 'Subscriptions', daysAway: 6, amount: 4_990 }],
+    upcoming: [{ name: 'Netflix', category: 'Subscriptions', daysAway: 6, dueOn: '2026-09-06', amount: 4_990 }],
     installments: [
       { name: 'Phone', paid: 10, total: 12, endsOn: '2026-10-01T00:00:00.000Z', cadence: 'fortnightly', perChargeAmount: 25_000 },
     ],
@@ -69,7 +69,7 @@ function snapshot(over: SnapshotOverride = {}): InsightSnapshot {
 describe('classifyMonth', () => {
   it('classifies a real overspend as a deficit', () => {
     expect(
-      classifyMonth({ kpis: { income: 500_000, expense: 600_000, savings: 0 }, expenseCount: 40 }),
+      classifyMonth({ kpis: { income: 500_000, expense: 600_000, savings: 0 }, expenseCount: 40, whole: true }),
     ).toBe('deficit')
   })
 
@@ -79,32 +79,44 @@ describe('classifyMonth', () => {
   it('does not call a heavy savings month a deficit, even though net is negative', () => {
     const kpis = { income: 500_000, expense: 300_000, savings: 1_200_000 }
     expect(kpis.income - kpis.expense - kpis.savings).toBeLessThan(0) // net is negative
-    expect(classifyMonth({ kpis, expenseCount: 40 })).toBe('strong')
+    expect(classifyMonth({ kpis, expenseCount: 40, whole: true })).toBe('strong')
   })
 
   it('classifies a thin margin as tight', () => {
     expect(
-      classifyMonth({ kpis: { income: 500_000, expense: 480_000, savings: 0 }, expenseCount: 40 }),
+      classifyMonth({ kpis: { income: 500_000, expense: 480_000, savings: 0 }, expenseCount: 40, whole: true }),
     ).toBe('tight')
   })
 
   it('classifies an ordinary month as steady', () => {
     expect(
-      classifyMonth({ kpis: { income: 500_000, expense: 350_000, savings: 50_000 }, expenseCount: 40 }),
+      classifyMonth({ kpis: { income: 500_000, expense: 350_000, savings: 50_000 }, expenseCount: 40, whole: true }),
     ).toBe('steady')
   })
 
   it('classifies too few transactions as sparse before anything else', () => {
     expect(
-      classifyMonth({ kpis: { income: 500_000, expense: 900_000, savings: 0 }, expenseCount: 2 }),
+      classifyMonth({ kpis: { income: 500_000, expense: 900_000, savings: 0 }, expenseCount: 2, whole: true }),
     ).toBe('sparse')
   })
 
   it('classifies a month with no income as sparse rather than a deficit', () => {
     expect(
-      classifyMonth({ kpis: { income: 0, expense: 90_000, savings: 0 }, expenseCount: 30 }),
+      classifyMonth({ kpis: { income: 0, expense: 90_000, savings: 0 }, expenseCount: 30, whole: true }),
     ).toBe('sparse')
   })
+})
+
+describe('classifyMonth before the month is over', () => {
+  const at = (income: number, expense: number, expenseCount = 9) =>
+    classifyMonth({ kpis: { income, expense, savings: 0 }, expenseCount, whole: false })
+
+  it('never says overspent, since the salary may not be in yet', () => {
+    expect(at(0, 300_000)).toBe('steady')
+    expect(at(310_000, 300_000)).toBe('steady')
+  })
+
+  it('needs three expenses', () => expect([at(0, 9_000, 2), at(0, 9_000, 3)]).toEqual(['sparse', 'steady']))
 })
 
 describe('buildPromptFromSnapshot', () => {
@@ -145,10 +157,10 @@ describe('buildPromptFromSnapshot', () => {
 
   it('reports an unconvertible renewal as unavailable rather than free', () => {
     const { prompt } = buildPromptFromSnapshot(
-      snapshot({ upcoming: [{ name: 'Spotify', category: 'Subscriptions', daysAway: 3, amount: null }] }),
+      snapshot({ upcoming: [{ name: 'Spotify', category: 'Subscriptions', daysAway: 3, dueOn: '2026-09-04', amount: null }] }),
     )
-    expect(prompt).toContain('Spotify: due in 3 day(s), amount unavailable (no exchange rate)')
-    expect(prompt).not.toContain('Spotify: due in 3 day(s), 0 Ft')
+    expect(prompt).toContain('Spotify: due on 4 September, amount unavailable (no exchange rate)')
+    expect(prompt).not.toContain('Spotify: due on 4 September, 0 Ft')
   })
 
   it('flags totals as incomplete when transactions could not be converted', () => {
@@ -258,7 +270,7 @@ describe('prompt variants', () => {
 
     it('gives a fall its size too, unsigned, because the direction word carries it', () => {
       const { prompt } = buildPromptFromSnapshot(
-        snapshot({ categories: [{ name: 'Subscription', value: 32_920, prevValue: 35_238 }] }),
+        snapshot({ categories: [cat('Subscription', 32_920, 35_238)] }),
         { absoluteDeltas: true },
       )
       expect(prompt).toContain('Subscription: 32 920 Ft (down 2318 Ft, 7% from 35 238 Ft last month)')
@@ -400,8 +412,9 @@ describe('jars in the prompt', () => {
     expect(prompt).toContain('Taken back out of jars: 30 000 Ft — money set aside earlier, neither income nor savings')
   })
 
-  it('keeps the line in the shorter story brief', () => {
-    expect(buildPrompt(snapshot({ kpis }), { story: true }).prompt).toContain('Put into jars: 30 000 Ft')
+  it('keeps the line in the first card of a whole month', () => {
+    const s = snapshot({ kpis })
+    expect(buildRequests(s, pickStory(s)).requests[0]([])).toContain('Put into jars: 30 000 Ft')
   })
 
   it('stays silent in a month without jars', () => {

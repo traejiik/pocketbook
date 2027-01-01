@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { generateAndSaveInsight } from '@/lib/insights/generation'
+import { periodFor } from '@/lib/insights/period'
 import { sendInstanceNotification } from '@/lib/notifications/instance'
 import { logger } from '@/lib/logger'
 
@@ -26,22 +27,17 @@ export async function POST(request: Request) {
   // that just ended — generating for the current month here would produce an
   // insight over a day's worth (or less) of data.
   const now = new Date()
-  // First day of the current month = the moment `monthCovered` finished. Any
+  // First day of the current month = the moment that month finished. Any
   // insight generated at/after this is "final" (computed over the whole month).
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-  const monthCovered = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
-    .toISOString()
-    .slice(0, 7)
+  const coversTo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0)).toISOString().slice(0, 10)
   // Skip only when a final insight already exists (retry-safe). A note generated
   // mid-month over partial data is stale once the month closes, so it gets
   // regenerated and replaced rather than kept.
-  const latest = await prisma.aiInsight.findFirst({
-    where: { monthCovered },
-    orderBy: { generatedAt: 'desc' },
-  })
+  const latest = await prisma.aiInsight.findUnique({ where: { coversTo: new Date(`${coversTo}T00:00:00Z`) } })
   if (latest && latest.generatedAt >= monthEnd) {
     log.info('monthly insight skipped', {
-      month: monthCovered,
+      coversTo,
       reason: 'a final note for that month already exists',
       generatedAt: latest.generatedAt,
     })
@@ -49,22 +45,17 @@ export async function POST(request: Request) {
   }
 
   const insight = await generateAndSaveInsight({
-    monthCovered,
+    coversTo,
     ollamaUrl: settings.ollamaUrl,
     ollamaModel: settings.ollamaModel,
   })
 
-  const monthName = new Date(`${monthCovered}-01T00:00:00Z`).toLocaleDateString('en-GB', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
   await sendInstanceNotification({
     type: 'monthlyInsightReady',
-    month: monthName,
+    month: periodFor(coversTo).title,
     model: settings.ollamaModel,
   })
 
-  log.info('monthly insight generated', { month: monthCovered, id: insight.id })
-  return Response.json({ generated: true, id: insight.id, monthCovered })
+  log.info('monthly insight generated', { coversTo, id: insight.id })
+  return Response.json({ generated: true, id: insight.id, coversTo })
 }

@@ -1,6 +1,25 @@
-import { fmtAnchor } from '../format'
+import { monthName } from '../dashboard/months'
+import { fmtAnchor, shiftMonthKey } from '../format'
 import type { InsightSnapshot, MonthVerdict } from './data'
-import { HEADLINE_FLOOR_SHARE, pickStory, smallMoves, type CategoryMove, type Story } from './story'
+import type { InsightPeriod } from './period'
+import { largestCategory, smallMoves, type CategoryMove, type Story, type StoryAction } from './story'
+
+const ROLE = `You are the analyst behind a personal finance ledger, writing a short note its owner reads. You have their real figures in front of you. Write like someone who has read them, not like someone filling in a template.`
+
+/** What every request needs, whichever text it asks for. */
+const COPY_RULES = `NEVER OPEN WITH
+"Here is", "Based on", "Overall", "Looking at", "This month saw", "In summary", or any restatement of what you were asked to do. Start with the finding itself.
+
+BANNED PHRASES
+"it's worth noting", "financial health", "keep up the good work", "stay on track", "moving forward", "at the end of the day", "as always", "a mixed picture".
+
+AMOUNTS (THE STRICTEST RULE HERE)
+Every amount is given to you already formatted. Copy it character for character.
+Do not convert it to another currency. Do not rename the currency. Do not rescale it into thousands or millions. Do not round it. Do not spell any number out in words.
+Write "150 000 Ft", never "one hundred fifty thousand forint", never "150 thousand", never "150,000 pounds".
+Keep the space between digit groups: "289 708 Ft", never "289708 Ft" and never "289,708 Ft".
+Percentages are digits too: write "70%" or "24%", never "seventy percent" or "twenty-four percent".
+The only currency that exists in this note is the one in the figures below. If you catch yourself typing the name of any other currency, you have made an error.`
 
 /**
  * Persona and the rules that do not change month to month. Sent as Ollama's
@@ -14,30 +33,36 @@ import { HEADLINE_FLOOR_SHARE, pickStory, smallMoves, type CategoryMove, type St
  * passing action. Those that tried priced a saving from nothing ("cancelling
  * would save 29 570 Ft", for a renewal that does not exist).
  */
-export const INSIGHT_SYSTEM_PROMPT = `You are the analyst behind a personal finance ledger, writing the monthly note its owner reads. You have their real figures in front of you. Write like someone who has read them, not like someone filling in a template.
+export const INSIGHT_SYSTEM_PROMPT = `${ROLE}
 
 OUTPUT SHAPE
-Plain prose paragraphs separated by a single blank line. Nothing else: no headings, no bullet points, no numbered lists, no markdown, no emoji, no exclamation marks. Address the owner as "you". Use past tense for the month under review.
+Plain prose paragraphs separated by a single blank line. Nothing else: no headings, no bullet points, no numbered lists, no markdown, no emoji, no exclamation marks. Address the owner as "you". Use past tense for what has happened.
 
-NEVER OPEN WITH
-"Here is", "Based on", "Overall", "Looking at", "This month saw", "In summary", or any restatement of what you were asked to do. Start with the finding itself.
-
-BANNED PHRASES
-"it's worth noting", "financial health", "keep up the good work", "stay on track", "moving forward", "at the end of the day", "as always", "a mixed picture".
-
-AMOUNTS (THE STRICTEST RULE HERE)
-Every amount is given to you already formatted. Copy it character for character.
-Do not convert it to another currency. Do not rename the currency. Do not rescale it into thousands or millions. Do not round it. Do not spell any number out in words.
-Write "150 000 Ft", never "one hundred fifty thousand forint", never "150 thousand", never "150,000 pounds".
-Keep the space between digit groups: "289 708 Ft", never "289708 Ft" and never "289,708 Ft".
-Percentages are digits too: write "70%" or "24%", never "seventy percent" or "twenty-four percent".
-The only currency that exists in this note is the one in the figures below. If you catch yourself typing the name of any other currency, you have made an error.
+${COPY_RULES}
 
 EVERY PARAGRAPH EARNS ITS PLACE
 Each one must carry at least one figure from the data, attached to something you name: a category, a recurring rule, or a specific transaction. A paragraph with no named specific is a paragraph to delete. Never invent a figure, a category, a merchant or a trend that is not in the data given to you — if the data does not support a claim, do not make it.
 
 THE LAST PARAGRAPH IS AN ACTION
 End with exactly one recommendation. It must name a real category, recurring rule or transaction from the data, carry a figure copied from the data above, and be something they could do in the next week or two. Quote what the thing costs now; do not work out a new figure for what they would save or spend instead. Generic advice is a failure: "consider budgeting", "track your spending", "review your subscriptions", "build an emergency fund" and anything of that kind are not acceptable endings. If the data supports no change worth making, say which specific thing you are recommending they leave alone, and why.`
+
+/**
+ * The system prompt of a note written one paragraph per request. All three requests
+ * send it word for word the same, so Ollama may reuse what it has already read.
+ *
+ * It asks for no recommendation: the closing-action rule above, sent with every
+ * request, would put advice in all three. The third request carries it instead. And
+ * no prompt names the thing it is writing, which a small model repeats back.
+ */
+export const CARD_SYSTEM_PROMPT = `${ROLE}
+
+OUTPUT SHAPE
+One plain prose paragraph of one to three sentences. Nothing else: no headings, no bullet points, no numbered lists, no markdown, no emoji, no exclamation marks. Address the owner as "you". Use past tense for what has happened.
+
+${COPY_RULES}
+
+EARN ITS PLACE
+Name at least one thing from the data, with its figure. Never invent a figure, a category, a merchant or a trend that is not in the data given to you — if the data does not support a claim, do not make it.`
 
 /**
  * The month-specific directive. Chosen by `classifyMonth`, not by the model, so a
@@ -79,9 +104,9 @@ Do not narrate the absence of data as if it were an event: there was no collapse
 }
 
 /**
- * Prompt shapes the probe can toggle. `stateVerdict` and `story` are on by default
- * because probe runs earned it; the other two are experiments, off unless a caller
- * opts in.
+ * Prompt shapes the probe can toggle. `stateVerdict` is on by default because
+ * probe runs earned it; `absoluteDeltas` is an experiment, off unless a caller opts
+ * in, and only affects the full prompt.
  * `pnpm insights:probe` sets them from flags; nothing else passes this argument.
  *
  * Each one exists because every model tested on the August 2026 prompt — qwen3.5:4b,
@@ -115,26 +140,6 @@ export type PromptVariants = {
    * importing July's verdict along with its phrasing.
    */
   priorOpenings?: boolean
-  /**
-   * Replace the data dump with a brief chosen in code (`pickStory`): the one move
-   * the note is about, whether one purchase explains it, and the recommendation.
-   * On unless set to `false`. Sparse months, and months with nothing to compare
-   * against, still get the full prompt.
-   *
-   * Measured on llama3.2, August 2026, three notes each (2026-09-18): the full
-   * prompt headlined Other Expense once, by percentage, and produced no passing
-   * recommendation; the brief headlined it with the AirPods purchase and closed on
-   * a passing recommendation in all three, with no invented figures. `false`
-   * restores the full prompt for control runs; `absoluteDeltas` only affects it.
-   */
-  story?: boolean
-  /**
-   * Restore the v2.19.2 brief: no FOR CONTEXT block, the old "two or three
-   * paragraphs", and advice chosen without the verdict (so a deficit month can be
-   * told to leave spending alone). Off by default; it exists as the control arm
-   * for probing the fuller brief.
-   */
-  leanStory?: boolean
 }
 
 /**
@@ -144,175 +149,166 @@ export type PromptVariants = {
  */
 export const PRIOR_OPENINGS_HEADING = 'YOU ALREADY WROTE THESE'
 
-/** `up 34% from 120 000 Ft`, `down 8% from …`, `new this month`, or empty. */
+/**
+ * Heads the finished text of the cards before this one. Left out of the data for the
+ * same reason: a figure the model made up on one card must not pass on the next.
+ */
+export const ALREADY_READ_HEADING = 'THE READER HAS JUST READ'
+
+/** What the earlier figure is called: "last month", or "by 10 December". */
+function thenOf(p: InsightPeriod): string {
+  return p.whole ? 'last month' : p.against
+}
+
+/** "15 January", for a date the reader may meet weeks after the note was written. */
+function dayAndMonth(day: string): string {
+  return new Date(`${day.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+}
+
+/** `up 34% from 120 000 Ft last month`, `down 8% from …`, `new this month`, or empty. */
 function deltaOf(
   current: number,
   previous: number | null,
   anchor: string,
+  period: InsightPeriod,
   absolute = false,
 ): string {
+  const then = thenOf(period)
+  if (!period.whole && !previous) return ` (nothing ${then})`
   if (previous === null) return ' (not present last month)'
   if (previous === 0) return ' (new this month)'
   const pct = Math.round(((current - previous) / Math.abs(previous)) * 100)
-  if (pct === 0) return ` (flat vs ${fmtAnchor(previous, anchor)} last month)`
+  if (pct === 0) return ` (flat vs ${fmtAnchor(previous, anchor)} ${then})`
   const direction = pct > 0 ? 'up' : 'down'
   const size = absolute ? `${fmtAnchor(Math.abs(current - previous), anchor)}, ` : ''
-  return ` (${direction} ${size}${Math.abs(pct)}% from ${fmtAnchor(previous, anchor)} last month)`
+  return ` (${direction} ${size}${Math.abs(pct)}% from ${fmtAnchor(previous, anchor)} ${then})`
 }
 
 /**
- * The frame for a story-mode note, per verdict. Shorter than `VERDICT_DIRECTIVES`
- * because the choosing those spell out ("find the one thing that moved", "name the
- * two categories most responsible") has already been done in code.
- *
- * None of this wording says "story" or "action". The first version did, under
- * headings `THE STORY` and `THE ACTION`, and two of three probe notes opened "The
- * story of August 2026…" — the model narrates its instructions when they name the
- * thing it is writing.
+ * How the first card of a whole month's note opens, per verdict. Shorter than
+ * `VERDICT_DIRECTIVES` because the choosing those spell out ("find the one thing that
+ * moved") has already been done in code. The second half depends on whether anything
+ * moved: a quiet month that overspent has no single category to blame.
  */
-const STORY_DIRECTIVES: Record<Exclude<MonthVerdict, 'sparse'>, string> = {
-  deficit: `This month spent more than it took in. Open with the shortfall and its size, from the net line above, then write about what moved: it is what drove the shortfall. Do not soften it, and do not end on reassurance the figures do not support.`,
-  tight: `The month stayed positive, but barely. Say by how much in the first sentence, then write about what moved: it is what consumed the margin.`,
-  strong: `The month ran a real surplus. Say so once, in the first sentence, then write about what moved: it is what is still drifting. Do not congratulate.`,
-  steady: `Nothing dramatic happened this month. Write about what moved: it is the one thing that changed. Do not manufacture drama.`,
+const FRAMES: Record<Exclude<MonthVerdict, 'sparse'>, { open: string; moved: string; quiet: string }> = {
+  deficit: {
+    open: 'This month spent more than it took in. Open with the shortfall and its size, from the net line above. Do not soften it, and do not end on reassurance the figures do not support.',
+    moved: 'Then write about what moved: it is what drove the shortfall.',
+    quiet: 'Then say that no single category drove it.',
+  },
+  tight: {
+    open: 'The month stayed positive, but barely. Say by how much in the first sentence.',
+    moved: 'Then write about what moved: it is what consumed the margin.',
+    quiet: 'Then say that no single category consumed the margin.',
+  },
+  strong: {
+    open: 'The month ran a real surplus. Say so once, in the first sentence. Do not congratulate.',
+    moved: 'Then write about what moved: it is what is still drifting.',
+    quiet: 'Then say that nothing moved much.',
+  },
+  steady: {
+    open: 'Nothing dramatic happened this month. Do not manufacture drama. Say what was left of income after expenses.',
+    moved: 'Then write about what moved: it is the one thing that changed.',
+    quiet: 'Then say that nothing moved much.',
+  },
 }
 
-const STORY_RULES = `What moved and the recommendation are the whole note. Use only the figures above: no other amounts, shares or percentages, and none worked out from them. The lines under WHAT MOVED say what changed and, where they say so, which expense was behind it; they do not say why, so offer no cause of your own. Close with the recommendation, in your own words, keeping its figure. The capitalised headings are labels for you: do not repeat them or refer to them. Write two or three paragraphs.`
+/** The same before the month is over, when nothing can be said about how it went. */
+function partFrame(s: InsightSnapshot, quiet: boolean): string {
+  const open = s.kpis.operatingNet < 0
+    ? 'Say how expenses compare with income so far'
+    : 'Say what was left of income after expenses'
+  return `The month is not over: these figures cover ${s.period.words}. Say so in the first sentence. Do not call the month good or bad, and do not estimate how it will end. ${open}, then ${quiet ? 'that nothing moved much' : 'what moved'}.`
+}
 
-/**
- * The fuller brief's rules. What moved and the recommendation still lead; the
- * FOR CONTEXT lines add a little substance, placed in their own paragraph so they
- * cannot be read as a cause of what moved, and never turned into a second piece
- * of advice. July 2026's lean note was three thin sentences.
- */
-const STORY_RULES_WITH_CONTEXT = `What moved and the recommendation lead the note. Use only the figures above: no other amounts, shares or percentages, and none worked out from them. The lines under WHAT MOVED say what changed and, where they say so, which expense was behind it; they do not say why, so offer no cause of your own. The lines under FOR CONTEXT are background: give them one paragraph between what moved and the recommendation, using two of them at most, and do not present them as the cause of what moved or recommend anything from them. Close with the recommendation, in your own words, keeping its figures. The capitalised headings are labels for you: do not repeat them or refer to them. Write three short paragraphs.`
-
-function storyMoveLine(m: CategoryMove, money: (n: number) => string): string {
-  if (m.prevValue === null || m.prevValue === 0) {
-    return `${m.name}: ${money(m.value)}, with no spending in it last month.`
-  }
+function moveLine(m: CategoryMove, then: string, money: (n: number) => string): string {
+  if (!m.prevValue) return `${m.name}: ${money(m.value)}, with nothing in it ${then}.`
+  if (m.value === 0) return `${m.name}: nothing, against ${money(m.prevValue)} ${then}.`
   const pct = Math.round((Math.abs(m.change) / Math.abs(m.prevValue)) * 100)
   const direction = m.change > 0 ? 'up' : 'down'
-  return `${m.name}: ${money(m.value)}, ${direction} ${money(Math.abs(m.change))} (${pct}%) from ${money(m.prevValue)} last month.`
+  return `${m.name}: ${money(m.value)}, ${direction} ${money(Math.abs(m.change))} (${pct}%) from ${money(m.prevValue)} ${then}.`
 }
 
-function storyDetail(m: CategoryMove, money: (n: number) => string): string | null {
+/** The expenses behind a move. It names the category, since the reader of this line has not seen the move. */
+function behindLine(m: CategoryMove, then: string, money: (n: number) => string): string {
   const l = m.largest
-  if (!l) return null
-  const on = `${money(l.amount)} on ${l.date.slice(0, 10)}`
+  if (m.value === 0) return `There was nothing in ${m.name}, after ${money(m.prevValue ?? 0)} ${then}.`
+  if (!l) return `${m.name} came to ${money(m.value)}.`
+  const largest = `${l.description}, ${money(l.amount)} on ${dayAndMonth(l.date)}`
   switch (m.explainedBy) {
     case 'one-purchase':
-      return `Most of that rise was one purchase: ${l.description}, ${on}. It was not a recurring charge.`
+      return `Most of the rise in ${m.name} was one purchase: ${largest}. It was not a recurring charge.`
     case 'recurring-charge':
-      return `Most of that rise was one recurring charge: ${l.description}, ${on}.`
+      return `Most of the rise in ${m.name} was one recurring charge: ${largest}.`
     case 'many':
-      return `It was spread across ${m.count ?? 'several'} expenses; the largest was ${l.description}, ${on}.`
+      return `${m.name} was spread across ${m.count ?? 'several'} expenses; the largest was ${largest}.`
     default:
-      return null
+      return `The largest expense in ${m.name} was ${largest}.`
   }
 }
 
-function storyLines(story: Story, s: InsightSnapshot, money: (n: number) => string, lean: boolean): string[] {
-  if (!story.headline && !lean) {
-    const moves = smallMoves(s)
-    return moves.length
-      ? [
-          `  Nothing moved much: no category changed enough to single out. The largest changes were small:`,
-          ...moves.map((m) => `  ${storyMoveLine(m, money)}`),
-        ]
-      : [`  Nothing moved: every category was the same as last month.`]
-  }
-  if (!story.headline) {
-    return [
-      `  No category changed by more than ${money(Math.round(s.kpis.expense * HEADLINE_FLOOR_SHARE))} (${Math.round(HEADLINE_FLOOR_SHARE * 100)}% of this month's expenses), so there is no single thing to single out.`,
-    ]
-  }
-  const lines = [`  ${storyMoveLine(story.headline, money)}`]
-  const detail = storyDetail(story.headline, money)
-  if (detail) lines.push(`  ${detail}`)
-  if (story.also) lines.push(`  Also: ${storyMoveLine(story.also, money)}`)
-  return lines
-}
-
-function actionLine(story: Story, money: (n: number) => string): string {
-  const a = story.action
+/** The one recommendation, chosen in `pickStory` and worded for when it is read. */
+function actionLine(a: StoryAction, p: InsightPeriod, money: (n: number) => string): string {
+  const next = `in ${monthName(shiftMonthKey(p.month, 1))}`
   switch (a.kind) {
     case 'leave-alone':
       return `Recommend leaving the ${a.description} purchase (${money(a.amount)}) as it is: it was a single purchase, not a recurring cost, so there is nothing to cancel.`
     case 'renewal':
-      return `${a.name} renews in ${a.daysAway} day(s) for ${money(a.amount)}. Recommend deciding before then whether it is still worth that, and changing or cancelling it if not.`
-    case 'watch':
-      return a.prevValue === null || a.prevValue === 0
-        ? `Recommend watching ${a.category} next month: ${money(a.value)} this month, with nothing in it last month and no single expense to cancel.`
-        : `Recommend watching ${a.category} next month: ${money(a.value)} this month against ${money(a.prevValue)} last month, with no single expense to cancel.`
+      return `${a.name} renews on ${dayAndMonth(a.dueOn)} for ${money(a.amount)}. Recommend deciding before then whether it is still worth that, and changing or cancelling it if not.`
+    case 'watch': {
+      const when = p.whole ? next : `for the rest of ${monthName(p.month)}`
+      const now = `${money(a.value)} ${p.whole ? 'this month' : 'so far'}`
+      return a.prevValue
+        ? `Recommend watching ${a.category} ${when}: ${now}${p.whole ? '' : ','} against ${money(a.prevValue)} ${thenOf(p)}, with no single expense to cancel.`
+        : `Recommend watching ${a.category} ${when}: ${now}, with nothing in it ${thenOf(p)} and no single expense to cancel.`
+    }
     case 'no-change':
       return `Nothing needs changing. Recommend leaving spending as it is; the largest category was ${a.category} at ${money(a.value)}.`
+    // Only a whole month overspends or comes close to it, so "last month" is right throughout.
     case 'close-gap': {
       const gap =
         a.verdict === 'deficit'
-          ? `Expenses ran ${money(a.gap)} over income, so spending needs to come down next month.`
-          : `The month kept only ${money(a.gap)} of its income, so there is little room next month.`
+          ? `Expenses ran ${money(a.gap)} over income, so spending needs to come down ${next}.`
+          : `The month kept only ${money(a.gap)} of its income, so there is little room ${next}.`
       if (a.renewal) {
-        return `${gap} ${a.renewal.name} renews in ${a.renewal.daysAway} day(s) for ${money(a.renewal.amount)}. Recommend deciding before then whether it is still worth that, and cancelling or changing it if not.`
+        return `${gap} ${a.renewal.name} renews on ${dayAndMonth(a.renewal.dueOn)} for ${money(a.renewal.amount)}. Recommend deciding before then whether it is still worth that, and cancelling or changing it if not.`
       }
       if (a.purchase) {
-        return `${gap} The ${a.purchase.description} purchase (${money(a.purchase.amount)}) was a one-off, not a recurring cost. Recommend holding off on other one-off purchases in ${a.category} next month.`
+        return `${gap} The ${a.purchase.description} purchase (${money(a.purchase.amount)}) was a one-off, not a recurring cost. Recommend holding off on other one-off purchases in ${a.category} ${next}.`
       }
       if (a.category === null || a.value === null) {
         return a.verdict === 'deficit'
-          ? `${gap} No single day-to-day category drove it. Recommend trimming ${money(a.gap)} from day-to-day spending next month, not from fixed costs.`
-          : `${gap} No single day-to-day category drove it. Recommend keeping day-to-day spending from growing next month.`
+          ? `${gap} No single day-to-day category drove it. Recommend trimming ${money(a.gap)} from day-to-day spending ${next}, not from fixed costs.`
+          : `${gap} No single day-to-day category drove it. Recommend keeping day-to-day spending from growing ${next}.`
       }
       if (!a.rose) {
         return a.verdict === 'deficit'
-          ? `${gap} Recommend trimming ${a.category}, the largest day-to-day category at ${money(a.value)} this month, by ${money(a.gap)} next month.`
-          : `${gap} Recommend keeping ${a.category}, the largest day-to-day category at ${money(a.value)} this month, from growing next month.`
+          ? `${gap} Recommend trimming ${a.category}, the largest day-to-day category at ${money(a.value)} this month, by ${money(a.gap)} ${next}.`
+          : `${gap} Recommend keeping ${a.category}, the largest day-to-day category at ${money(a.value)} this month, from growing ${next}.`
       }
       return a.prevValue === null || a.prevValue === 0
-        ? `${gap} Recommend bringing ${a.category} down next month: ${money(a.value)} this month, with nothing in it last month.`
+        ? `${gap} Recommend bringing ${a.category} down ${next}: ${money(a.value)} this month, with nothing in it last month.`
         : `${gap} Recommend bringing ${a.category} back toward last month's ${money(a.prevValue)}; it was ${money(a.value)} this month.`
     }
   }
 }
 
-/**
- * Up to three background lines for the fuller brief, in priority order: savings
- * (when any, and not already in a strong month's figures), the month against the
- * six-month average, and fixed commitments. Every figure is data the snapshot
- * carries; none is derived here beyond the average the full prompt also states.
- * The month's largest single expense is deliberately left out: it is usually rent,
- * and rent in the brief is what produced "pay your rent" advice before v2.18.
- */
-function contextLines(s: InsightSnapshot, money: (n: number) => string, sixMonthAverage: number | null): string[] {
-  const lines: string[] = []
-  const { kpis } = s
-  if (kpis.savings > 0 && s.verdict !== 'strong') {
-    lines.push(`  Put aside for savings: ${money(kpis.savings)} (${kpis.savingsRate}% of income).`)
-  }
-  if (sixMonthAverage !== null) {
-    // "After savings" on both sides: the figures block states income minus
-    // expenses, and a bare "net" beside it invites the model to conflate the two.
-    const after = kpis.setAside === 0 ? 'after savings' : 'after savings and jars'
-    lines.push(`  Six-month average net ${after}: ${money(sixMonthAverage)}; this month, ${after}: ${money(kpis.net)}.`)
-  }
-  if (s.committed.monthlyExpenses > 0) {
-    lines.push(`  Fixed monthly commitments: ${money(s.committed.monthlyExpenses)} of this month's ${money(kpis.expense)} in expenses.`)
-  }
-  return lines.slice(0, 3)
+const COPY_REMINDER = 'Copy every amount exactly as written above — same digits, same currency, never spelled out in words.'
+
+function amountsLine(s: InsightSnapshot): string {
+  return `All amounts are in ${s.anchor} and are already formatted — reproduce them exactly as written.`
 }
 
 function section(title: string, lines: string[], empty: string): string {
   return `${title}\n${lines.length ? lines.join('\n') : `  ${empty}`}`
 }
 
-export function buildPromptFromSnapshot(
-  s: InsightSnapshot,
-  variants: PromptVariants = {},
-): { system: string; prompt: string } {
+/** The lines about the totals, which the full prompt and the first card share. */
+function figureLines(s: InsightSnapshot, variants: PromptVariants) {
   const money = (n: number) => fmtAnchor(n, s.anchor)
   const { kpis } = s
   const delta = (current: number, previous: number | null) =>
-    deltaOf(current, previous, s.anchor, variants.absoluteDeltas)
+    deltaOf(current, previous, s.anchor, s.period, variants.absoluteDeltas)
 
   // State which side of zero the month fell on rather than leaving the sign for
   // the model to read off the figure. The old wording is kept for control runs.
@@ -351,8 +347,15 @@ export function buildPromptFromSnapshot(
           `  Net after savings: ${money(kpis.net)} — the same figure, because nothing was put aside this month`,
         ]
 
-  const incomeLine = `  Income: ${money(kpis.income)}${s.prev ? delta(kpis.income, s.prev.income) : ''}`
-  const expenseLine = `  Expenses: ${money(kpis.expense)}${s.prev ? delta(kpis.expense, s.prev.expense) : ''}`
+  // Income on its own before the month is over: a salary a few days later than last
+  // month would read as a fall.
+  const incomeLine = s.period.whole
+    ? `  Income: ${money(kpis.income)}${s.prev ? delta(kpis.income, s.prev.income) : ''}`
+    : `  Income in ${s.period.words}: ${money(kpis.income)}`
+  const netSoFarLine = `  Income minus expenses so far: ${money(kpis.operatingNet)}${
+    kpis.operatingNet < 0 ? ' — the month is not over, so do not call this a shortfall' : ''
+  }`
+  const expenseLine = `  Expenses${s.period.whole ? '' : ` in ${s.period.words}`}: ${money(kpis.expense)}${s.prev ? delta(kpis.expense, s.prev.expense) : ''}`
   // A withdrawal is money the user already had, so the line names both halves and
   // says outright that it is not income — otherwise a small model credits the month.
   const withdrawn = kpis.withdrawn ?? 0
@@ -370,18 +373,64 @@ export function buildPromptFromSnapshot(
   const balanceLine = s.balance
     ? `  Running balance: opened the month at ${money(s.balance.carriedIn)} carried forward from earlier months and closed at ${money(s.balance.closing)} — money brought forward, not this month's income, so never add it to the figures above`
     : null
-  const headline = [
-    incomeLine,
-    expenseLine,
-    savingsLine,
-    ...(jarLine ? [jarLine] : []),
-    ...netLines,
-    rateLine,
-    ...(balanceLine ? [balanceLine] : []),
-    `  Expense transactions recorded: ${s.expenseCount}`,
-  ]
+  const jar = jarLine ? [jarLine] : []
+  const balance = balanceLine ? [balanceLine] : []
+  return {
+    all: s.period.whole
+      ? [incomeLine, expenseLine, savingsLine, ...jar, ...netLines, rateLine, ...balance, `  Expense transactions recorded: ${s.expenseCount}`]
+      : [incomeLine, expenseLine, ...(kpis.savings !== 0 ? [savingsLine] : []), ...jar, netSoFarLine, `  Expense transactions recorded: ${s.expenseCount}`],
+    // Only what the first card's frame needs. With all the lines, two of three probe
+    // notes recited them: savings rate, transaction count. A strong month's frame is
+    // its savings, so it keeps those.
+    frame: s.period.whole
+      ? [incomeLine, expenseLine, netLines[0], ...(s.verdict === 'strong' ? [savingsLine, netLines[1], rateLine] : []), ...jar, ...balance]
+      : [incomeLine, expenseLine, netSoFarLine],
+  }
+}
 
-  const categories = s.categories.map(
+/** One block, or none. */
+function incompleteBlock(s: InsightSnapshot): string[] {
+  const n = s.kpis.unconvertibleCount
+  return n > 0
+    ? [`INCOMPLETE FIGURES\n  ${n} transaction(s) had no exchange rate available and are missing from every total above. Say so once, briefly, and treat the totals as a floor rather than exact.`]
+    : []
+}
+
+function priorOpeningsBlock(s: InsightSnapshot, variants: PromptVariants): string {
+  return s.priorNotes.length && variants.priorOpenings !== false
+    ? `\n${PRIOR_OPENINGS_HEADING}\nThese are the openings of your recent notes. Do not reuse their opening line, their framing, or their structure — find a different way in this time.\n${s.priorNotes
+        .map((n) => `  ${n.monthName}: "${n.opening}"`)
+        .join('\n')}\n`
+    : ''
+}
+
+/**
+ * The directive of a plain note before the month is over: `sparse` when little is
+ * recorded, and otherwise only the days there is nothing earlier to compare with.
+ */
+function plainPartDirective(s: InsightSnapshot): string {
+  return s.verdict === 'sparse'
+    ? VERDICT_DIRECTIVES.sparse
+    : `These figures cover ${s.period.words}, and there is nothing earlier to compare them with. Say so in the first sentence, then say where most of the money went. Do not extrapolate a trend, and do not call the month good or bad. Write two paragraphs.`
+}
+
+/**
+ * The full data prompt, for a note with nothing to single out: too little recorded,
+ * or nothing earlier to compare with. Also the control for probe runs.
+ */
+export function buildPromptFromSnapshot(
+  s: InsightSnapshot,
+  variants: PromptVariants = {},
+): { system: string; prompt: string } {
+  const money = (n: number) => fmtAnchor(n, s.anchor)
+  const { kpis } = s
+  const { whole } = s.period
+  const delta = (current: number, previous: number | null) =>
+    deltaOf(current, previous, s.anchor, s.period, variants.absoluteDeltas)
+
+  // Largest first, and only what was spent on.
+  const spending = s.categories.filter((c) => c.value > 0).sort((a, b) => b.value - a.value).slice(0, 6)
+  const categories = spending.map(
     (c) => `  - ${c.name}: ${money(c.value)}${delta(c.value, c.prevValue)}`,
   )
 
@@ -415,7 +464,7 @@ export function buildPromptFromSnapshot(
 
   const upcoming = s.upcoming.map(
     (u) =>
-      `  - ${u.name}: due in ${u.daysAway} day(s), ${
+      `  - ${u.name}: due on ${dayAndMonth(u.dueOn)}, ${
         u.amount === null ? 'amount unavailable (no exchange rate)' : money(u.amount)
       }`,
   )
@@ -426,74 +475,108 @@ export function buildPromptFromSnapshot(
     return `  - ${i.name}: ${i.paid}/${i.total} paid (${i.cadence})${amount}${ends}`
   })
 
-  const caveat =
-    kpis.unconvertibleCount > 0
-      ? `\nINCOMPLETE FIGURES\n  ${kpis.unconvertibleCount} transaction(s) had no exchange rate available and are missing from every total above. Say so once, briefly, and treat the totals as a floor rather than exact.\n`
-      : ''
+  const blocks = [
+    `${whole ? 'THE MONTH IN FIGURES' : 'THE FIGURES'}\n${figureLines(s, variants).all.join('\n')}`,
+    section('SPENDING BY CATEGORY (largest first)', categories, '(no expenses recorded)'),
+    ...(whole ? [section('NET BY MONTH (six months ending with this one)', trendLines, '(no history)')] : []),
+    section('LARGEST SINGLE EXPENSES', largest, '(none)'),
+    ...(whole ? [section('COMMITTED VERSUS ACTUAL', committedLines, '(no recurring rules)')] : []),
+    section('DUE IN THE NEXT 30 DAYS', upcoming, '(nothing due)'),
+    section('INSTALLMENT PLANS', installments, '(none)'),
+    ...incompleteBlock(s),
+  ]
 
-  const priorNotes = s.priorNotes.length && variants.priorOpenings !== false
-    ? `\n${PRIOR_OPENINGS_HEADING}\nThese are the openings of your recent notes. Do not reuse their opening line, their framing, or their structure — find a different way in this month.\n${s.priorNotes
-        .map((n) => `  ${n.monthName}: "${n.opening}"`)
-        .join('\n')}\n`
-    : ''
+  const prompt = `Note for ${s.period.title}. ${amountsLine(s)}
 
-  const lean = variants.leanStory === true
-  const story =
-    variants.story !== false && s.verdict !== 'sparse' ? pickStory(s, { gapAction: !lean }) : null
-  if (story && s.verdict !== 'sparse') {
-    // Only what the frame needs. With all seven lines, two of three probe notes
-    // recited them — savings rate, transaction count — and ran to four paragraphs.
-    // A strong month's frame is its savings, so it keeps those lines.
-    const storyFigures = [
-      incomeLine,
-      expenseLine,
-      netLines[0],
-      ...(s.verdict === 'strong' ? [savingsLine, netLines[1], rateLine] : []),
-      ...(jarLine ? [jarLine] : []),
-      ...(balanceLine ? [balanceLine] : []),
-    ]
-    const context = lean ? [] : contextLines(s, money, trendNets.length >= 3 ? average : null)
-    const brief = `Monthly note for ${s.monthName}. All amounts are in ${s.anchor} and are already formatted — reproduce them exactly as written.
+${blocks.join('\n\n')}
 
-THE MONTH IN FIGURES
-${storyFigures.join('\n')}
-
-WHAT MOVED
-${storyLines(story, s, money, lean).join('\n')}
-
-${context.length ? `FOR CONTEXT\n${context.join('\n')}\n\n` : ''}WHAT TO RECOMMEND
-  ${actionLine(story, money)}
-${caveat}
-HOW TO WRITE THIS MONTH'S NOTE
-${STORY_DIRECTIVES[s.verdict]}
-
-${lean ? STORY_RULES : STORY_RULES_WITH_CONTEXT}
-${priorNotes}
-Write the note now. Plain paragraphs, no headings, and close with the recommendation. Copy every amount exactly as written above — same digits, same currency, never spelled out in words.`
-    return { system: INSIGHT_SYSTEM_PROMPT, prompt: brief }
-  }
-
-  const prompt = `Monthly note for ${s.monthName}. All amounts are in ${s.anchor} and are already formatted — reproduce them exactly as written.
-
-THE MONTH IN FIGURES
-${headline.join('\n')}
-
-${section('SPENDING BY CATEGORY (largest first)', categories, '(no expenses recorded)')}
-
-${section('NET BY MONTH (six months ending with this one)', trendLines, '(no history)')}
-
-${section('LARGEST SINGLE EXPENSES', largest, '(none)')}
-
-${section('COMMITTED VERSUS ACTUAL', committedLines, '(no recurring rules)')}
-
-${section('DUE IN THE NEXT 30 DAYS', upcoming, '(nothing due)')}
-
-${section('INSTALLMENT PLANS', installments, '(none)')}
-${caveat}
-HOW TO WRITE THIS MONTH'S NOTE
-${VERDICT_DIRECTIVES[s.verdict]}
-${priorNotes}
-Write the note now. Plain paragraphs, no headings, and close with the one concrete action. Copy every amount exactly as written above — same digits, same currency, never spelled out in words.`
+HOW TO WRITE THIS NOTE
+${whole ? VERDICT_DIRECTIVES[s.verdict] : plainPartDirective(s)}
+${priorOpeningsBlock(s, variants)}
+Write the note now. Plain paragraphs, no headings, and close with the one concrete action. ${COPY_REMINDER}`
 
   return { system: INSIGHT_SYSTEM_PROMPT, prompt }
+}
+
+/** Builds one request. `said` is the finished text of the cards before it, in order. */
+export type NoteRequest = (said: string[]) => string
+
+/**
+ * The requests one note takes. With a story there are three, in card order: what
+ * moved, what was behind it, what to do. Each holds only its own facts, so a small
+ * model has little to choose from and the app knows which card the answer is for.
+ * Without one there is nothing to split, and the full prompt is the only request.
+ */
+export function buildRequests(
+  s: InsightSnapshot,
+  story: Story | null,
+  variants: PromptVariants = {},
+): { system: string; requests: NoteRequest[] } {
+  if (!story || s.verdict === 'sparse') {
+    const { system, prompt } = buildPromptFromSnapshot(s, variants)
+    return { system, requests: [() => prompt] }
+  }
+
+  const money = (n: number) => fmtAnchor(n, s.anchor)
+  const then = thenOf(s.period)
+  const { headline, also, action } = story
+
+  const request = (blocks: string, how: string, extra = ''): NoteRequest => (said) => {
+    const read = said.length ? `${ALREADY_READ_HEADING}\n${said.map((t) => `  "${t}"`).join('\n')}\n\n` : ''
+    return `Part of a note for ${s.period.title}. ${amountsLine(s)}
+
+${blocks}
+
+${read}HOW TO WRITE THIS PARAGRAPH
+${how}
+${extra}
+Use only the figures above: no other amounts, shares or percentages, and none worked out from them. The capitalised headings are labels for you: do not repeat them or refer to them.
+
+Write the paragraph now. ${COPY_REMINDER}`
+  }
+
+  const frame = FRAMES[s.verdict]
+  const moved = request(
+    [
+      `THE FIGURES\n${figureLines(s, variants).frame.join('\n')}`,
+      `WHAT MOVED\n  ${headline
+        ? moveLine(headline, then, money)
+        : `Nothing moved much: expenses were ${money(s.kpis.expense)} against ${money(s.prev?.expense ?? 0)} ${then}.`}`,
+      ...incompleteBlock(s),
+    ].join('\n\n'),
+    `${s.period.whole ? `${frame.open} ${headline ? frame.moved : frame.quiet}` : partFrame(s, !headline)}
+Do not name a purchase, and do not recommend anything.`,
+    priorOpeningsBlock(s, variants),
+  )
+
+  const limits = 'These lines say which expenses were involved, not why, so offer no cause of your own, and do not recommend anything.'
+  return { system: CARD_SYSTEM_PROMPT, requests: [moved, headline ? behind(headline) : quiet(), advice()] }
+
+  function behind(m: CategoryMove): NoteRequest {
+    const start = m.value > 0 && m.largest ? `the largest expense in ${m.name}` : m.name
+    return request(
+      `BEHIND IT\n  ${behindLine(m, then, money)}${also ? `\n  Also: ${moveLine(also, then, money)}` : ''}`,
+      `Carry on from there without repeating it. Start with ${start}${also ? ', then the other change' : ''}. ${limits}`,
+    )
+  }
+
+  function quiet(): NoteRequest {
+    const biggest = largestCategory(s)
+    const share = Math.round((biggest.value / s.kpis.expense) * 100)
+    const small = smallMoves(s).map((m) => `  ${moveLine(m, then, money)}`)
+    return request(
+      [
+        `BEHIND IT\n  The largest category was ${biggest.name} at ${money(biggest.value)}, ${share}% of expenses.`,
+        ...(small.length ? ['  The largest changes were small:', ...small] : [`  Every category was the same as ${s.period.whole ? 'last month' : `it was ${then}`}.`]),
+      ].join('\n'),
+      `Carry on from there without repeating it. Start with the largest category${small.length ? ', then the small changes' : ''}. ${limits}`,
+    )
+  }
+
+  function advice(): NoteRequest {
+    return request(
+      `WHAT TO RECOMMEND\n  ${actionLine(action, s.period, money)}`,
+      'Make this one recommendation, in your own words, keeping its figures. Give no other advice, and do not work out what they would save or spend instead. Repeat only what the recommendation needs.',
+    )
+  }
 }

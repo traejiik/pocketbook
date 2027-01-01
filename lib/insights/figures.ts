@@ -1,4 +1,4 @@
-import { PRIOR_OPENINGS_HEADING } from './prompt'
+import { ALREADY_READ_HEADING, PRIOR_OPENINGS_HEADING } from './prompt'
 
 /**
  * Digit grouping as a model may write it: the ledger's own space, a comma, or the
@@ -46,16 +46,18 @@ function figuresIn(text: string): Figure[] {
 }
 
 /**
- * The prompt without its block of recent note openings. Those are earlier notes,
- * not ledger data — and some of their figures were invented when they were
- * written, so accepting them here would launder one month's mistake into the next.
- * The block runs from its heading to the next blank line.
+ * The prompt without the model's own earlier words: recent note openings, and the
+ * cards before this one. They are not ledger data — and some of their figures were
+ * invented when they were written, so accepting them here would launder one mistake
+ * into the next text. Each block runs from its heading to the next blank line.
  */
 function dataOf(prompt: string): string {
-  const start = prompt.indexOf(PRIOR_OPENINGS_HEADING)
-  if (start === -1) return prompt
-  const end = prompt.indexOf('\n\n', start)
-  return prompt.slice(0, start) + (end === -1 ? '' : prompt.slice(end))
+  return [PRIOR_OPENINGS_HEADING, ALREADY_READ_HEADING].reduce((text, heading) => {
+    const start = text.indexOf(heading)
+    if (start === -1) return text
+    const end = text.indexOf('\n\n', start)
+    return text.slice(0, start) + (end === -1 ? '' : text.slice(end))
+  }, prompt)
 }
 
 /**

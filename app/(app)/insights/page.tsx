@@ -8,7 +8,7 @@ import { InsightCardClient } from '@/components/insights/InsightCardClient';
 export default async function AiInsightsPage() {
   const [settings, history, latestDataMonth] = await Promise.all([
     prisma.appSettings.findUnique({ where: { id: 'singleton' } }),
-    prisma.aiInsight.findMany({ orderBy: { generatedAt: 'desc' }, take: 60 }),
+    prisma.aiInsight.findMany({ orderBy: { coversTo: 'desc' }, take: 60 }),
     getLatestTransactionMonth(),
   ]);
 

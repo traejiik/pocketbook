@@ -78,7 +78,7 @@ export function createJobHandlers(options: {
       if (result.skipped === true) {
         return { status: 'skipped', summary: 'monthly insight disabled or already current' }
       }
-      return { status: 'success', summary: `insight generated for ${String(result.monthCovered ?? 'latest month')}` }
+      return { status: 'success', summary: `insight generated for ${String(result.coversTo ?? 'the last day due')}` }
     },
     'recurring-sync': async () => {
       const result = await postInternalJob('/api/recurring/sync', options.token, 5 * 60 * 1000, fetchImpl)

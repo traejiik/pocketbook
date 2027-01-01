@@ -1,9 +1,13 @@
+import { Prisma } from '@prisma/client'
 import { prisma } from '../prisma'
 import { logger } from '../logger'
-import { fmtHUF, monthKeyOf } from '../format'
+import { fmtHUF } from '../format'
 import { collectInsightSnapshot } from './data'
 import { findInventedFigures } from './figures'
-import { buildPromptFromSnapshot, type PromptVariants } from './prompt'
+import { factsOf, type InsightFacts } from './facts'
+import type { InsightPeriod } from './period'
+import { buildRequests, type NoteRequest } from './prompt'
+import { pickStory } from './story'
 import { streamGenerate, stripThinkTags, type OllamaOptions } from './ollama'
 import { ownerOrder } from '@/lib/owner/order'
 
@@ -87,24 +91,22 @@ export const INSIGHT_REQUEST = {
   options: INSIGHT_MODEL_OPTIONS,
 } as const
 
-/**
- * `monthCovered` is a `YYYY-MM` key. The financial data in the prompt comes from
- * that month, so a cron run on the 1st can summarise the month that just ended
- * instead of the (empty) month that just started. Defaults to the current month on
- * the viewer's calendar for on-demand generation from the insights stream —
- * `toISOString()` would report the UTC month, which is still the previous one
- * between local midnight and the UTC rollover (AGENTS.md §13).
- *
- * The anchor currency comes back alongside the prompt so the write path can
- * check the finished note against the figures it was given (`finaliseNote`).
- */
-export async function buildInsightPrompt(
-  monthCovered?: string,
-  variants?: PromptVariants,
-): Promise<{ system: string; prompt: string; anchor: string }> {
-  const monthKey = monthCovered ?? monthKeyOf(new Date())
-  const snapshot = await collectInsightSnapshot(monthKey)
-  return { ...buildPromptFromSnapshot(snapshot, variants), anchor: snapshot.anchor }
+/** A note ready to be written: what it covers, what to ask, and the facts to save beside the answers. */
+export type PreparedInsight = {
+  period: InsightPeriod
+  system: string
+  /** One per card, or a single one for a plain note. */
+  requests: NoteRequest[]
+  anchor: string
+  /** Null for a plain note. */
+  facts: InsightFacts | null
+}
+
+/** Chooses the note's content in code, for everything up to and including `coversTo` (`YYYY-MM-DD`). */
+export async function prepareInsight(coversTo: string): Promise<PreparedInsight> {
+  const snapshot = await collectInsightSnapshot(coversTo)
+  const story = pickStory(snapshot)
+  return { period: snapshot.period, anchor: snapshot.anchor, facts: factsOf(snapshot, story), ...buildRequests(snapshot, story) }
 }
 
 /**
@@ -200,106 +202,124 @@ export function finaliseNote(
   return { content, repaired, defects, defectCount, invented }
 }
 
+/** `card` starts that card's text, or starts it again. Cards count from 0; a plain note is card 0. */
+export type NoteEvent = { card: number } | { delta: string }
+
+/** An empty answer is asked for once more. A broken connection is not: it rarely mends at once. */
+const MAX_ASKS = 2
+
+/**
+ * Asks for each text in turn and returns them finished: figures put back in their
+ * ledger form and, for a card, as one paragraph. Every request is checked against
+ * its own facts, so an amount that belongs to another card counts as invented.
+ */
+export async function writeNote(
+  note: PreparedInsight,
+  ollama: { ollamaUrl: string; ollamaModel: string },
+  onEvent: (event: NoteEvent) => void = () => {},
+): Promise<string[]> {
+  const { period, system, requests, anchor } = note
+  const texts: string[] = []
+
+  for (const [card, request] of requests.entries()) {
+    const prompt = request(texts)
+    const fields = { coversTo: period.coversTo, card: card + 1, of: requests.length }
+    let text = ''
+
+    for (let ask = 1; !text; ask++) {
+      if (ask > MAX_ASKS) throw new Error('Ollama returned no text — nothing was saved')
+      if (ask > 1) log.warn('empty answer, asking again', fields)
+      onEvent({ card })
+
+      const startedAt = Date.now()
+      let raw = ''
+      for await (const chunk of streamGenerate({
+        baseUrl: ollama.ollamaUrl,
+        model: ollama.ollamaModel,
+        system,
+        prompt,
+        ...INSIGHT_REQUEST,
+      })) {
+        raw += chunk.response
+        if (chunk.response) onEvent({ delta: chunk.response })
+        if (chunk.done) break
+      }
+
+      const { content, repaired, defects, defectCount, invented } = finaliseNote(raw, anchor, prompt)
+      text = requests.length > 1 ? content.replace(/\s*\n\s*/g, ' ').trim() : content.trim()
+      log.info('insight text written', { ...fields, ms: Date.now() - startedAt, chars: text.length, repaired, invented: invented.length })
+
+      // The prompt forbids every one of these; when they show up anyway the sampling
+      // settings or the model have changed, and nobody watches the scheduled run — so
+      // this is the only place it can be said.
+      if (defectCount > 0) log.warn('note re-expressed its figures', { ...fields, ...defects })
+      // Reported, not acted on: whether to ask again waits until the probe shows how
+      // often this fires and whether it ever fires wrongly.
+      if (invented.length > 0) {
+        log.warn('note invented figures', { ...fields, count: invented.length, figures: invented.join(', ') })
+      }
+      // At debug only: enough of the text to see *how* the model is behaving — wrong
+      // currency, amounts spelled as words — without reading the database.
+      log.debug('note preview', { ...fields, preview: text.slice(0, 200) })
+    }
+    texts.push(text)
+  }
+  return texts
+}
+
+/**
+ * One note per covered day (`coversTo` is unique): a fresh note replaces an earlier
+ * one for the same day in a single statement, so two runs finishing together leave
+ * the later note instead of deleting each other's. Feedback was about the old text.
+ *
+ * Only ever called with the texts `writeNote` finished. An empty note used to save as
+ * a normal row, which the page showed as a card with nothing in it.
+ */
+export async function saveInsight(
+  note: PreparedInsight,
+  texts: string[],
+  ollamaModel: string,
+): Promise<{ id: string; content: string }> {
+  const user = await prisma.user.findFirst({ orderBy: ownerOrder })
+  if (!user) throw new Error('No user found')
+
+  const { month, coversTo } = note.period
+  const content = texts.join('\n\n')
+  const written = {
+    userId: user.id,
+    modelUsed: ollamaModel,
+    content,
+    facts: note.facts ?? Prisma.DbNull,
+  }
+  const day = new Date(`${coversTo}T00:00:00Z`)
+  const { id } = await prisma.aiInsight.upsert({
+    where: { coversTo: day },
+    create: { ...written, monthCovered: month, coversTo: day },
+    update: { ...written, generatedAt: new Date(), feedback: null },
+  })
+  return { id, content }
+}
+
 export async function generateAndSaveInsight(options: {
-  monthCovered: string
+  coversTo: string
   ollamaUrl: string
   ollamaModel: string
 }): Promise<{ id: string }> {
   const timer = log.start('insight generation', {
-    month: options.monthCovered,
+    coversTo: options.coversTo,
     model: options.ollamaModel,
     source: 'scheduled',
   })
-  const { system, prompt, anchor } = await buildInsightPrompt(options.monthCovered)
-  log.debug('prompt built', {
-    month: options.monthCovered,
-    promptChars: prompt.length,
-    systemChars: system.length,
-  })
-  let content = ''
-
   try {
-    for await (const chunk of streamGenerate({
-      baseUrl: options.ollamaUrl,
-      model: options.ollamaModel,
-      system,
-      prompt,
-      ...INSIGHT_REQUEST,
-    })) {
-      content += chunk.response
-      if (chunk.done) break
-    }
+    const note = await prepareInsight(options.coversTo)
+    const texts = await writeNote(note, options)
+    const { id, content } = await saveInsight(note, texts, options.ollamaModel)
+    timer.ok({ id, chars: content.length, cards: texts.length })
+    return { id }
   } catch (error) {
     // The scheduler records the job failure, but the note it was generating (and
     // the model it was talking to) only exist here.
     timer.fail(error)
     throw error
   }
-
-  const note = finaliseNote(content, anchor, prompt)
-
-  // A run that produced no prose must not be persisted. The write path has no
-  // other signal for failure, so an empty note used to save as a normal row:
-  // the UI reads "a row exists" as "a note exists", suppresses its empty state,
-  // and renders zero paragraphs — a card with a heading and nothing under it,
-  // indistinguishable from a successful generation and blocking the month until
-  // something replaces it.
-  if (!note.content) {
-    const error = new Error('Ollama returned no text — nothing was saved')
-    timer.fail(error)
-    throw error
-  }
-
-  const user = await prisma.user.findFirst({ orderBy: ownerOrder })
-  if (!user) {
-    const error = new Error('No user found')
-    timer.fail(error)
-    throw error
-  }
-
-  // One insight per month (`@@unique([monthCovered])`): a fresh note replaces any
-  // earlier one in a single statement, so two runs finishing together leave the
-  // later note instead of deleting each other's. Feedback was about the old text.
-  const record = await prisma.aiInsight.upsert({
-    where: { monthCovered: options.monthCovered },
-    create: {
-      userId: user.id,
-      monthCovered: options.monthCovered,
-      modelUsed: options.ollamaModel,
-      content: note.content,
-    },
-    update: {
-      userId: user.id,
-      modelUsed: options.ollamaModel,
-      content: note.content,
-      generatedAt: new Date(),
-      feedback: null,
-    },
-  })
-
-  // The prompt forbids every one of these; when they show up anyway the sampling
-  // settings or the model have changed, and nobody watches the cron — so this is
-  // the only place it can be said.
-  if (note.defectCount > 0) {
-    log.warn('note re-expressed its figures', { month: options.monthCovered, ...note.defects })
-  }
-  // Reported, not acted on: whether to regenerate or drop the sentence waits
-  // until the probe shows how often this fires and whether it ever fires wrongly.
-  if (note.invented.length > 0) {
-    log.warn('note invented figures', {
-      month: options.monthCovered,
-      count: note.invented.length,
-      figures: note.invented.join(', '),
-    })
-  }
-  // At debug only: enough of the note to see *how* the model is behaving —
-  // wrong currency, amounts spelled as words — without reading the database.
-  log.debug('note preview', { month: options.monthCovered, preview: note.content.slice(0, 200) })
-  timer.ok({
-    id: record.id,
-    chars: note.content.length,
-    repaired: note.repaired,
-    invented: note.invented.length,
-  })
-  return record
 }

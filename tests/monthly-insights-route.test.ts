@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     appSettings: { findUnique: mocks.findSettings },
-    aiInsight: { findFirst: mocks.findInsight },
+    aiInsight: { findUnique: mocks.findInsight },
   },
 }))
 vi.mock('@/lib/insights/generation', () => ({
@@ -67,17 +67,17 @@ describe('POST /api/insights/monthly', () => {
     // Generated mid-May over partial data — stale now that May has ended.
     mocks.findInsight.mockResolvedValue({ id: 'mid-month-insight', generatedAt: new Date(Date.UTC(2026, 4, 15)) })
     const res = await request('test-secret')
-    expect(await res.json()).toEqual({ generated: true, id: 'new-insight-id', monthCovered: '2026-05' })
+    expect(await res.json()).toEqual({ generated: true, id: 'new-insight-id', coversTo: '2026-05-31' })
     expect(mocks.generate).toHaveBeenCalledOnce()
-    expect(mocks.generate).toHaveBeenCalledWith(expect.objectContaining({ monthCovered: '2026-05' }))
+    expect(mocks.generate).toHaveBeenCalledWith(expect.objectContaining({ coversTo: '2026-05-31' }))
   })
 
   it('generates exactly one insight covering the month that just ended', async () => {
     mocks.findSettings.mockResolvedValue({ autoInsightsMonthly: true, ollamaUrl: 'http://ollama:11434', ollamaModel: 'llama3.1:8b' })
     const res = await request('test-secret')
-    expect(await res.json()).toEqual({ generated: true, id: 'new-insight-id', monthCovered: '2026-05' })
-    expect(mocks.findInsight).toHaveBeenCalledWith({ where: { monthCovered: '2026-05' }, orderBy: { generatedAt: 'desc' } })
+    expect(await res.json()).toEqual({ generated: true, id: 'new-insight-id', coversTo: '2026-05-31' })
+    expect(mocks.findInsight).toHaveBeenCalledWith({ where: { coversTo: new Date('2026-05-31T00:00:00Z') } })
     expect(mocks.generate).toHaveBeenCalledOnce()
-    expect(mocks.generate).toHaveBeenCalledWith(expect.objectContaining({ monthCovered: '2026-05' }))
+    expect(mocks.generate).toHaveBeenCalledWith(expect.objectContaining({ coversTo: '2026-05-31' }))
   })
 })
