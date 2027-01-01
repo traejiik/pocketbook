@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
-import { titleForPath } from '@/components/shell/nav';
+import { ModelTag } from '@/components/insights/ModelTag';
+import { navIdForPath, titleForPath } from '@/components/shell/nav';
 import { NotificationsBell } from '@/components/shell/NotificationsBell';
 import { ProfileMenu } from '@/components/shell/ProfileMenu';
 import { settingsPlace } from '@/lib/settings/place';
@@ -11,7 +12,7 @@ import { settingsPlace } from '@/lib/settings/place';
 // Mobile top bar (<md): large title, sticky and solid, with a hairline, or in the
 // colour of the page's top while that is under it. A page inside Settings has a back
 // button and its own name here, and no bell or account.
-export function MobileTopBar({ displayName }: { displayName?: string }) {
+export function MobileTopBar({ displayName, model }: { displayName?: string; model: string }) {
   const pathname = usePathname();
   const place = settingsPlace(pathname);
   const back = place?.parent;
@@ -29,12 +30,13 @@ export function MobileTopBar({ displayName }: { displayName?: string }) {
             <ChevronLeft className="size-6" />
           </Link>
         )}
-        <h1 className="text-[21px] font-semibold tracking-tight leading-tight truncate">
+        <h1 className="text-[21px] font-semibold tracking-tight leading-tight shrink-0 max-w-full truncate">
           {place?.title ?? titleForPath(pathname)}
         </h1>
+        {navIdForPath(pathname) === 'insights' && <ModelTag model={model} className="ml-2 shrink" />}
       </div>
       {!back && (
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <NotificationsBell />
           <ProfileMenu displayName={displayName} showName={false} />
         </div>

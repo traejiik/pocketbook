@@ -32,7 +32,7 @@ describe('tablet breakpoint contract', () => {
     expect(appShell).toContain('hidden md:block min-[1025px]:!hidden relative w-[76px] shrink-0');
     expect(appShell).toContain('className="hidden min-[1025px]:flex"');
     expect(appShell).toContain('<Header displayName={displayName} className="hidden md:flex" />');
-    expect(appShell).toContain('<MobileTopBar displayName={displayName} />');
+    expect(appShell).toContain('<MobileTopBar displayName={displayName} model={model} />');
     expect(appShell).toContain('pb-[calc(6.5rem+env(safe-area-inset-bottom))] overflow-x-hidden md:pb-0');
 
     // Opening the rail must not reflow the page, so it overlays with a scrim and
@@ -182,10 +182,9 @@ describe('tablet breakpoint contract', () => {
   });
 
   test('supporting pages keep their padding', () => {
-    for (const page of ['app/(app)/categories/CategoriesView.tsx', 'components/savings/SavingsView.tsx']) {
+    for (const page of ['app/(app)/categories/CategoriesView.tsx', 'components/savings/SavingsView.tsx', 'components/insights/InsightsView.tsx']) {
       expect(source(page)).toContain('mx-auto max-w-[1320px] px-5 pt-1.5 pb-9 md:px-7');
     }
-    expect(source('app/(app)/insights/page.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
   });
 
   test('settings: list beside the page from 768px, one of the two on phones', () => {
@@ -251,10 +250,5 @@ describe('tablet breakpoint contract', () => {
     expectBefore(form, '<AmountField', '<CategoryPills');
     expectBefore(form, '<CategoryPills', 'label="Repeats every"');
     expectBefore(form, 'label="Repeats every"', 'label="Installment plan"');
-  });
-
-  test('focused v5 polish contracts stay in place across supporting screens', () => {
-    const insights = source('app/(app)/insights/page.tsx');
-    expect(insights).toContain('max-w-[860px]');
   });
 });

@@ -1,45 +1,48 @@
 export const dynamic = 'force-dynamic'
 
-import { prisma } from '@/lib/prisma';
-import { getLatestTransactionMonth } from '@/lib/aggregations';
-import { monthKeyOf } from '@/lib/format';
-import { InsightCardClient } from '@/components/insights/InsightCardClient';
+import { InsightsView } from '@/components/insights/InsightsView'
+import { getLatestTransactionMonth } from '@/lib/aggregations'
+import { notesPerMonthOf } from '@/lib/checkpoints'
+import { todayIso } from '@/lib/format'
+import { readFacts } from '@/lib/insights/facts'
+import type { InsightNote } from '@/lib/insights/view'
+import { prisma } from '@/lib/prisma'
 
-export default async function AiInsightsPage() {
-  const [settings, history, latestDataMonth] = await Promise.all([
-    prisma.appSettings.findUnique({ where: { id: 'singleton' } }),
-    prisma.aiInsight.findMany({ orderBy: { coversTo: 'desc' }, take: 60 }),
+/** Four years of four notes a month. */
+const NOTES = 200
+
+export default async function InsightsPage() {
+  const [settings, rows, categories, first, latestDataMonth] = await Promise.all([
+    prisma.appSettings.findUnique({ where: { id: 'singleton' }, select: { insightsPerMonth: true, ollamaModel: true } }),
+    prisma.aiInsight.findMany({
+      orderBy: { coversTo: 'desc' },
+      take: NOTES,
+      select: { id: true, monthCovered: true, coversTo: true, content: true, facts: true, feedback: true },
+    }),
+    prisma.category.findMany({ select: { id: true, color: true } }),
+    prisma.transaction.findFirst({ orderBy: { date: 'asc' }, select: { date: true } }),
     getLatestTransactionMonth(),
-  ]);
+  ])
 
-  const ollamaUrl = settings?.ollamaUrl ?? 'http://ollama:11434';
-  const ollamaModel = settings?.ollamaModel ?? 'llama3.1:8b';
-
-  // `toISOString()` reports the UTC month, which is still the previous one between
-  // local midnight and the UTC rollover (AGENTS.md §13).
-  const currentMonth = monthKeyOf(new Date());
-
-  // The picker opens on the newest month that actually has transactions, not on
-  // the calendar month. On the 1st those differ, and a summary of a month with no
-  // data is filler — the model narrates the absence instead of reporting. The
-  // calendar month stays in the picker, it is just not where you land.
-  const defaultMonth = latestDataMonth ?? currentMonth;
-
-  // Serialise dates for client
-  const serialisedHistory = history.map((h: (typeof history)[number]) => ({
-    ...h,
-    generatedAt: h.generatedAt.toISOString(),
-  }));
+  const notes = rows.map((n): InsightNote => ({
+    id: n.id,
+    month: n.monthCovered,
+    coversTo: n.coversTo.toISOString().slice(0, 10),
+    content: n.content,
+    facts: readFacts(n.facts),
+    feedback: n.feedback === 'helpful' || n.feedback === 'not-useful' ? n.feedback : null,
+  }))
 
   return (
-    <div className="motion-rise px-4 lg:px-7 pb-9 pt-1 max-w-[860px] mx-auto">
-      <InsightCardClient
-        ollamaUrl={ollamaUrl}
-        ollamaModel={ollamaModel}
-        history={serialisedHistory}
-        currentMonth={currentMonth}
-        defaultMonth={defaultMonth}
-      />
-    </div>
-  );
+    <InsightsView
+      notes={notes}
+      colors={Object.fromEntries(categories.map((c) => [c.id, c.color]))}
+      firstMonth={first?.date.toISOString().slice(0, 7) ?? null}
+      latestDataMonth={latestDataMonth}
+      // The day Regenerate writes up to, so both read the same clock.
+      today={todayIso()}
+      perMonth={notesPerMonthOf(settings?.insightsPerMonth)}
+      model={settings?.ollamaModel ?? 'llama3.1:8b'}
+    />
+  )
 }

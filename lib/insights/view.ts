@@ -116,6 +116,11 @@ export function shortDay(day: string): string {
   return `${Number(day.slice(8))} ${SHORT_MONTHS[Number(day.slice(5, 7)) - 1]}`
 }
 
+/** "10 January" for `2027-01-10`. */
+export function longDay(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+}
+
 /** A check-in's tile. `short` is the line where there is little room. */
 export function tileOf({ coversTo, facts }: Pick<InsightNote, 'coversTo' | 'facts'>): {
   day: string

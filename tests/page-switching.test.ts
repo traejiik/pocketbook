@@ -31,8 +31,8 @@ describe('switching pages', () => {
   });
 
   it('forgets them when an insight is saved, since a stream cannot revalidate', () => {
-    const card = source('components/insights/InsightCard.tsx');
-    const saved = card.slice(card.indexOf("if ('saved' in data)"), card.indexOf('es.onerror'));
+    const view = source('components/insights/InsightsView.tsx');
+    const saved = view.slice(view.indexOf('useInsightStream('), view.indexOf('const limits'));
     expect(saved).toContain('router.refresh()');
   });
 });

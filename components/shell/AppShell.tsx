@@ -29,6 +29,8 @@ interface AppShellProps {
   recurringRules: SerializedRecurringRule[];
   rates: AnchorRates;
   displayName?: string;
+  /** The model that writes insights, named beside that page's title on phones. */
+  model: string;
   /** Recents, next charges and pots for the phone tab bar's hold lists. */
   shortcuts: NavShortcuts;
 }
@@ -40,6 +42,7 @@ export function AppShell({
   recurringRules,
   rates,
   displayName,
+  model,
   shortcuts,
 }: AppShellProps) {
   const { openNew, close } = useTransactionSheet();
@@ -121,7 +124,7 @@ export function AppShell({
         />
         <div className="shell-page flex flex-col min-w-0 bg-background md:flex-1 md:min-h-0 md:overflow-hidden">
           <Header displayName={displayName} className="hidden md:flex" />
-          <MobileTopBar displayName={displayName} />
+          <MobileTopBar displayName={displayName} model={model} />
           <main
             id="main-content"
             className="pt-2 has-[[data-top]]:pt-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))] overflow-x-hidden md:pb-0 md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain"

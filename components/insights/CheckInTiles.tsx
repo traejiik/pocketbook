@@ -4,16 +4,13 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Clock, Equal, FileText } from 'lucide-react'
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
 import { initials } from '@/lib/colors'
-import { shortDay, tileOf, type InsightNote } from '@/lib/insights/view'
+import { longDay, shortDay, tileOf, type InsightNote } from '@/lib/insights/view'
 import { cn } from '@/lib/utils'
 
 const TILE = 'flex h-[98px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[26px] px-1 text-center md:h-[84px] md:flex-row md:justify-start md:gap-3 md:px-3.5 md:text-left wide:gap-3.5 wide:px-5'
 const FACE = 'flex size-[34px]! shrink-0 items-center justify-center rounded-[11px] text-[13px] font-semibold md:size-[46px]! md:rounded-[14px]'
 const DAY = 'block truncate text-[13px] leading-[18px] font-semibold md:text-[15px] md:leading-[21px]'
 const LINE = 'tabular block truncate text-[11.5px] leading-4 tracking-[-0.02em] text-muted-foreground md:text-[13px] md:leading-[18px] md:tracking-normal'
-
-/** "10 December" for `2026-12-10`, where there is room to say it. */
-const longDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 
 /** A month's check-ins, oldest first, and when the next one comes. */
 export function CheckInTiles({ month, notes, chosen, next, colors, onPick }: {
