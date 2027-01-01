@@ -52,6 +52,9 @@
   --color-destructive-solid: var(--destructive-solid);
   --color-warning-ink: var(--warning-ink);
   --color-count: var(--count);
+  --color-question: var(--question);
+  --color-question-ink: var(--question-ink);
+  --color-question-button: var(--question-button);
   --color-tile: var(--tile);
   --color-tile-foreground: var(--tile-foreground);
   --color-nav-current: var(--nav-current);
@@ -112,6 +115,10 @@
   --warning-ink: color-mix(in srgb, hsl(var(--warning)) 45%, hsl(var(--foreground)));
   /* Behind a count badge. */
   --count: color-mix(in srgb, hsl(var(--warning)) 22%, transparent);
+  /* A question about deleting or discarding, its small text, and its safe answer. */
+  --question: color-mix(in srgb, hsl(var(--destructive)) 14%, hsl(var(--card)));
+  --question-ink: color-mix(in srgb, hsl(var(--foreground)) 74%, hsl(var(--card)));
+  --question-button: color-mix(in srgb, hsl(var(--foreground)) 10%, transparent);
   /* The one large blue area a screen may have, and the text on it. */
   --tile: hsl(var(--primary));
   --tile-foreground: hsl(var(--primary-foreground));

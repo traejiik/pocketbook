@@ -1,0 +1,61 @@
+import { readFileSync } from 'node:fs'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { QuestionPanel } from '@/components/ui/question-panel'
+import { closeAttempt, type Question } from '@/lib/forms/close-attempt'
+
+const source = (path: string) => readFileSync(path, 'utf8')
+
+describe('closing a sheet', () => {
+  it.each<[string, Question | null, boolean, boolean, string]>([
+    // reason, open question, unsaved input, a write running, what happens
+    ['escape-key', null, false, false, 'close'],
+    ['swipe', null, true, false, 'ask'],
+    ['escape-key', 'delete', false, false, 'back'],
+    ['escape-key', 'discard', true, false, 'back'],
+    ['close-watcher', 'delete', true, false, 'back'],
+    ['close-press', 'delete', false, false, 'close'],
+    ['close-press', 'delete', true, false, 'ask'],
+    ['outside-press', 'discard', true, false, 'ask'],
+    ['close-press', 'delete', false, true, 'stay'],
+    ['escape-key', 'delete', false, true, 'stay'],
+  ])('%s with %s open, unsaved %s, busy %s: %s', (reason, asking, dirty, busy, result) => {
+    expect(closeAttempt({ reason, asking, dirty, busy })).toBe(result)
+  })
+})
+
+describe('the question panel', () => {
+  const render = (props: object = {}) => renderToStaticMarkup(createElement(QuestionPanel, {
+    title: 'Delete Rent?', description: 'This cannot be undone.', onKeep() {}, ...props,
+  }))
+
+  it('puts the safe answer first, and both are plain buttons', () => {
+    const html = render({ onConfirm() {} })
+    const panel = html.match(/<div[^>]*role="alertdialog"[^>]*>/)![0]
+    const [, title] = panel.match(/aria-labelledby="([^"]+)"/)!
+    const [, text] = panel.match(/aria-describedby="([^"]+)"/)!
+    expect(html).toMatch(new RegExp(`id="${title}"[^>]*>Delete Rent\\?`))
+    expect(html).toMatch(new RegExp(`id="${text}"[^>]*>This cannot be undone\\.`))
+    expect(html.indexOf('Keep it')).toBeLessThan(html.indexOf('>Delete<'))
+    // It sits inside a form, so neither may submit it.
+    expect(html.match(/type="button"/g)).toHaveLength(2)
+  })
+
+  it('offers only the safe answer when there is nothing to confirm', () => {
+    expect(render().match(/<button/g)).toHaveLength(1)
+  })
+
+  it('turns both answers off while it works, and only the red one without a choice', () => {
+    expect(render({ onConfirm() {}, pending: true }).match(/<button[^>]* disabled=""/g)).toHaveLength(2)
+    expect(render({ onConfirm() {}, confirmDisabled: true }).match(/<button[^>]* disabled=""/g)).toHaveLength(1)
+  })
+
+  it('can shrink and scroll, so a short screen still reaches the answers', () => {
+    expect(render()).toMatch(/^<div[^>]*class="[^"]*min-h-0 shrink overflow-y-auto/)
+  })
+})
+
+it('page shortcuts stay quiet under a sheet', () => {
+  expect(source('lib/hooks/use-global-keys.ts')).toContain('[role="dialog"], [role="alertdialog"]')
+})
