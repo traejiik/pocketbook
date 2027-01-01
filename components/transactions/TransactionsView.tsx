@@ -11,7 +11,7 @@ import { markReviewed, upsertTransaction, type TxInput } from '@/server-actions/
 import { createRuleFromDescription } from '@/server-actions/category-rules';
 import type { RuleOffer } from '@/lib/categorise/sheet';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
-import { fmtAnchor, fmtDate, dayOfWeek, monthKeyOf, shiftMonthKey } from '@/lib/format';
+import { fmtDate, dayOfWeek, monthKeyOf, shiftMonthKey } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Segmented } from '@/components/ui/segmented';
 import { CalmCard } from '@/components/finance/CalmCard';
@@ -21,12 +21,13 @@ import { ReviewBar, ReviewDot, WalletMark } from '@/components/transactions/Revi
 import { RuleOfferToast, RuleSavedMessage } from '@/components/transactions/RuleOfferToast';
 import { ConvertedDot } from '@/components/transactions/ConvertedDot';
 import { NoteMark } from '@/components/transactions/NoteMark';
-import { matchesReviewFilter, matchesSearch, paidAmountText, rowLabelFor } from '@/components/transactions/rows';
+import { convertedText, matchesReviewFilter, matchesSearch, paidAmountText, rowLabelFor } from '@/components/transactions/rows';
 import { MobileTransactions, TransactionSearchFrame } from '@/components/transactions/MobileTransactions';
 import { PaginationControls } from '@/components/ui/pagination';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
 import type { OriginalMoney } from '@/lib/foreign-currencies';
-import { balanceContribution, toHUF } from '@/lib/transactions/anchor';
+import type { AnchorRates } from '@/lib/fx';
+import { anchorValue } from '@/lib/transactions/anchor';
 import { isSavingsType, matchesTypeFilter, parseTypeFilter, signedForType, typeGlyph, type TxType, type TxTypeFilter } from '@/lib/transactions/type';
 
 export interface SerializedTx {
@@ -37,7 +38,7 @@ export interface SerializedTx {
   amount: number; // signed — negative for EXPENSE/SAVINGS, positive for INCOME/WITHDRAWAL
   // Frozen anchor value (signed), using the rate locked when the row was logged.
   // Absent on optimistic rows not yet round-tripped → falls back to a live rate.
-  amountAnchor?: number;
+  amountAnchor?: number | null;
   currency: string;
   /** What was paid, when the ingest converted it to `amount`. */
   original?: OriginalMoney | null;
@@ -64,7 +65,7 @@ interface TransactionsViewProps {
   transactions: SerializedTx[];
   categories: SerializedCategory[];
   recurringRules: SerializedRecurringRule[];
-  fxRates: { USD: number; EUR: number; GBP: number };
+  rates: AnchorRates;
   monthLabel: string;
   currentMonthISO: string;
   anchorCurrency?: string;
@@ -126,7 +127,7 @@ export function TransactionsView({
   transactions,
   categories,
   recurringRules,
-  fxRates,
+  rates,
   monthLabel,
   currentMonthISO,
   anchorCurrency = 'HUF',
@@ -279,8 +280,8 @@ export function TransactionsView({
   );
 
   const net = useMemo(
-    () => filtered.reduce((sum, t) => sum + toHUF(t, fxRates), 0),
-    [filtered, fxRates],
+    () => filtered.reduce((sum, t) => sum + (anchorValue(t, rates) ?? 0), 0),
+    [filtered, rates],
   );
 
   // Month-to-month carry-over: the month-end running balance. A property of the
@@ -291,8 +292,8 @@ export function TransactionsView({
     () =>
       openingBalance === null
         ? null
-        : openingBalance + optimisticTxs.reduce((sum, t) => sum + balanceContribution(t, fxRates), 0),
-    [openingBalance, optimisticTxs, fxRates],
+        : openingBalance + optimisticTxs.reduce((sum, t) => sum + (t.category.includeInBalance ? anchorValue(t, rates) ?? 0 : 0), 0),
+    [openingBalance, optimisticTxs, rates],
   );
 
   // Mobile/tablet base ledgers ignore the search query (search is a separate overlay);
@@ -313,8 +314,8 @@ export function TransactionsView({
     [mobileBaseList, basePage],
   );
   const mobileNet = useMemo(
-    () => mobileBaseList.reduce((sum, t) => sum + toHUF(t, fxRates), 0),
-    [mobileBaseList, fxRates],
+    () => mobileBaseList.reduce((sum, t) => sum + (anchorValue(t, rates) ?? 0), 0),
+    [mobileBaseList, rates],
   );
 
   // Mobile/tablet search overlay matches the query across *all* types (prototype behaviour).
@@ -324,7 +325,7 @@ export function TransactionsView({
   }, [optimisticTxs, search]);
   const mobileSearchGroups = useMemo(() => buildGroups(mobileSearchList), [mobileSearchList]);
 
-  const toHuf = useCallback((tx: SerializedTx) => toHUF(tx, fxRates), [fxRates]);
+  const toHuf = useCallback((tx: SerializedTx) => anchorValue(tx, rates), [rates]);
 
   const catOptions = useMemo(
     () => [{ id: 'all', name: 'All categories', color: '', kind: 'EXPENSE' as const }, ...categories],
@@ -505,7 +506,7 @@ export function TransactionsView({
                             {isFx && (
                               <span className="flex items-center justify-end gap-1.5 tabular text-[10.5px] text-muted-foreground mt-0.5">
                                 {tx.original && <ConvertedDot />}
-                                ≈ {fmtAnchor(Math.abs(toHUF(tx, fxRates)), anchorCurrency)}
+                                {convertedText(anchorValue(tx, rates), anchorCurrency)}
                               </span>
                             )}
                           </span>
@@ -649,7 +650,7 @@ export function TransactionsView({
 
                           <span className="flex items-center justify-end gap-1.5 tabular text-[12px] text-muted-foreground">
                             {tx.original && <ConvertedDot />}
-                            {fmtAnchor(Math.abs(toHUF(tx, fxRates)), anchorCurrency)}
+                            {convertedText(anchorValue(tx, rates), anchorCurrency, '')}
                           </span>
 
                           <span className="flex justify-end text-muted-foreground/60">
@@ -676,7 +677,7 @@ export function TransactionsView({
       <TransactionForm
         categories={categories}
         recurringRules={recurringRules}
-        fxRates={fxRates}
+        rates={rates}
         onFormSubmit={handleFormSubmit}
         deleteConfirmOpen={deleteConfirmOpen}
         setDeleteConfirmOpen={setDeleteConfirmOpen}

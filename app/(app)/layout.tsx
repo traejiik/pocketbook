@@ -4,7 +4,8 @@ import { SessionProvider } from 'next-auth/react';
 import { AppShell } from '@/components/shell/AppShell';
 import { TransactionSheetProvider } from '@/components/providers/sheet-context';
 import { NotificationsProvider } from '@/components/providers/notifications-context';
-import { getAnchorCurrency, getPotBalances, getRecentTransactions, getUpcomingRenewals } from '@/lib/aggregations';
+import { getAnchorCurrency, getAnchorRates } from '@/lib/fx';
+import { getPotBalances, getRecentTransactions, getUpcomingRenewals } from '@/lib/aggregations';
 import { DRAW_ONCE_SCRIPT } from '@/lib/draw-once';
 import { originalOf } from '@/lib/foreign-currencies';
 import { prisma } from '@/lib/prisma';
@@ -20,12 +21,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await auth();
   if (!session?.user?.id) redirect('/login');
 
-  const [renewals, renewalsSoon, categories, recurringRules, exchangeRates, pots, resolverContext, recent, anchorCurrency] = await Promise.all([
+  const [renewals, renewalsSoon, categories, recurringRules, rates, pots, resolverContext, recent, anchorCurrency] = await Promise.all([
     getUpcomingRenewals(30),
     getUpcomingRenewals(7),
     prisma.category.findMany({ orderBy: { name: 'asc' } }),
     prisma.recurringRule.findMany({ where: { archived: false }, orderBy: { name: 'asc' } }),
-    prisma.exchangeRate.findMany(),
+    getAnchorRates(),
     getPotBalances(),
     loadResolverContext(),
     getRecentTransactions(SHORTCUTS),
@@ -77,11 +78,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     anchorCurrency,
   };
 
-  const fxRates = { USD: 358.4, EUR: 396.1, GBP: 452.0 };
-  for (const row of exchangeRates) {
-    if (row.toCurrency === 'HUF') fxRates[row.fromCurrency as keyof typeof fxRates] = Number(row.rate);
-  }
-
   return (
     <SessionProvider session={session}>
       {/* Before the page paints, so a repeat visit never starts a draw. */}
@@ -92,7 +88,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             upcomingRenewalsCount={renewals.length}
             categories={serialisedCategories}
             recurringRules={serialisedRules}
-            fxRates={fxRates}
+            rates={rates}
             displayName={session.user.name ?? 'User'}
             shortcuts={shortcuts}
           >

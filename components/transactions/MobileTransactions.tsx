@@ -10,10 +10,10 @@ import { Segmented } from '@/components/ui/segmented';
 import { PaginationControls } from '@/components/ui/pagination';
 import { ExportTransactionsButton } from '@/components/transactions/ExportTransactionsDialog';
 import { MonthNetStrip } from './MonthNetStrip';
-import { fmtDate, fmtAnchor, dayOfWeek } from '@/lib/format';
+import { fmtDate, dayOfWeek } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { SerializedTx } from './TransactionsView';
-import { paidAmountText, rowLabelFor } from './rows';
+import { convertedText, paidAmountText, rowLabelFor } from './rows';
 import { ConvertedDot } from './ConvertedDot';
 import { NoteMark } from './NoteMark';
 import { ReviewDot } from './ReviewBar';
@@ -54,7 +54,7 @@ function MobileTxDetailRow({
   onClick,
 }: {
   tx: SerializedTx;
-  huf: number;
+  huf: number | null;
   anchorCurrency: string;
   onClick: (tx: SerializedTx) => void;
 }) {
@@ -100,7 +100,7 @@ function MobileTxDetailRow({
         {isFx && (
           <div className="flex items-center justify-end gap-1.5 tabular text-[10.5px] text-muted-foreground mt-0.5">
             {tx.original && <ConvertedDot />}
-            ≈ {fmtAnchor(Math.abs(huf), anchorCurrency)}
+            {convertedText(huf, anchorCurrency)}
           </div>
         )}
       </div>
@@ -134,7 +134,7 @@ function GroupedRows({
   onRowClick,
 }: {
   groups: TxGroup[];
-  toHuf: (tx: SerializedTx) => number;
+  toHuf: (tx: SerializedTx) => number | null;
   anchorCurrency: string;
   onRowClick: (tx: SerializedTx) => void;
 }) {
@@ -176,7 +176,7 @@ function TxSearchOverlay({
   /** Driven by the frame in both directions; reopening during the exit retargets. */
   shown: boolean;
   reduced: boolean;
-  toHuf: (tx: SerializedTx) => number;
+  toHuf: (tx: SerializedTx) => number | null;
   anchorCurrency: string;
   monthLabel: string;
   onRowClick: (tx: SerializedTx) => void;
@@ -219,7 +219,7 @@ interface TransactionSearchFrameProps {
   setSearch: (v: string) => void;
   searchGroups: TxGroup[];
   searchCount: number;
-  toHuf: (tx: SerializedTx) => number;
+  toHuf: (tx: SerializedTx) => number | null;
   anchorCurrency: string;
   /** The month the search runs over — search only covers the loaded month. */
   monthLabel: string;
@@ -441,7 +441,7 @@ interface MobileTransactionsProps {
   onNext: () => void;
   isCurrentMonth: boolean;
   anchorCurrency: string;
-  toHuf: (tx: SerializedTx) => number;
+  toHuf: (tx: SerializedTx) => number | null;
   onRowClick: (tx: SerializedTx) => void;
   page: number;
   totalPages: number;

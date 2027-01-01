@@ -62,6 +62,19 @@ export async function toAnchor(amount: number, from: Currency): Promise<number |
   return rate !== null ? amount * rate : null;
 }
 
+/** How much one unit of each currency is worth in the main one, which is always there at 1. Absent means no rate. */
+export type AnchorRates = Partial<Record<Currency, number>>;
+
+export async function getAnchorRates(): Promise<AnchorRates> {
+  const anchor = await getAnchorCurrency();
+  const rates: AnchorRates = {};
+  for (const currency of CURRENCIES) {
+    const rate = await resolveRate(currency, anchor);
+    if (rate !== null) rates[currency] = rate;
+  }
+  return rates;
+}
+
 export type FxLock = { fxRate: number | null; fxAnchor: string };
 
 // Snapshot the current `currency → anchor` rate so a transaction can freeze it at

@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fmtAnchor } from '@/lib/format'
-import { toHUF, type FxRates } from '@/lib/transactions/anchor'
+import type { AnchorRates } from '@/lib/fx'
+import { anchorValue } from '@/lib/transactions/anchor'
 import type { SerializedTx } from '@/components/transactions/TransactionsView'
 
 // The export button pulls in a Server Action (and Prisma); the ledger markup doesn't need it.
@@ -14,7 +15,7 @@ const { MobileTransactions, searchHint } = await import('@/components/transactio
 
 const SPACE = '[\\s\\u00a0\\u202f]'
 // Only consulted for rows without a frozen value; every fixture below carries one.
-const rates: FxRates = { USD: 360, EUR: 390, GBP: 460 }
+const rates: AnchorRates = { HUF: 1, USD: 360, EUR: 390, GBP: 460 }
 
 function tx(overrides: Partial<SerializedTx>): SerializedTx {
   return {
@@ -31,7 +32,7 @@ function tx(overrides: Partial<SerializedTx>): SerializedTx {
   } as SerializedTx
 }
 
-function renderLedger(row: SerializedTx, anchorCurrency: string) {
+function renderLedger(row: SerializedTx, anchorCurrency: string, known = rates) {
   const noop = () => {}
   return renderToStaticMarkup(
     createElement(MobileTransactions, {
@@ -49,7 +50,7 @@ function renderLedger(row: SerializedTx, anchorCurrency: string) {
       onNext: noop,
       isCurrentMonth: true,
       anchorCurrency,
-      toHuf: (t: SerializedTx) => toHUF(t, rates),
+      toHuf: (t: SerializedTx) => anchorValue(t, known),
       onRowClick: noop,
       page: 1,
       totalPages: 1,
@@ -100,5 +101,13 @@ describe('search copy matches what search actually covers', () => {
     const header = readFileSync(path.resolve(__dirname, '../components/shell/Header.tsx'), 'utf8')
     expect(header).toContain('placeholder="Search this month’s transactions…"')
     expect(header).not.toMatch(/subs|all transactions/i)
+  })
+})
+
+describe('a row without a rate', () => {
+  it('says so instead of showing a converted zero', () => {
+    const html = renderLedger(tx({ amount: -12.4, amountAnchor: null, currency: 'GBP' }), 'HUF', { HUF: 1 })
+    expect(html).toContain('No rate')
+    expect(html).not.toContain('≈')
   })
 })

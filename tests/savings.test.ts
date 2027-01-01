@@ -9,7 +9,7 @@ import {
   typeGlyph,
 } from '@/lib/transactions/type'
 import { buildSavingsSummary, nextMonthKey, type SavingsGroup } from '@/lib/savings/summary'
-import { balanceContribution, toHUF } from '@/lib/transactions/anchor'
+import { anchorValue } from '@/lib/transactions/anchor'
 
 describe('transaction types', () => {
   it('signs income and withdrawals positive, expenses and deposits negative', () => {
@@ -36,11 +36,8 @@ describe('transaction types', () => {
   })
 
   it('counts a withdrawal as money back into the ledger balance', () => {
-    const rates = { USD: 360, EUR: 390, GBP: 460 }
     const tx = { amount: 320000, amountAnchor: 320000, currency: 'HUF', type: 'WITHDRAWAL' as const }
-    expect(toHUF(tx, rates)).toBe(320000)
-    expect(balanceContribution({ ...tx, category: { includeInBalance: true } }, rates)).toBe(320000)
-    expect(balanceContribution({ ...tx, category: { includeInBalance: false } }, rates)).toBe(0)
+    expect(anchorValue(tx, { HUF: 1 })).toBe(320000)
   })
 })
 

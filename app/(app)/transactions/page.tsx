@@ -4,7 +4,8 @@ import { Suspense } from 'react';
 import { prisma } from '@/lib/prisma';
 import { monthKeyOf } from '@/lib/format';
 import { originalOf } from '@/lib/foreign-currencies';
-import { getAnchorCurrency, getOpeningBalance } from '@/lib/aggregations';
+import { frozenToAnchor, getAnchorCurrency, getAnchorRates, type Currency } from '@/lib/fx';
+import { getOpeningBalance } from '@/lib/aggregations';
 import { TransactionsView, type SerializedTx } from '@/components/transactions/TransactionsView';
 import type { SerializedCategory, SerializedRecurringRule } from '@/components/transactions/TransactionForm';
 
@@ -25,7 +26,7 @@ export default async function TransactionsPage({
   const from = new Date(Date.UTC(y, m - 1, 1));
   const to = new Date(Date.UTC(y, m, 1));
 
-  const [rawTxs, categories, recurringRules, exchangeRates, anchorCurrency] = await Promise.all([
+  const [rawTxs, categories, recurringRules, rates, anchorCurrency] = await Promise.all([
     prisma.transaction.findMany({
       where: { date: { gte: from, lt: to } },
       include: { category: true, recurringRule: { select: { name: true } } },
@@ -36,32 +37,27 @@ export default async function TransactionsPage({
       where: { archived: false },
       orderBy: { name: 'asc' },
     }),
-    prisma.exchangeRate.findMany(),
+    getAnchorRates(),
     getAnchorCurrency(),
   ]);
 
-  // Build rate map: 1 foreign = X anchorCurrency (fallback to HUF rates). Used only
-  // for rows without a valid lock (legacy/null, or anchor changed mid-flight).
-  const rateMap = { HUF: 1, USD: 358.4, EUR: 396.1, GBP: 452.0 };
-  for (const row of exchangeRates) {
-    if (row.toCurrency === anchorCurrency) {
-      rateMap[row.fromCurrency as keyof typeof rateMap] = Number(row.rate);
-    }
-  }
-
   // Serialise Prisma Decimal + Date to plain values for client components.
   // `amountAnchor` is the FROZEN converted value: each row uses the rate locked
-  // when it was logged, so the ledger column no longer drifts as live rates move.
-  const transactions: SerializedTx[] = rawTxs.map((tx: (typeof rawTxs)[number]) => {
-    const locked = tx.fxRate !== null && tx.fxAnchor === anchorCurrency;
-    const rate = locked ? Number(tx.fxRate) : (rateMap[tx.currency as keyof typeof rateMap] ?? 1);
+  // when it was logged, so the ledger column does not drift as live rates move, and
+  // null when there is neither a locked nor a current rate.
+  const transactions: SerializedTx[] = await Promise.all(rawTxs.map(async (tx) => {
     return {
       id: tx.id,
       date: tx.date.toISOString().slice(0, 10),
       description: tx.description,
       note: tx.note,
       amount: Number(tx.amount),
-      amountAnchor: Number(tx.amount) * rate,
+      amountAnchor: await frozenToAnchor(
+        Number(tx.amount),
+        tx.currency as Currency,
+        tx.fxRate === null ? null : Number(tx.fxRate),
+        tx.fxAnchor,
+      ),
       currency: tx.currency,
       original: originalOf(tx),
       type: tx.type,
@@ -79,7 +75,7 @@ export default async function TransactionsPage({
       source: tx.source,
       needsReview: tx.needsReview,
     };
-  });
+  }));
 
   const serialisedCategories: SerializedCategory[] = categories.map((c: (typeof categories)[number]) => ({
     id: c.id,
@@ -115,7 +111,7 @@ export default async function TransactionsPage({
         transactions={transactions}
         categories={serialisedCategories}
         recurringRules={serialisedRules}
-        fxRates={rateMap}
+        rates={rates}
         monthLabel={monthLabel}
         currentMonthISO={currentMonthISO}
         anchorCurrency={anchorCurrency}

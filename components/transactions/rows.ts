@@ -20,6 +20,11 @@ export function paidAmountText(tx: Pick<SerializedTx, 'amount' | 'currency' | 'o
   return tx.original ? fmtOriginal(tx.original) : fmtCur(Math.abs(tx.amount), tx.currency as Currency);
 }
 
+/** A row's value in the main currency, or that there is no rate for it: never a zero. */
+export function convertedText(value: number | null, anchor: string, prefix = '≈ '): string {
+  return value === null ? 'No rate' : `${prefix}${fmtAnchor(Math.abs(value), anchor)}`;
+}
+
 /** Whether a row matches the search box: description, category name, note or what a converted row was paid in. An empty query matches all. */
 export function matchesSearch(tx: Pick<SerializedTx, 'description' | 'category' | 'note' | 'original'>, query: string): boolean {
   const q = query.toLowerCase();
