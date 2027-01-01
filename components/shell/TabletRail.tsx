@@ -70,6 +70,7 @@ export function TabletRail({ upcomingRenewalsCount = 0, onQuickAdd, className }:
       <button
         type="button"
         aria-label="Close navigation"
+        data-rail-panel
         inert={collapsed}
         onClick={() => setCollapsed(true)}
         className={cn(

@@ -92,7 +92,7 @@
   --input: 240 8% 87%;
   --ring: 224 70% 52%;
 
-  --income: 152 45% 36%;
+  --income: 152 45% 33%;
   --expense: 14 74% 42%;
   --savings: 252 52% 56%;
   --neutral: 240 5% 46%;
@@ -152,7 +152,7 @@
   --muted-foreground: 228 6% 60%;
   --accent: 228 7% 12%;
   --accent-foreground: 40 8% 96%;
-  --destructive: 6 80% 60%;
+  --destructive: 6 80% 61%;
   --destructive-foreground: 0 0% 100%;
   --success: 152 42% 55%;
   --success-foreground: 0 0% 8%;
@@ -188,7 +188,7 @@
   --shadow-3: 0 22px 60px rgba(0, 0, 0, 0.55);
 }
 
-/* ── Two-tone shell: sidebar/cards on one tone, header+content well on another.
+/* ── Two-tone shell: the page, sidebar included, on one tone and cards on another.
    Applied on <html> alongside `dark`; overrides only --background and --card so
    portaled popovers/dialogs/toasts inherit the same card tone. ── */
 .shell-twotone {

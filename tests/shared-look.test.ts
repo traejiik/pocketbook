@@ -167,6 +167,10 @@ describe('sidebar', () => {
     expect(NAV.findIndex((n) => n.children)).toBe(NAV.length - 1);
   });
 
+  it('the drawer’s shade counts as part of it, so closing from there hands the focus back', () => {
+    expect(source('components/shell/TabletRail.tsx')).toMatch(/aria-label="Close navigation"\s+data-rail-panel/);
+  });
+
   it('is called Insights', () => {
     expect(titleForPath('/insights')).toBe('Insights');
     expect(SETTINGS_SECTIONS.find((s) => s.id === 'ai-insights')!.label).toBe('Insights');
@@ -178,5 +182,17 @@ describe('sidebar', () => {
 
   it.each(['Sidebar', 'TabletRail'])('%s scrolls its menu in a short window, never Add', (file) => {
     expect(source(`components/shell/${file}.tsx`)).toMatch(/<nav className="[^"]*min-h-0 flex-1 overflow-y-auto/);
+  });
+});
+
+describe('room for the bigger buttons', () => {
+  it('a dialog title and description stop before the X', () => {
+    expect(source('components/ui/dialog.tsx')).toContain('[&:has([data-slot=dialog-close])_[data-slot=dialog-header]]:pr-10');
+  });
+
+  it('the Insights buttons wrap on a phone instead of being cut off', () => {
+    const card = source('components/insights/InsightCard.tsx');
+    expect(card).toContain('flex flex-wrap items-center gap-2 sm:shrink-0');
+    expect(card).toContain('border-t border-border flex flex-wrap items-center justify-between');
   });
 });

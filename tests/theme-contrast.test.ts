@@ -21,6 +21,12 @@ const THEMES: Record<Theme, Record<string, string>> = {
   dark: { ...block(':root'), ...block('.shell-twotone'), ...block('.dark'), ...block('.dark.shell-twotone') },
 };
 
+// `.calm-inset` is a class and not a token, so its share of the text colour is read from its rule.
+const inset = globals.match(/\.calm-inset \{\s*background: hsl\(var\(--foreground\) \/ 0\.(\d\d)\)/);
+for (const theme of Object.values(THEMES)) {
+  theme.inset = `color-mix(in srgb, hsl(var(--foreground)) ${Number(inset![1])}%, transparent)`;
+}
+
 function hsl(triplet: string): Rgba {
   const [h, s, l] = triplet.split(/\s+/).map(parseFloat);
   const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
@@ -88,6 +94,13 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
   ])('%s reads on %s', (text, surface) => {
     expect(contrast(theme, text, surface)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it.each(['foreground', 'muted-foreground', 'income', 'expense', 'savings', 'warning-ink', 'destructive'])(
+    '%s reads on a grey list inside a sheet',
+    (text) => {
+      expect(contrast(theme, text, 'card', 'inset')).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 
   it('the count badge reads on a card and on the page', () => {
     expect(contrast(theme, 'warning-ink', 'card', 'count')).toBeGreaterThanOrEqual(4.5);
