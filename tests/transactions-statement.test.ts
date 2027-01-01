@@ -79,14 +79,14 @@ describe('StatementTop', () => {
 
 describe('LedgerToolbar', () => {
   const bar = renderToStaticMarkup(createElement(LedgerToolbar, {
-    type: 'EXPENSE', onType: noop, searchButton: createElement('button', { 'aria-label': 'Search transactions' }),
+    type: 'EXPENSE', onType: noop, month: '2026-12', searchButton: createElement('button', { 'aria-label': 'Search transactions' }),
   }))
 
   it('offers the four types, and Export from tablets up', () => {
     for (const label of ['All', 'Income', 'Expenses', 'Savings']) expect(bar).toContain(`>${label}</button>`)
     expect(bar).toMatch(/aria-pressed="true"[^>]*>Expenses</)
     expect(bar).toMatch(/max-md:hidden[^>]*>.*Export/)
-    expect(source('components/shell/Header.tsx')).not.toContain('ExportTransactionsButton')
+    expect(source('components/shell/Header.tsx')).not.toContain('ExportTransactions')
   })
 
   it('names the filters whose own control is out of sight, and drops them', () => {

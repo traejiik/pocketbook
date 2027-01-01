@@ -102,6 +102,13 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
     },
   );
 
+  it('text reads on the raised panel, and on a picker in it', () => {
+    for (const text of ['foreground', 'muted-foreground', 'destructive']) {
+      expect(contrast(theme, text, 'raised'), text).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(theme, 'muted-foreground', 'raised-track')).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('text reads on a question, and on its safe answer', () => {
     expect(contrast(theme, 'foreground', 'question')).toBeGreaterThanOrEqual(4.5);
     expect(contrast(theme, 'question-ink', 'question')).toBeGreaterThanOrEqual(4.5);

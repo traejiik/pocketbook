@@ -9,7 +9,7 @@ import { markReviewed, upsertTransaction, type TxInput } from '@/server-actions/
 import { createRuleFromDescription } from '@/server-actions/category-rules';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
 import { CategoryList } from '@/components/transactions/CategoryList';
-import { ExportTransactionsButton } from '@/components/transactions/ExportTransactionsDialog';
+import { ExportSheet } from '@/components/transactions/ExportTransactions';
 import { LedgerEmpty } from '@/components/transactions/LedgerEmpty';
 import { LedgerList } from '@/components/transactions/LedgerList';
 import type { TxGroup } from '@/components/transactions/LedgerRow';
@@ -21,7 +21,6 @@ import { matchesReviewFilter, matchesSearch } from '@/components/transactions/ro
 import { StatementTop } from '@/components/transactions/StatementTop';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
 import { TransactionSearch } from '@/components/transactions/TransactionSearch';
-import { buttonVariants } from '@/components/ui/button';
 import { PaginationControls } from '@/components/ui/pagination';
 import type { RuleOffer } from '@/lib/categorise/sheet';
 import type { OriginalMoney } from '@/lib/foreign-currencies';
@@ -317,6 +316,7 @@ export function TransactionsView({
             ) : <LedgerList {...ledger} groups={buildGroups(filtered)} />}
             controls={(searchButton) => (
               <LedgerToolbar
+                month={monthKey}
                 type={type}
                 onType={(t) => setLedgerParam('type', t === 'all' ? null : t)}
                 searchButton={searchButton}
@@ -348,7 +348,7 @@ export function TransactionsView({
                   </>
                 )}
                 <PaginationControls page={shownPage} totalPages={totalPages} onChange={setPage} className="mt-6" />
-                <ExportTransactionsButton className={cn(buttonVariants({ variant: 'surface' }), 'mt-4 w-full md:hidden')} />
+                <ExportSheet month={monthKey} className="mt-4 w-full md:hidden" />
               </div>
               {spending.length > 0 && (
                 <CategoryList
