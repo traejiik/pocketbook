@@ -173,7 +173,7 @@ describe('tablet breakpoint contract', () => {
 
     // Export sits in the toolbar, and at the end of the ledger on phones
     expect(source('components/transactions/LedgerToolbar.tsx')).toContain('max-md:hidden');
-    expect(tx).toContain("'mt-4 w-full md:hidden'");
+    expect(tx).toContain('"mt-4 w-full md:hidden"');
 
     const segmented = source('components/ui/segmented.tsx');
     expect(segmented).toContain('h-[26px]');
