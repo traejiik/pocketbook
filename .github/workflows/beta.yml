@@ -1,11 +1,13 @@
 name: Beta image
 
-# Every merge into development that can change the app rebuilds the rolling
-# `:beta` image, plus `:beta-<sha>` for pinning one build. No tag and no GitHub
-# release. The ignored paths are the ones ci.yml skips; keep the two lists equal.
+# Every merge into feat/ui-rework that can change the app rebuilds the rolling
+# `:beta` image, plus `:beta-<sha>` for pinning one build. Only one branch may
+# publish it, or the two overwrite each other; point it back at development when
+# the rework merges. No tag and no GitHub release. The ignored paths are the ones
+# ci.yml skips; keep the two lists equal.
 on:
   push:
-    branches: [development]
+    branches: [feat/ui-rework]
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
@@ -24,7 +26,7 @@ concurrency:
 jobs:
   image:
     name: Build and push beta image
-    if: ${{ github.ref == 'refs/heads/development' }}
+    if: ${{ github.ref == 'refs/heads/feat/ui-rework' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

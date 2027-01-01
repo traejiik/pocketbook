@@ -17,9 +17,9 @@ function job(name: string) {
 }
 
 describe('CI', () => {
-  it('runs for pull requests into development and pushes to it', () => {
-    expect(ci).toMatch(/pull_request:\s*\n\s*branches: \[development\]/)
-    expect(ci).toMatch(/push:\s*\n\s*branches: \[development\]/)
+  it('runs for pull requests into development and the UI rework, and pushes to them', () => {
+    expect(ci).toMatch(/pull_request:\s*\n\s*branches: \[development, feat\/ui-rework\]/)
+    expect(ci).toMatch(/push:\s*\n\s*branches: \[development, feat\/ui-rework\]/)
   })
 
   it('keeps the check name the branch ruleset requires', () => {
@@ -35,7 +35,7 @@ describe('CI', () => {
   })
 
   it('always checks a release tag in full', () => {
-    expect(ci).toMatch(/if: .*github\.event_name == 'push' && github\.ref == 'refs\/heads\/development'/)
+    expect(ci).toMatch(/if: .*github\.event_name == 'push' && github\.ref_type == 'branch'/)
   })
 
   it('builds the Docker image on a pull request without pushing it', () => {
@@ -51,8 +51,9 @@ describe('beta image', () => {
     expect([...list.matchAll(/- '(.+)'/g)].map((m) => m[1])).toEqual(ciIgnored)
   })
 
-  it('is rebuilt on pushes to development, never from a tag or a pull request', () => {
-    expect(beta).toMatch(/push:\s*\n\s*branches: \[development\]/)
+  it('is rebuilt on pushes to one branch, never from a tag or a pull request', () => {
+    expect(beta).toMatch(/push:\s*\n\s*branches: \[feat\/ui-rework\]/)
+    expect(beta).toMatch(/github\.ref == 'refs\/heads\/feat\/ui-rework'/)
     expect(beta).not.toMatch(/pull_request|tags: \[/)
   })
 

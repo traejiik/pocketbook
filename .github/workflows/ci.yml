@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [development]
+    branches: [development, feat/ui-rework]
   push:
-    branches: [development]
+    branches: [development, feat/ui-rework]
   workflow_dispatch:
   # The release workflow runs these same checks on the tagged commit.
   workflow_call:
@@ -26,7 +26,7 @@ jobs:
   changes:
     name: Find app changes
     # Tags (through release.yml) and manual runs always get the full check.
-    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/development') }}
+    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -45,7 +45,8 @@ jobs:
         run: |
           base='HEAD^1'
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            git fetch --depth=1 origin "$BEFORE"
+            # A new branch has no commit before it, which then counts as a change.
+            git fetch --depth=1 origin "$BEFORE" || true
             base="$BEFORE"
           fi
           # Any git error counts as a change, so a doubt runs the checks.
