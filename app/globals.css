@@ -115,13 +115,10 @@
 
   /* Dashboard Balance hero: gradient stops derived from the income / expense hues. */
   --balance-a: 150 38% 86%;
-  --balance-b: 160 30% 95%;
   --balance-glow: 152 50% 60%;
   --balance-neg-a: 14 70% 89%;
-  --balance-neg-b: 20 45% 96%;
   --balance-neg-glow: 14 80% 62%;
   --balance-ink: 160 30% 12%;
-  --balance-sub: 160 12% 32%;
 
   /* The coloured top a page may start with (`PageTop`): `a` is its upper colour and the
      header's, `b` its lower one, `field` sits behind buttons on it. */
@@ -198,13 +195,10 @@
   --nav-current: color-mix(in srgb, hsl(var(--foreground)) 15%, hsl(var(--card)));
 
   --balance-a: 158 42% 9%;
-  --balance-b: 200 14% 8%;
   --balance-glow: 150 55% 42%;
   --balance-neg-a: 12 45% 11%;
-  --balance-neg-b: 228 9% 8%;
   --balance-neg-glow: 14 75% 50%;
   --balance-ink: 60 20% 95%;
-  --balance-sub: 150 10% 72%;
 
   --top-green-a: color-mix(in srgb, hsl(var(--balance-glow)) 34%, hsl(var(--balance-a)));
   --top-green-b: hsl(var(--balance-a));
@@ -376,29 +370,15 @@
   button:hover > .shell-field {
     background-image: linear-gradient(color-mix(in srgb, currentColor 9%, transparent) 0 0);
   }
+  /* Expenses on a coloured top: a quieter step of its ink. */
+  .top-expense {
+    background: color-mix(in srgb, var(--top-ink) 78%, transparent);
+  }
+  .dark .top-expense {
+    background: color-mix(in srgb, var(--top-ink) 42%, transparent);
+  }
   .shell-sub {
     color: var(--top-sub, hsl(var(--muted-foreground)));
-  }
-
-  /* Dashboard Balance hero. Tone swaps to the expense hue when the balance is negative. */
-  .balance-hero {
-    --bh-a: var(--balance-a);
-    --bh-b: var(--balance-b);
-    --bh-glow: var(--balance-glow);
-    --bh-tone: var(--income);
-    color: hsl(var(--balance-ink));
-    border: 1px solid hsl(var(--bh-glow) / 0.22);
-    border-radius: 20px;
-    background:
-      radial-gradient(70% 130% at 100% 0%, hsl(var(--bh-glow) / 0.55) 0%, transparent 62%),
-      radial-gradient(60% 90% at 0% 100%, hsl(var(--bh-glow) / 0.14) 0%, transparent 70%),
-      linear-gradient(160deg, hsl(var(--bh-a)) 0%, hsl(var(--bh-b)) 100%);
-  }
-  .balance-hero[data-negative] {
-    --bh-a: var(--balance-neg-a);
-    --bh-b: var(--balance-neg-b);
-    --bh-glow: var(--balance-neg-glow);
-    --bh-tone: var(--expense);
   }
 
   /* Shared renewal/installment badge styling. */
@@ -434,6 +414,12 @@
     }
   }
 
+  @keyframes motion-grow-down {
+    from {
+      transform: translateY(-100%);
+    }
+  }
+
   @keyframes motion-grow-x {
     from {
       transform: translateX(-100%);
@@ -455,12 +441,6 @@
     }
   }
 
-  @keyframes motion-gauge {
-    from {
-      stroke-dashoffset: var(--gauge-from);
-    }
-  }
-
   /* Page arrival: the page settles as one block, on every visit. */
   .motion-rise {
     animation: motion-rise 200ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
@@ -469,6 +449,7 @@
   /* Bars grow out of their own track (the parent clips), so the rounded cap
      stays round the whole way instead of squashing under scaleY. */
   .motion-bar-y,
+  .motion-bar-down,
   .motion-bar-x {
     animation: 640ms var(--ease-out-quart) backwards;
     animation-delay: calc(120ms + var(--i, 0) * 45ms);
@@ -478,18 +459,23 @@
     animation-name: motion-grow-y;
   }
 
+  .motion-bar-down {
+    animation-name: motion-grow-down;
+  }
+
   .motion-bar-x {
     animation-name: motion-grow-x;
+  }
+
+  /* A list whose rows another choice replaced. */
+  .motion-swap {
+    animation: motion-fade 150ms var(--ease-out-quart) backwards;
   }
 
   /* Labels that belong to a bar arrive once it has mostly landed. */
   .motion-bar-label {
     animation: motion-fade 240ms var(--ease-out-quart) backwards;
     animation-delay: calc(120ms + var(--i, 0) * 45ms + 380ms);
-  }
-
-  .motion-gauge {
-    animation: motion-gauge 900ms var(--ease-out-quart) 120ms backwards;
   }
 
   /* Balance history unrolls left to right; the endpoint lands last. */
@@ -622,7 +608,7 @@
 html[data-drawn] .motion-bar-y,
 html[data-drawn] .motion-bar-x,
 html[data-drawn] .motion-bar-label,
-html[data-drawn] .motion-gauge,
+html[data-drawn] .motion-bar-down,
 html[data-drawn] .motion-wipe,
 html[data-drawn] .motion-pop {
   animation: none;
@@ -655,7 +641,8 @@ html[data-drawn] .motion-pop {
   .motion-bar-y,
   .motion-bar-x,
   .motion-bar-label,
-  .motion-gauge,
+  .motion-bar-down,
+  .motion-swap,
   .motion-wipe,
   .motion-pop {
     animation: none !important;

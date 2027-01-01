@@ -40,16 +40,13 @@ vi.mock('next/cache', () => ({
 }))
 
 import {
-  getCurrentMonthKpis,
-  getLastMonthKpis,
-  getExpensesByCategory,
-  getLastMonthExpensesByCategory,
+  getDashboardMonths,
+  getMonthKpis,
+  getMonthExpensesByCategory,
   getUpcomingRenewals,
-  getMonthlyTrend,
+  getMonthTrend,
   getOpeningBalance,
   getBalanceMonthNet,
-  getCurrentMonthOpeningBalance,
-  getBalanceTrend,
 } from '@/lib/aggregations'
 import { toAnchor } from '@/lib/fx'
 
@@ -85,32 +82,23 @@ function lastCall() {
 }
 
 describe('aggregation date boundaries are UTC', () => {
-  it('getCurrentMonthKpis spans the current UTC month', async () => {
-    await getCurrentMonthKpis()
+  it('getMonthKpis spans its UTC month', async () => {
+    await getMonthKpis('2026-06')
     const { gte, lt } = lastDateWhere()
     expect(iso(gte)).toBe('2026-06-01T00:00:00.000Z')
     expect(iso(lt)).toBe('2026-07-01T00:00:00.000Z')
   })
 
-  it('getLastMonthKpis spans the previous UTC month', async () => {
-    await getLastMonthKpis()
+  it('getMonthExpensesByCategory spans its UTC month', async () => {
+    await getMonthExpensesByCategory('2026-05')
     const { gte, lt } = lastDateWhere()
     expect(iso(gte)).toBe('2026-05-01T00:00:00.000Z')
     expect(iso(lt)).toBe('2026-06-01T00:00:00.000Z')
   })
 
-  it('getExpensesByCategory spans the current UTC month', async () => {
-    await getExpensesByCategory()
-    const { gte, lt } = lastDateWhere()
-    expect(iso(gte)).toBe('2026-06-01T00:00:00.000Z')
-    expect(iso(lt)).toBe('2026-07-01T00:00:00.000Z')
-  })
-
-  it('getLastMonthExpensesByCategory spans the previous UTC month', async () => {
-    await getLastMonthExpensesByCategory()
-    const { gte, lt } = lastDateWhere()
-    expect(iso(gte)).toBe('2026-05-01T00:00:00.000Z')
-    expect(iso(lt)).toBe('2026-06-01T00:00:00.000Z')
+  it('getDashboardMonths ends on the current UTC month, across a new year', async () => {
+    vi.setSystemTime(new Date('2027-01-01T12:00:00.000Z'))
+    expect((await getDashboardMonths(3)).map((m) => m.key)).toEqual(['2026-11', '2026-12', '2027-01'])
   })
 
   it('getUpcomingRenewals anchors today/horizon at UTC midnight', async () => {
@@ -122,8 +110,8 @@ describe('aggregation date boundaries are UTC', () => {
     expect(iso(where.nextDue.lte)).toBe('2026-06-22T00:00:00.000Z')
   })
 
-  it('getMonthlyTrend spans the whole window in one UTC query', async () => {
-    const trend = await getMonthlyTrend(3)
+  it('getMonthTrend spans the whole window in one UTC query', async () => {
+    const trend = await getMonthTrend('2026-06', 3)
     expect(trend.map((t) => t.month)).toEqual(['Apr', 'May', 'Jun'])
 
     // One round-trip for the window, not one per month. This is the invariant the
@@ -136,7 +124,7 @@ describe('aggregation date boundaries are UTC', () => {
   })
 })
 
-describe('getMonthlyTrend buckets one row set by UTC month', () => {
+describe('getMonthTrend buckets one row set by UTC month', () => {
   const tx = (date: string, type: string, amount: number) => ({
     date: new Date(date),
     amount,
@@ -155,7 +143,7 @@ describe('getMonthlyTrend buckets one row set by UTC month', () => {
       tx('2026-06-15T00:00:00.000Z', 'SAVINGS', 200),
     ])
 
-    expect(await getMonthlyTrend(3)).toEqual([
+    expect(await getMonthTrend('2026-06', 3)).toEqual([
       { month: 'Apr', net: 700, count: 2 },
       { month: 'May', net: 0, count: 0 },   // no rows: the chart draws a placeholder, not a zero bar
       { month: 'Jun', net: 300, count: 2 },
@@ -169,7 +157,7 @@ describe('getMonthlyTrend buckets one row set by UTC month', () => {
       tx('2026-05-05T00:00:00.000Z', 'INCOME', 100),
     ])
 
-    expect(await getMonthlyTrend(3)).toEqual([
+    expect(await getMonthTrend('2026-06', 3)).toEqual([
       { month: 'Apr', net: 0, count: 0 },
       { month: 'May', net: 100, count: 1 },
       { month: 'Jun', net: 0, count: 0 },
@@ -182,7 +170,7 @@ describe('getMonthlyTrend buckets one row set by UTC month', () => {
       tx('2026-05-31T00:00:00.000Z', 'EXPENSE', 150),  // last day of May
     ])
 
-    expect(await getMonthlyTrend(3)).toEqual([
+    expect(await getMonthTrend('2026-06', 3)).toEqual([
       { month: 'Apr', net: 0, count: 0 },
       { month: 'May', net: 250, count: 2 },
       { month: 'Jun', net: 0, count: 0 },
@@ -197,7 +185,7 @@ describe('getMonthlyTrend buckets one row set by UTC month', () => {
 // does need the whole row — so the projections are pinned here.
 describe('aggregation reads project only the columns they use', () => {
   it('kpisForRange selects just the FX columns and the type', async () => {
-    await getCurrentMonthKpis()
+    await getMonthKpis('2026-06')
     const { select, include } = lastCall()
 
     expect(Object.keys(select ?? {}).sort()).toEqual(
@@ -208,7 +196,7 @@ describe('aggregation reads project only the columns they use', () => {
   })
 
   it('monthlyTrendFrom also selects date, which it now buckets on in memory', async () => {
-    await getMonthlyTrend(3)
+    await getMonthTrend('2026-06', 3)
     const { select, include } = lastCall()
 
     expect(Object.keys(select ?? {}).sort()).toEqual(
@@ -218,7 +206,7 @@ describe('aggregation reads project only the columns they use', () => {
   })
 
   it('expensesByCategoryForRange joins only the two category columns it denormalises', async () => {
-    await getExpensesByCategory()
+    await getMonthExpensesByCategory('2026-06')
     const { select, include } = lastCall()
 
     // `include: { category: true }` repeated the whole joined row — `id` and
@@ -242,7 +230,7 @@ describe('savings withdrawals in the month figures', () => {
       row('SAVINGS', -120_000),
       row('WITHDRAWAL', 320_000),
     ])
-    const kpis = await getCurrentMonthKpis()
+    const kpis = await getMonthKpis('2026-06')
     expect(kpis).toMatchObject({ income: 600_000, expense: 400_000, savings: -200_000, withdrawn: 320_000, net: 400_000 })
     expect(kpis.incomeUsedPct).toBe(33)
   })
@@ -255,7 +243,7 @@ describe('savings withdrawals in the month figures', () => {
       row('SAVINGS', -50_000, false),
       row('WITHDRAWAL', 20_000, false),
     ])
-    const kpis = await getCurrentMonthKpis()
+    const kpis = await getMonthKpis('2026-06')
     // The jar's withdrawal is not a savings withdrawal either.
     expect(kpis).toMatchObject({ savings: 100_000, withdrawn: 0, setAside: 30_000, net: 170_000 })
     expect(kpis.incomeUsedPct).toBe(72)
@@ -405,11 +393,6 @@ describe('getOpeningBalance derives the month-to-month carry-over', () => {
     expect(result.carriedFromLedger).toBe(10_000)
   })
 
-  it('the current-month helper keys off the same UTC month as the KPIs', async () => {
-    await getCurrentMonthOpeningBalance()
-    expect(lastQuery().values[0]).toBe('2026-06-01')
-  })
-
   // Opening reads have no lower bound (`Prisma.empty`); a month's balance net is
   // the same query bounded to `[monthStart, nextMonthStart)`.
   function routeCarryOver(opening: number, netByMonthStart: Record<string, number>) {
@@ -439,19 +422,17 @@ describe('getOpeningBalance derives the month-to-month carry-over', () => {
     expect((values[1] as { values: unknown[] }).values).toEqual(['2026-09-01'])
   })
 
-  it('getBalanceTrend adds each month its own opening, not one opening plus a running sum', async () => {
+  it('getDashboardMonths adds each month its own opening, not one opening plus a running sum', async () => {
     // Every month opens at 100 000 here; only June moves the balance (+50 000).
     // June's reported net is +80 000: the other 30 000 sits in a category left out
-    // of the balance, so the trend must add the balance net, not the trend net.
+    // of the balance, so the balance must add its own net, not the month's.
     routeCarryOver(100_000, { '2026-06-01': 50_000 })
-    mocks.findMany.mockResolvedValue([
-      { date: new Date('2026-06-10T00:00:00.000Z'), amount: 80_000, currency: 'HUF', fxRate: 1, fxAnchor: 'HUF', type: 'INCOME' },
-    ])
+    mocks.findMany.mockResolvedValue([])
 
-    const trend = await getBalanceTrend(6)
+    const months = await getDashboardMonths(6)
 
-    expect(trend.map(t => t.month)).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'])
-    expect(trend.map(t => t.balance)).toEqual([100_000, 100_000, 100_000, 100_000, 100_000, 150_000])
+    expect(months.map(m => m.key)).toEqual(['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'])
+    expect(months.map(m => m.balance)).toEqual([100_000, 100_000, 100_000, 100_000, 100_000, 150_000])
     // One opening read per month in the window, bounded by that month's first day.
     const bounds = mocks.queryRaw.mock.calls.map(c => (c as unknown[])[1])
     expect(bounds).toEqual(expect.arrayContaining(['2026-01-01', '2026-06-01']))

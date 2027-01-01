@@ -2,39 +2,34 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 
-// The dashboard chart is a client island rendered from server data, so these pin the
-// contract in source: what the page hands over, and what each state renders.
+// The month on the dashboard is a client island rendered from server data, so these pin
+// the contract in source: what the page hands over, and what an empty month still shows.
 const source = (file: string) => readFileSync(path.join(process.cwd(), file), 'utf8')
 
-describe('dashboard chart card: empty month and net trend', () => {
-  const chart = source('app/(app)/dashboard/DashboardChartSection.tsx')
+describe('dashboard: every month at once, and an empty one', () => {
   const page = source('app/(app)/dashboard/page.tsx')
+  const spending = source('components/dashboard/SpendingBreakdown.tsx')
+  const bars = source('components/dashboard/MonthBars.tsx')
 
-  test("the page hands last month's breakdown to the chart alongside this month's", () => {
-    expect(page).toContain('getLastMonthExpensesByCategory()')
-    expect(page).toContain('lastMonthByCategory={lastMonthByCategory}')
+  test('the page hands over seven months, so the oldest shown has one to compare with', () => {
+    expect(page).toContain('getDashboardMonths(7)')
+    expect(page).toContain('months={months}')
   })
 
-  test('an empty month keeps the chart footprint: resting hatch pills, a day count and Add expense', () => {
-    expect(chart).toContain('Nothing spent yet')
-    expect(chart).toContain('`Day ${now.getDate()} of ${daysInMonth}`')
-    expect(chart).toContain('<PillBar color={GHOST} variant="hatch" />')
-    expect(chart).toContain('led last month')
-    expect(chart).toContain('Add expense')
-    expect(chart).toContain('useTransactionSheet')
-    // The grid keeps the same 212px column and footer rhythm whether or not there is data
-    expect(chart).toContain('relative grid grid-cols-4 gap-6 h-[212px] items-end px-2 max-w-[640px]')
-    // The old one-liner is gone on both tiers
-    expect(chart).not.toContain('No expenses this month')
+  test('choosing a month asks the server for nothing', () => {
+    const months = source('components/dashboard/DashboardMonths.tsx')
+    expect(months).toContain("'use client'")
+    expect(months).not.toMatch(/fetch\(|useRouter|server-actions|useSearchParams/)
   })
 
-  test('net trend labels every month, colours by sign and draws row-less months as placeholders', () => {
-    expect(chart).toContain('fmtCompact(t.net, anchorCurrency, { signed: true })')
-    expect(chart).toContain('net < 0 ? EXPENSE : INCOME')
-    expect(chart).toContain("variant={!hasData ? 'hatch' : isLast ? 'mid' : 'solid'}")
-    expect(chart).toContain('so far ·')
-    expect(chart).toContain('-month avg ·')
-    // Trend bars stop short of the column so their labels never leave it
-    expect(chart).toContain('const TREND_RANGE = 150')
+  test('an empty month keeps its card, says so and offers to add an expense', () => {
+    expect(spending).toContain('No expenses in {name} yet')
+    expect(spending).toContain("openNewOfType('EXPENSE')")
+    expect(source('components/dashboard/DashboardSection.tsx')).toContain('min-h-[168px]')
+  })
+
+  test('a month without rows draws no bars but can still be chosen', () => {
+    expect(bars).toContain('(v > 0 ? Math.max(LEAST, v * perUnit) : 0)')
+    expect(bars).not.toContain('disabled')
   })
 })

@@ -8,7 +8,8 @@ const source = (file: string) => readFileSync(file, 'utf8')
 
 describe('a page with a coloured top', () => {
   it('says its tone, for the header to match', () => {
-    const html = renderToStaticMarkup(createElement(PageTop, { tone: 'orange', children: 'Balance' }))
+    const props = { tone: 'orange' as const, children: 'Balance' }
+    const html = renderToStaticMarkup(createElement(PageTop, props))
     expect(html).toContain('data-top="orange"')
     expect(html).toContain('page-top')
   })

@@ -105,16 +105,6 @@ const cachedKpisForRange = cachedAggregation(
   (startIso: string, endIso: string) => kpisForRange(new Date(startIso), new Date(endIso)),
 );
 
-export const getCurrentMonthKpis = cache(async () => {
-  const now = civilTodayUtc();
-  return cachedKpisForRange(utcMonthStart(now, 0).toISOString(), utcMonthStart(now, 1).toISOString());
-});
-
-export const getLastMonthKpis = cache(async () => {
-  const now = civilTodayUtc();
-  return cachedKpisForRange(utcMonthStart(now, -1).toISOString(), utcMonthStart(now, 0).toISOString());
-});
-
 export const getMonthKpis = cache(async (monthKey: string) => {
   const { start, end } = monthKeyRange(monthKey);
   return cachedKpisForRange(start.toISOString(), end.toISOString());
@@ -154,24 +144,6 @@ const cachedExpensesByCategoryForRange = cachedAggregation(
   [CACHE_TAGS.transactions, CACHE_TAGS.categories, CACHE_TAGS.fx],
   (startIso: string, endIso: string) => expensesByCategoryForRange(new Date(startIso), new Date(endIso)),
 );
-
-export const getExpensesByCategory = cache(async () => {
-  const now = civilTodayUtc();
-  return cachedExpensesByCategoryForRange(
-    utcMonthStart(now, 0).toISOString(),
-    utcMonthStart(now, 1).toISOString(),
-  );
-});
-
-// The previous month's breakdown labels the dashboard's resting chart while the
-// current month has no expenses yet.
-export const getLastMonthExpensesByCategory = cache(async () => {
-  const now = civilTodayUtc();
-  return cachedExpensesByCategoryForRange(
-    utcMonthStart(now, -1).toISOString(),
-    utcMonthStart(now, 0).toISOString(),
-  );
-});
 
 export const getMonthExpensesByCategory = cache(async (monthKey: string) => {
   const { start, end } = monthKeyRange(monthKey);
@@ -332,17 +304,10 @@ const cachedMonthlyTrend = cachedAggregation(
   monthlyTrendFrom,
 );
 
-export const getMonthlyTrend = cache(async (months: number) => {
-  const now = civilTodayUtc();
-  return cachedMonthlyTrend(utcMonthStart(now, 0).toISOString(), months);
-});
-
-// Same window maths as `getMonthlyTrend`, but ending at an explicit `YYYY-MM`
-// rather than at today. The AI insight can be generated for a past month (the
+// Ends at an explicit `YYYY-MM` rather than at today: the AI insight can be generated for a past month (the
 // cron run on the 1st summarises the month that just ended, and the month picker
 // reaches further back), and a trend pinned to *today* would compare that month
-// against a baseline it is not part of. Shares `cachedMonthlyTrend`, so this adds
-// no query — only a different `latestMonthIso` cache key.
+// against a baseline it is not part of.
 export const getMonthTrend = cache(async (monthKey: string, months: number) => {
   return cachedMonthlyTrend(monthKeyRange(monthKey).start.toISOString(), months);
 });
@@ -648,16 +613,10 @@ export const getOpeningBalance = cache(async (monthKey: string): Promise<Opening
   };
 });
 
-// Keyed by the same UTC months as `getCurrentMonthKpis`, so `opening + kpis.net`
-// on the dashboard describes one and the same month.
 function utcMonthKeyAt(now: Date, offset: number): string {
   const d = utcMonthStart(now, offset);
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
-
-export const getCurrentMonthOpeningBalance = cache(async (): Promise<OpeningBalance> =>
-  getOpeningBalance(utcMonthKeyAt(civilTodayUtc(), 0)),
-);
 
 /**
  * How much `monthKey`'s own transactions move the running balance: its signed net
@@ -668,38 +627,6 @@ export const getBalanceMonthNet = cache(async (monthKey: string): Promise<number
   const { start, end } = monthKeyRange(monthKey);
   const { net } = await cachedCumulativeNet(dayKeyUtc(start), dayKeyUtc(end));
   return Math.round(net);
-});
-
-export const getCurrentMonthBalanceNet = cache(async (): Promise<number> =>
-  getBalanceMonthNet(utcMonthKeyAt(civilTodayUtc(), 0)),
-);
-
-/**
- * Month-end running balance for each of the last `months` months (oldest first),
- * for the dashboard Balance hero. Each point is that month's own opening plus its
- * net, rather than one opening plus a cumulative sum: when the Settings starting
- * month falls inside the window, the months before it open from all history and
- * the months from it open at the starting balance, and only per-month openings
- * reproduce that jump faithfully. The net added is the balance's own
- * (`getBalanceMonthNet`, which leaves out categories excluded from the balance),
- * not the trend's reported net. Every read is already cached (`monthly-trend`,
- * `cumulative-net`), and the current month's opening is shared with the page via
- * React `cache`. `balance` is null for a month whose starting balance has no FX path.
- */
-export type BalancePoint = { month: string; balance: number | null };
-
-export const getBalanceTrend = cache(async (months: number): Promise<BalancePoint[]> => {
-  const now = civilTodayUtc();
-  const keys = Array.from({ length: months }, (_, i) => utcMonthKeyAt(now, i - (months - 1)));
-  const [trend, openings, nets] = await Promise.all([
-    getMonthlyTrend(months),
-    Promise.all(keys.map((k) => getOpeningBalance(k))),
-    Promise.all(keys.map((k) => getBalanceMonthNet(k))),
-  ]);
-  return trend.map((t, i) => {
-    const opening = openings[i].opening;
-    return { month: t.month, balance: opening === null ? null : Math.round(opening + nets[i]) };
-  });
 });
 
 /**
@@ -754,10 +681,6 @@ export const getLatestTransactionMonth = cache(async (): Promise<string | null> 
 
 export const getLastAiInsight = cache(async () => {
   return prisma.aiInsight.findFirst({ orderBy: { generatedAt: 'desc' } });
-});
-
-export const getAiInsightCount = cache(async () => {
-  return prisma.aiInsight.count();
 });
 
 export type RecurringBudgetSummary = {

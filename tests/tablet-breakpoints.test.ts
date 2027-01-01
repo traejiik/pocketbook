@@ -118,45 +118,30 @@ describe('tablet breakpoint contract', () => {
     expect(header).toContain('<ProfileMenu displayName={displayName} />');
   });
 
-  test('dashboard reflows to the v5 tablet prototype at md and restores desktop spans at lg', () => {
+  test('dashboard stacks on phones, pairs two cards on tablets and sits three across when wide', () => {
     const dashboard = source('app/(app)/dashboard/page.tsx');
-    const chart = source('app/(app)/dashboard/DashboardChartSection.tsx');
+    const months = source('components/dashboard/DashboardMonths.tsx');
+    const figures = source('components/dashboard/MonthFigures.tsx');
 
-    // KPI strip goes four-up from tablet (was lg-only)
-    expect(dashboard).toContain('grid grid-cols-2 md:grid-cols-4');
+    expect(figures).toContain('grid grid-cols-2 gap-y-6 md:grid-cols-4');
 
-    // Chart renders two variants: horizontal category bars below lg (mobile + tablet),
-    // and the vertical pill-bars + Net-trend toggle from lg up. Only one is ever visible.
-    expect(chart).toContain('col-span-12 md:col-span-6 lg:hidden');
-    expect(chart).toContain('hidden lg:block col-span-12 lg:col-span-7');
-    expect(chart).toContain('h-2.5 rounded-full overflow-hidden bg-secondary'); // horizontal bar track
-    expect(chart).toContain('Net trend'); // desktop-only toggle
-    // Both variants show only the top 4 categories and say so when more exist
-    expect(chart).toContain('byCategory.slice(0, 4)');
-    expect(chart).toContain('`Top ${topCats.length} of ${catCount}`');
+    // Source order is the order on every width, so nothing is reordered with `order-*`.
+    expect(months).toContain('mt-8 grid grid-cols-12 gap-x-5 gap-y-7');
+    expect(months).toContain('className="col-span-12 min-[1241px]:col-span-4"');
+    expectBefore(dashboard, '<UpcomingCard', '<RecentCard');
+    expectBefore(dashboard, '<RecentCard', '<SavedStrip');
+    expectBefore(dashboard, '<SavedStrip', '<InsightsLink');
+    expect(occurrences(dashboard, 'col-span-12 md:col-span-6 min-[1241px]:col-span-4')).toBe(2);
+    expect(dashboard).toContain('className="col-span-12 min-[1241px]:col-span-8"');
+    expect(dashboard).toContain("'col-span-12 min-[1241px]:col-span-4'");
 
-    // Grid DOM order is the desktop order (Expenses 7 | Gauge 5, Renewals 5 | Recent 4 | AI 3).
-    // Mobile: Renewals first (order-1), then Expenses, Gauge, Recent, Savings, AI.
-    // Tablet pairs: Expenses|Gauge, Renewals|Recent, then AI and Savings as full-width rows.
-    // lg:order-none restores DOM order for the desktop spans.
-    expect(chart).toContain('lg:hidden order-2 md:order-1');
-    expect(dashboard).toContain('col-span-12 md:col-span-6 lg:col-span-5 order-3 md:order-2 lg:order-none');
-    expect(dashboard).toContain('col-span-12 md:col-span-6 lg:col-span-5 order-1 md:order-3 lg:order-none');
-    expect(dashboard).toContain('col-span-12 md:col-span-6 lg:col-span-4 order-4 lg:order-none');
+    // From 768 to 1240 the spending rows sit two across, the biggest over both.
+    const spending = source('components/dashboard/SpendingBreakdown.tsx');
+    expect(spending).toContain('md:max-[1240px]:grid-cols-2');
+    expect(spending).toContain('md:max-[1240px]:first:col-span-2');
 
-    // AI: slim full-width row on tablet, its own 3-col card on desktop. The Reminder card
-    // is gone — it repeated the first Upcoming renewals row.
-    expect(dashboard).toContain('col-span-12 lg:col-span-3 order-6 md:order-5 lg:order-none');
-    expect(dashboard).toContain('md:flex-row md:items-center');
-    expect(dashboard).not.toContain('Next renewal');
-
-    // AI card shows an adaptation of its real state — never the prototype's hardcoded sentence
-    expect(source('components/dashboard/AiCardStatus.tsx')).toContain('Generate fresh commentary on where the money went');
-    expect(dashboard).not.toContain('tracking a strong net month');
-
-    expect(chart).toContain('pt-9');
-    expect(chart).toContain('h-[212px]');
-    expect(chart).toContain('top-0 left-1/2 -translate-x-1/2');
+    // `lg:` starts at 1024, where the tablet layout still shows.
+    for (const text of [dashboard, months, figures, spending]) expect(text).not.toMatch(/\b(lg|xl):/);
   });
 
   test('transactions render dedicated mobile, tablet, and desktop ledger tiers', () => {

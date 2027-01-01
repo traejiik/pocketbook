@@ -1,10 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { renderToReadableStream } from 'react-dom/server.edge';
-import { createElement, Suspense } from 'react';
 import { describe, expect, it } from 'vitest';
 import nextConfig from '@/next.config.mjs';
-import { AiCardStatus, AiCardStatusSkeleton } from '@/components/dashboard/AiCardStatus';
 
 const source = (file: string) => readFileSync(path.join(process.cwd(), file), 'utf8');
 
@@ -40,51 +37,10 @@ describe('switching pages', () => {
   });
 });
 
-describe('AI card on the dashboard', () => {
-  // Inside an element, as on the page: React holds back a root-level boundary.
-  const card = (reachable: Promise<boolean>, insightCount = 0) =>
-    createElement(
-      'section',
-      null,
-      createElement(
-        Suspense,
-        { fallback: createElement(AiCardStatusSkeleton) },
-        // An async server component: valid at runtime, not in the createElement types.
-        createElement(AiCardStatus as unknown as React.FC<Parameters<typeof AiCardStatus>[0]>, {
-          reachable,
-          insightCount,
-          lastInsightDate: '05 Dec',
-        }),
-      ),
-    );
-
-  it('sends the page before Ollama has answered', async () => {
-    let answer = (_: boolean) => {};
-    const stream = await renderToReadableStream(card(new Promise<boolean>((resolve) => { answer = resolve; })));
-    const reader = stream.getReader();
-    const first = new TextDecoder().decode((await reader.read()).value);
-    expect(first).toContain('data-slot="skeleton"');
-    expect(first).not.toContain('Ollama');
-
-    answer(false);
-    let rest = '';
-    for (let part = await reader.read(); !part.done; part = await reader.read()) rest += new TextDecoder().decode(part.value);
-    expect(rest).toContain('Configure Ollama');
-  });
-
-  it('offers to generate when Ollama answers', async () => {
-    const stream = await renderToReadableStream(card(Promise.resolve(true), 2));
-    await stream.allReady;
-    const html = await new Response(stream).text();
-    expect(html).toContain('2 insights generated so far · last on 05 Dec');
-    expect(html).toContain('href="/insights"');
-  });
-
-  it('is the only part of the page that waits for the ping', () => {
+describe('the dashboard', () => {
+  it('waits for no Ollama ping, which takes three seconds when the host is off', () => {
     const page = source('app/(app)/dashboard/page.tsx');
-    const reads = page.slice(page.indexOf('await Promise.all(['), page.indexOf('const anchor ='));
-    expect(reads).not.toContain('pingPromise');
-    expect(page).toContain('reachable={pingPromise}');
+    expect(page).not.toMatch(/ollama/i);
   });
 });
 

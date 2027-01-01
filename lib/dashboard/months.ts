@@ -1,6 +1,5 @@
 import { fmtAnchor } from '@/lib/format'
 
-
 /** What the Dashboard knows about one month. Amounts are in the main currency. */
 export type DashboardMonth = {
   /** `YYYY-MM`. */
