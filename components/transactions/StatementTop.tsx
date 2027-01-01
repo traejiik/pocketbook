@@ -51,7 +51,10 @@ export function StatementTop({
             <BigAmount value={total} anchor={anchor} sign={sign} />
           </div>
           <div className="tabular text-[13px] leading-5 text-[var(--top-sub)]">
-            {count} {count === 1 ? 'transaction' : 'transactions'}{missing > 0 && ` · ${missing} without a rate`}
+            {count} {count === 1 ? 'transaction' : 'transactions'}
+            {missing > 0 && (
+              <span className="max-md:block"><span className="max-md:hidden"> · </span>{missing} without a rate</span>
+            )}
           </div>
         </div>
 

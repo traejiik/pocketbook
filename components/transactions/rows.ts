@@ -1,5 +1,4 @@
-// Row helpers shared by every Transactions tier (TransactionsView and
-// MobileTransactions), kept apart so the two components do not import each other.
+// Row helpers shared by the ledger's table, its phone list and the search.
 
 import { fmtAnchor, fmtCur, fmtDate } from '@/lib/format';
 import { fmtOriginal } from '@/lib/foreign-currencies';

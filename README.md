@@ -57,7 +57,7 @@ Numbers lead. Surfaces recede. A single calm blue is reserved for what matters.
 
 ### Transactions — dense, searchable, optimistic
 
-Group by date, filter by type and category, and add or edit inline with optimistic updates that roll back cleanly if the server says no.
+One month at a time, like a statement: what it comes to, how it built up day by day, and every transaction under its date. Filter by type, category or a search and the figure follows. Adding and editing are optimistic, and roll back cleanly if the server says no.
 
 ![Transactions](docs/screenshots/transactions.png)
 
@@ -245,7 +245,7 @@ curl -X POST https://pocketbook.example/api/v1/transactions \
 - Every answer, errors included, carries `message`, one line a shortcut can show as its notification ("Logged LIDL, 3490 Ft, under Groceries.", "Not logged: … Add it by hand.").
 - The category comes from `categoryId` / `categoryName`, else your auto-file rules, else past filing (marked for review), else **Uncategorised** (marked for review).
 - A payment for a recurring rule (same currency after any conversion, matching name, within 3%) is logged as that rule's charge instead of a second row.
-- Rows filed on a guess show an amber dot. On Transactions, the **N to review** bar filters to them; edit one to fix its category, or **Mark all reviewed** when the guesses were right.
+- Rows filed on a guess show an amber dot. On Transactions, an alert counts them and **Review** filters to them; edit one to fix its category, or **Mark all reviewed** when the guesses were right.
 - `GET /api/v1/categories?type=EXPENSE` lists categories for a picker. Tokens can be revoked at any time; requests are limited to 60 a minute per token.
 
 Step-by-step builds (the Wallet automation, an outbox replay for payments made while Pocketbook was unreachable, and an optional Siri shortcut) are under **Settings → Security → Set up iOS Shortcuts**. Pocketbook must be reachable from the phone when the shortcut runs; see DEPLOY.md.
@@ -290,7 +290,7 @@ Cleaning,8000,HUF,WEEKLY,2,2026-11-16,,EXPENSE,Household,,,,
 
 A CSV `recurring_rule_name` is a plain link. Use **Log recurring early** in the transaction form to settle a specific upcoming occurrence.
 
-**Export (Transactions → Export CSV).** On tablet and desktop the button is in the header; on phones it is a full-width muted button under the transaction list. Download this month (the month you are viewing), a date range, or all time. The export uses the import columns, notes included, plus `category_id`, `fx_rate` and `fx_anchor`, so it opens in a spreadsheet and re-imports entirely as duplicates.
+**Export (Transactions → Export CSV).** On tablet and desktop the button is beside the filters; on phones it is a full-width button under the transaction list. Download this month (the month you are viewing), a date range, or all time. The export uses the import columns, notes included, plus `category_id`, `fx_rate` and `fx_anchor`, so it opens in a spreadsheet and re-imports entirely as duplicates.
 
 **Bootstrap.** A file at `seed/transactions.csv` is imported automatically by the seed on first boot (every new row with a resolved category; the rest are logged). For ad-hoc imports from the shell: `pnpm tsx scripts/csv-import.ts`.
 

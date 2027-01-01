@@ -51,13 +51,14 @@ export function TransactionSearch(props: SearchProps) {
 
   const open = () => {
     stopTimer()
-    setLeaving(null)
-    setMounted(true)
-    // Two frames: the layer has to be drawn hidden before it can arrive.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    // Commit first: the field refuses focus until it is reachable, and iOS raises the
+    // keyboard only when focus comes during the tap. `starting:` below draws the entrance.
+    flushSync(() => {
+      setLeaving(null)
+      setMounted(true)
       setShown(true)
-      inputRef.current?.focus()
-    }))
+    })
+    inputRef.current?.focus({ preventScroll: true })
   }
 
   const close = () => {
@@ -90,7 +91,11 @@ export function TransactionSearch(props: SearchProps) {
 }
 
 function SearchLayer({ query, results, count, monthName }: Pick<SearchProps, 'query' | 'results' | 'count' | 'monthName'>) {
-  if (!query.trim()) return <p className="pt-8 text-center text-[13px] leading-5">{searchHint(monthName)}</p>
+  if (!query.trim()) return (
+    <p className="mx-auto mt-4 w-fit rounded-[20px] bg-card px-4 py-2.5 text-center text-[13px] leading-5 shadow-pb-2">
+      {searchHint(monthName)}
+    </p>
+  )
   return (
     <>
       <div className="[&>.calm-card]:shadow-pb-2">{results}</div>
@@ -135,7 +140,7 @@ export function SearchFrame({
         {mounted && (
           <div
             data-part="field"
-            className={cn('flex h-[52px] min-w-0 items-center gap-2', moves, !shown && 'translate-x-2.5 opacity-0')}
+            className={cn('flex h-[52px] min-w-0 items-center gap-2', moves, 'starting:translate-x-2.5 starting:opacity-0', !shown && 'translate-x-2.5 opacity-0')}
             inert={!shown}
             onKeyDown={(e) => {
               if (e.key !== 'Escape') return
@@ -169,7 +174,7 @@ export function SearchFrame({
           {children}
         </div>
         {mounted && (
-          <div data-part="layer" className={cn('z-10 min-w-0', moves, !shown && '-translate-y-2 opacity-0')} inert={!shown}>
+          <div data-part="layer" className={cn('z-10 min-w-0', moves, 'starting:-translate-y-2 starting:opacity-0', !shown && '-translate-y-2 opacity-0')} inert={!shown}>
             {layer}
           </div>
         )}

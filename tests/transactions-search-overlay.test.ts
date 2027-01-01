@@ -36,7 +36,7 @@ describe('the open search', () => {
   it('shows the results over the page', () => {
     expect(html).toContain('Spar weekly groceries')
     expect(part(html, 'layer')).not.toContain('inert')
-    expect(part(html, 'layer')).not.toContain('opacity-0')
+    expect(part(html, 'layer')).not.toMatch(/ opacity-0/)
   })
 
   it('takes the toolbar and the page behind it out of the tab order', () => {
@@ -56,6 +56,16 @@ describe('the open search', () => {
     expect(onClose).toHaveBeenCalledOnce()
     const source = readFileSync(path.resolve(__dirname, '../components/transactions/TransactionSearch.tsx'), 'utf8')
     expect(source.slice(source.indexOf('const close ='), source.indexOf('return ('))).toContain("onValue('')")
+  })
+})
+
+describe('opening the search', () => {
+  it('focuses the field within the tap, once it can take focus', () => {
+    // A field still marked inert refuses focus, and iOS raises the keyboard only during the tap.
+    const source = readFileSync(path.resolve(__dirname, '../components/transactions/TransactionSearch.tsx'), 'utf8')
+    const open = source.slice(source.indexOf('const open ='), source.indexOf('const close ='))
+    expect(open).not.toContain('requestAnimationFrame')
+    expect(open).toMatch(/flushSync\([\s\S]*setShown\(true\)[\s\S]*\}\)\n\s*inputRef\.current\?\.focus\(/)
   })
 })
 
