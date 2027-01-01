@@ -4,13 +4,8 @@ import { readNotificationConfig, toAuthenticatedNotificationSettings } from '@/l
 import { NotificationSettings } from '../NotificationSettings';
 
 export default async function NotificationSettingsPage() {
-  const notificationConfig = await readNotificationConfig();
-
-  return (
-    <div className="space-y-7">
-      <NotificationSettings
-        initialSettings={toAuthenticatedNotificationSettings(notificationConfig.config, notificationConfig.status)}
-      />
-    </div>
-  );
+  const { config, status } = await readNotificationConfig();
+  const { enabled, events, username, configured, identityVerified } = toAuthenticatedNotificationSettings(config, status);
+  // The webhook's address is only sent to the page that edits it.
+  return <NotificationSettings enabled={enabled} events={events} username={username} configured={configured} tested={identityVerified} />;
 }
