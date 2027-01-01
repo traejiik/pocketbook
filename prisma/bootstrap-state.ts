@@ -5,9 +5,8 @@
 // "seeded" means.
 import { FxMode, type PrismaClient } from '@prisma/client';
 
-// Every declared currency (USD/EUR/GBP) needs a HUF pair so it is convertible
-// to the anchor. Missing pairs make transactions in that currency drop out of
-// every aggregation (toAnchor → null), so all three ship with defaults.
+// What a first start tracks, so an amount in any of the sheet's currencies converts
+// from the beginning. Never added again later: the owner can stop tracking one.
 export const DEFAULT_FX_RATES = [
   { fromCurrency: 'HUF', toCurrency: 'USD', rate: 0.002791, mode: FxMode.AUTO, provider: 'frankfurter.dev' },
   { fromCurrency: 'USD', toCurrency: 'HUF', rate: 358.40,   mode: FxMode.AUTO, provider: 'frankfurter.dev' },
@@ -45,8 +44,8 @@ export function pendingMigrations(
 
 /**
  * Reasons the idempotent seed still has work to do; empty means it would be a
- * no-op. Mirrors `prisma/seed.ts`: settings, default FX pairs, a Savings
- * category, and the optional bootstrap CSV.
+ * no-op. Mirrors `prisma/seed.ts`: settings, with the default FX
+ * pairs on a first start, a Savings category, and the optional bootstrap CSV.
  */
 export async function seedWork(
   prisma: PrismaClient,
@@ -55,12 +54,14 @@ export async function seedWork(
   const reasons: string[] = [];
 
   const settings = await prisma.appSettings.findUnique({ where: { id: 'singleton' }, select: { id: true } });
-  if (!settings) reasons.push('app settings missing');
-
-  const pairs = await prisma.exchangeRate.findMany({ select: { fromCurrency: true, toCurrency: true } });
-  const have = new Set(pairs.map((p) => `${p.fromCurrency}>${p.toCurrency}`));
-  const missing = DEFAULT_FX_RATES.filter((fx) => !have.has(`${fx.fromCurrency}>${fx.toCurrency}`));
-  if (missing.length > 0) reasons.push(`${missing.length} default FX pair(s) missing`);
+  if (!settings) {
+    reasons.push('app settings missing');
+    // Default rates belong to a first start. Later a missing one was removed on purpose.
+    const pairs = await prisma.exchangeRate.findMany({ select: { fromCurrency: true, toCurrency: true } });
+    const have = new Set(pairs.map((p) => `${p.fromCurrency}>${p.toCurrency}`));
+    const missing = DEFAULT_FX_RATES.filter((fx) => !have.has(`${fx.fromCurrency}>${fx.toCurrency}`));
+    if (missing.length > 0) reasons.push(`${missing.length} default FX pair(s) missing`);
+  }
 
   const savings = await prisma.category.findFirst({ where: { kind: 'SAVINGS' }, select: { id: true } });
   if (!savings) reasons.push('savings category missing');

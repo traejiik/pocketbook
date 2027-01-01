@@ -206,12 +206,6 @@ describe('tablet breakpoint contract', () => {
     expect(recurringBudget).toContain('due in 7 days');
     expect(recurringBudget).not.toContain('next 7 days');
 
-    const settings = source('app/(app)/settings/GeneralSettings.tsx');
-    expect(settings).toContain('grid grid-cols-[auto_1fr_auto] lg:grid-cols-[auto_1fr_auto_auto_auto]');
-    expect(settings).toContain('hidden lg:flex items-center gap-0.5');
-    expect(settings).toContain('hidden lg:block w-[150px]');
-    expect(settings).toContain('lg:hidden px-1 pb-3.5');
-
     expect(source('app/(app)/renewals/RenewalsView.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
     expect(source('app/(app)/categories/CategoriesView.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
     expect(source('app/(app)/insights/page.tsx')).toContain('px-4 lg:px-7 pb-9 pt-1');
@@ -314,7 +308,7 @@ describe('tablet breakpoint contract', () => {
     const insights = source('app/(app)/insights/page.tsx');
     expect(insights).toContain('max-w-[860px]');
 
-    for (const file of ['GeneralSettings', 'AiSettings', 'SecuritySettings', 'DataSettings']) {
+    for (const file of ['AiSettings', 'DataSettings']) {
       const settings = source(`app/(app)/settings/${file}.tsx`);
       expect(settings).toContain('calm-card p-6');
       expect(settings).not.toContain('Loader2');

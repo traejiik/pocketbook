@@ -56,6 +56,7 @@
   --color-raised-track: hsl(var(--raised-track));
   --color-raised-line: hsl(var(--raised-line));
   --color-question: var(--question);
+  --color-question-plain: var(--question-plain);
   --color-question-ink: var(--question-ink);
   --color-question-button: var(--question-button);
   --color-tile: var(--tile);
@@ -122,8 +123,10 @@
   --warning-ink: color-mix(in srgb, hsl(var(--warning)) 45%, hsl(var(--foreground)));
   /* Behind a count badge. */
   --count: color-mix(in srgb, hsl(var(--warning)) 22%, transparent);
-  /* A question about deleting or discarding, its small text, and its safe answer. */
+  /* A question about deleting or discarding, one where nothing is lost, their small
+     text, and their safe answer. */
   --question: color-mix(in srgb, hsl(var(--destructive)) 14%, hsl(var(--card)));
+  --question-plain: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--card)));
   --question-ink: color-mix(in srgb, hsl(var(--foreground)) 74%, hsl(var(--card)));
   --question-button: color-mix(in srgb, hsl(var(--foreground)) 10%, transparent);
   /* The one large blue area a screen may have, and the text on it. */

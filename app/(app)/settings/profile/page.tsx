@@ -2,8 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { prisma } from '@/lib/prisma';
 import { ownerOrder } from '@/lib/owner/order';
-import { OwnerNamesSettings } from '../OwnerNamesSettings';
-import { SecuritySettings } from '../SecuritySettings';
+import { ProfileSettings } from '../ProfileSettings';
 
 export default async function ProfileSettingsPage() {
   const [settings, owner] = await Promise.all([
@@ -12,9 +11,6 @@ export default async function ProfileSettingsPage() {
   ]);
 
   return (
-    <div className="space-y-7">
-      <OwnerNamesSettings displayName={owner?.displayName ?? ''} instanceName={settings?.instanceName ?? ''} />
-      <SecuritySettings />
-    </div>
+    <ProfileSettings displayName={owner?.displayName ?? ''} instanceName={settings?.instanceName ?? ''} />
   );
 }

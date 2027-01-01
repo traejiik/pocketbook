@@ -34,47 +34,34 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
 async function main() {
   console.log('Seeding database…');
 
-  // ── AppSettings ───────────────────────────────────────────────────────────
-  await prisma.appSettings.upsert({
-    where: { id: 'singleton' },
-    update: {},
-    create: {
-      id: 'singleton',
-      anchorCurrency: 'HUF',
-      ollamaUrl: process.env.OLLAMA_BASE_URL ?? 'http://ollama:11434',
-      ollamaModel: 'llama3.1:8b',
-      fxAutoSync: true,
-      autoInsightsMonthly: true,
-    },
-  });
-  console.log('  ✓ AppSettings: singleton');
-
-  // ── Exchange Rates ────────────────────────────────────────────────────────
-  // Defaults live in bootstrap-state.ts so the startup check shares them.
-  const fxData = DEFAULT_FX_RATES;
-
-  const existingRateCount = await prisma.exchangeRate.count();
-  if (existingRateCount === 0) {
-    // Fresh database: seed every pair with its starting rate.
-    for (const fx of fxData) {
-      await prisma.exchangeRate.upsert({
-        where: { fromCurrency_toCurrency: { fromCurrency: fx.fromCurrency, toCurrency: fx.toCurrency } },
-        update: { rate: fx.rate, updatedAt: new Date() },
-        create: fx,
-      });
-    }
-    console.log('  ✓ Seeded default FX rates.');
-  } else {
-    // Existing database: backfill any missing pair (e.g. GBP on a pre-GBP DB)
-    // create-only, so a live synced or manually overridden rate is never clobbered.
-    for (const fx of fxData) {
+  const existingSettings = await prisma.appSettings.findUnique({ where: { id: 'singleton' }, select: { id: true } });
+  if (!existingSettings) {
+    // ── Exchange rates ──────────────────────────────────────────────────────
+    // On a first start only: a pair missing later was removed in Settings. Before the
+    // settings row, which marks the start as done, so one cut short here runs again.
+    for (const fx of DEFAULT_FX_RATES) {
       await prisma.exchangeRate.upsert({
         where: { fromCurrency_toCurrency: { fromCurrency: fx.fromCurrency, toCurrency: fx.toCurrency } },
         update: {},
         create: fx,
       });
     }
-    console.log(`  Kept ${existingRateCount} existing FX rate(s); backfilled any missing pairs.`);
+    console.log('  ✓ Seeded default FX rates.');
+
+    // ── AppSettings ─────────────────────────────────────────────────────────
+    await prisma.appSettings.create({
+      data: {
+        id: 'singleton',
+        anchorCurrency: 'HUF',
+        ollamaUrl: process.env.OLLAMA_BASE_URL ?? 'http://ollama:11434',
+        ollamaModel: 'llama3.1:8b',
+        fxAutoSync: true,
+        autoInsightsMonthly: true,
+      },
+    });
+    console.log('  ✓ AppSettings: singleton');
+  } else {
+    console.log('  Kept the existing settings and exchange rates.');
   }
 
   // ── Savings category ──────────────────────────────────────────────────────

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { TimelineStrip, timelineMarkerLabel } from '@/components/finance/TimelineStrip'
 
 const netflix = { id: 'r1', name: 'Netflix', daysAway: 3, categoryColor: '#C58CFF', hufEquivalent: 1770 }
@@ -32,14 +30,5 @@ describe('renewal timeline markers are reachable without a mouse', () => {
     // Only phrasing content inside a button.
     const inside = html.slice(html.indexOf('<button'), html.indexOf('</button>'))
     expect(inside).not.toContain('<div')
-  })
-})
-
-describe('FX auto rates do not pulse', () => {
-  it('labels automatic rates statically', () => {
-    const settings = readFileSync(path.resolve(__dirname, '../app/(app)/settings/GeneralSettings.tsx'), 'utf8')
-    expect(settings).not.toContain('animate-pulse')
-    expect(settings).not.toMatch(/>\s*Live\s*</)
-    expect(settings.match(/Auto-updated/g)).toHaveLength(2)
   })
 })

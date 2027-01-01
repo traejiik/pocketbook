@@ -113,6 +113,9 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
     expect(contrast(theme, 'foreground', 'question')).toBeGreaterThanOrEqual(4.5);
     expect(contrast(theme, 'question-ink', 'question')).toBeGreaterThanOrEqual(4.5);
     expect(contrast(theme, 'foreground', 'question', 'question-button')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(theme, 'foreground', 'question-plain')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(theme, 'question-ink', 'question-plain')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(theme, 'foreground', 'question-plain', 'question-button')).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(['green', 'orange', 'blue'])('text reads on the %s top, and on its buttons', (tone) => {

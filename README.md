@@ -93,7 +93,7 @@ Real streaming tokens from your Ollama model, saved to the database with a feedb
 
 ### Settings — operations, notifications, FX, security & the local LLM
 
-Pick your anchor currency, manage tracked FX rates, configure Discord identity and event switches, inspect or run verified backups, change your password, create API tokens for iOS Shortcuts, and choose which Ollama model writes your insights.
+Pick your main currency, set a starting balance, choose which currencies to track and whether each rate updates daily or is set by hand, configure Discord identity and event switches, inspect or run verified backups, change your password, create API tokens for iOS Shortcuts, and choose which Ollama model writes your insights.
 
 ![Settings](docs/screenshots/settings.png)
 

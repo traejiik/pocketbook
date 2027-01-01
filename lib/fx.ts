@@ -2,6 +2,7 @@ import { cache } from 'react';
 import { prisma } from './prisma';
 import { FrankfurterError, fetchFrankfurterRate } from './frankfurter';
 import { civilTodayUtc } from './format';
+import { findRate, rateIndex } from './fx-path';
 import { logger } from './logger';
 
 const log = logger('fx');
@@ -24,11 +25,7 @@ export const getAnchorCurrency = cache(async (): Promise<string> => {
 // full set so we can triangulate cross rates that aren't stored directly.
 const getRateIndex = cache(async (): Promise<Map<string, number>> => {
   const rows = await prisma.exchangeRate.findMany();
-  const index = new Map<string, number>();
-  for (const row of rows) {
-    index.set(`${row.fromCurrency}:${row.toCurrency}`, Number(row.rate));
-  }
-  return index;
+  return rateIndex(rows.map((row) => ({ from: row.fromCurrency, to: row.toCurrency, rate: Number(row.rate) })));
 });
 
 // Resolve a rate directly, or triangulate through a single pivot currency
@@ -36,19 +33,7 @@ const getRateIndex = cache(async (): Promise<Map<string, number>> => {
 // only when no path exists — callers must treat null as "unconvertible", never 0.
 async function resolveRate(from: string, to: string): Promise<number | null> {
   if (from === to) return 1;
-  const index = await getRateIndex();
-
-  const direct = index.get(`${from}:${to}`);
-  if (direct !== undefined) return direct;
-
-  for (const pivot of CURRENCIES) {
-    if (pivot === from || pivot === to) continue;
-    const leg1 = index.get(`${from}:${pivot}`);
-    const leg2 = index.get(`${pivot}:${to}`);
-    if (leg1 !== undefined && leg2 !== undefined) return leg1 * leg2;
-  }
-
-  return null;
+  return findRate(await getRateIndex(), from, to);
 }
 
 export async function getRate(from: Currency, to: Currency): Promise<number | null> {
