@@ -75,7 +75,7 @@ export function biggestOf(facts: InsightFacts, period: InsightPeriod): Biggest {
   }
 }
 
-export type AdvicePictureKind = 'watch' | 'leave' | 'renewal' | 'level' | 'gap'
+export type AdvicePictureKind = 'watch' | 'leave' | 'renewal' | 'level' | 'over' | 'tight'
 export type Advice = {
   title: string
   picture: AdvicePictureKind
@@ -98,12 +98,13 @@ export function adviceOf(facts: InsightFacts): Advice {
     case 'no-change': return say('Change nothing', 'level')
     case 'close-gap': {
       const { category, categoryId, renewal } = action
+      const picture = action.verdict === 'deficit' ? 'over' : 'tight'
       // In the order the request looks at them (`actionLine` in prompt.ts).
       if (renewal) return say(`Decide on ${renewal.name}`, 'renewal', categoryId, renewal.dueOn)
-      if (action.purchase) return say('Hold off on one-offs', 'gap', categoryId)
-      if (!category) return say('Trim day-to-day spending', 'gap', null)
-      if (action.rose) return say(`Bring ${category} down`, 'gap', categoryId)
-      return say(action.verdict === 'deficit' ? `Trim ${category}` : `Keep ${category} steady`, 'gap', categoryId)
+      if (action.purchase) return say('Hold off on one-offs', picture, categoryId)
+      if (!category) return say('Trim day-to-day spending', picture, null)
+      if (action.rose) return say(`Bring ${category} down`, picture, categoryId)
+      return say(action.verdict === 'deficit' ? `Trim ${category}` : `Keep ${category} steady`, picture, categoryId)
     }
   }
 }
@@ -173,4 +174,14 @@ export function openingMonth(notes: Pick<InsightNote, 'coversTo'>[], latestDataM
   const current = today.slice(0, 7)
   if (notes.length > 0) return notes.reduce((a, b) => (b.coversTo > a ? b.coversTo : a), '').slice(0, 7)
   return latestDataMonth && latestDataMonth < current ? latestDataMonth : current
+}
+
+/** Feedback after one of its buttons is pressed. Pressing the chosen one takes it back. */
+export function afterPress(said: InsightNote['feedback'], pressed: 'helpful' | 'not-useful'): InsightNote['feedback'] {
+  return said === pressed ? null : pressed
+}
+
+/** A category's colour now, or a neutral one when it is gone. */
+export function colorOf(colors: Record<string, string>, id: string): string {
+  return colors[id] ?? 'hsl(var(--neutral))'
 }

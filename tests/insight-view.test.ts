@@ -34,12 +34,12 @@ describe('the advice', () => {
     [{ kind: 'leave-alone', description: 'Sofa', amount: 1 }, 'Leave Groceries alone', 'leave', null, 'g'],
     [{ kind: 'renewal', ...renewal }, 'Decide on Gym membership', 'renewal', '3', 'g'],
     [{ kind: 'no-change', categoryId: 'r', category: 'Rent', value: 1 }, 'Change nothing', 'level', null, 'g'],
-    [gap({ rose: true }), 'Bring Groceries down', 'gap', null, 'g'],
-    [gap({}), 'Trim Groceries', 'gap', null, 'g'],
-    [gap({ verdict: 'tight' }), 'Keep Groceries steady', 'gap', null, 'g'],
-    [gap({ rose: true, purchase: { description: 'Sofa', amount: 1 } }), 'Hold off on one-offs', 'gap', null, 'g'],
+    [gap({ rose: true }), 'Bring Groceries down', 'over', null, 'g'],
+    [gap({}), 'Trim Groceries', 'over', null, 'g'],
+    [gap({ verdict: 'tight' }), 'Keep Groceries steady', 'tight', null, 'g'],
+    [gap({ rose: true, purchase: { description: 'Sofa', amount: 1 } }), 'Hold off on one-offs', 'over', null, 'g'],
     [gap({ renewal }), 'Decide on Gym membership', 'renewal', '3', 'g'],
-    [gap({ categoryId: null, category: null }), 'Trim day-to-day spending', 'gap', null, null],
+    [gap({ categoryId: null, category: null }), 'Trim day-to-day spending', 'over', null, null],
   ] as const)('%#', (action, title, picture, day, categoryId) => {
     const all = { ...facts, action } as InsightFacts
     expect(readFacts(all)).not.toBeNull()

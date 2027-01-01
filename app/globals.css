@@ -505,6 +505,13 @@
     }
   }
 
+  @keyframes motion-settle {
+    from {
+      opacity: 0;
+      scale: 0.88;
+    }
+  }
+
   /* Page arrival: the page settles as one block, on every visit. */
   .motion-rise {
     animation: motion-rise 200ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
@@ -534,6 +541,15 @@
   /* A list whose rows another choice replaced. */
   .motion-swap {
     animation: motion-fade 150ms var(--ease-out-quart) backwards;
+  }
+
+  /* A text or a picture another choice replaced, where there are only a few of them. */
+  .motion-text {
+    animation: motion-rise 300ms ease-out backwards;
+  }
+
+  .motion-settle {
+    animation: motion-settle 350ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
 
   /* Labels that belong to a bar arrive once it has mostly landed. */
@@ -708,6 +724,8 @@ html[data-drawn] .motion-pop {
   .motion-bar-label,
   .motion-bar-down,
   .motion-swap,
+  .motion-text,
+  .motion-settle,
   .motion-wipe,
   .motion-pop {
     animation: none !important;
