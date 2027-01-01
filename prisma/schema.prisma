@@ -59,6 +59,7 @@ model Category {
   transactions     Transaction[]
   recurringRules   RecurringRule[]
   rules            CategoryRule[]
+  subscriptionsFor AppSettings[]
 
   @@unique([name, kind])
 }
@@ -215,6 +216,10 @@ model AppSettings {
   openingBalance            Decimal   @default(0) @db.Decimal(14, 2)
   openingBalanceCurrency    String    @default("HUF") @db.Char(3)
   openingBalanceMonth       String?
+  // The expense category whose rules Recurring groups as subscriptions. Null = not
+  // chosen: it is then looked up by name (`resolveSubscriptions`).
+  subscriptionsCategoryId   String?
+  subscriptionsCategory     Category? @relation(fields: [subscriptionsCategoryId], references: [id], onDelete: SetNull)
 }
 
 model AiInsight {
