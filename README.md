@@ -93,7 +93,7 @@ Real streaming tokens from your Ollama model, saved to the database with a feedb
 
 ### Settings — operations, notifications, FX, security & the local LLM
 
-Pick your main currency, set a starting balance, choose which currencies to track and whether each rate updates daily or is set by hand, configure Discord identity and event switches, inspect or run verified backups, change your password, create API tokens for iOS Shortcuts, and choose which Ollama model writes your insights.
+Pick your main currency, set a starting balance, choose which currencies to track and whether each rate updates daily or is set by hand, choose which messages go to Discord and who they are from, inspect or run verified backups, change your password, connect devices for iOS Shortcuts, and choose which Ollama model writes your insights.
 
 ![Settings](docs/screenshots/settings.png)
 
@@ -147,7 +147,7 @@ The setup code expires after 30 minutes and can be used once. Keep the code priv
 
 After every successful boot the validated environment configuration is persisted to `.env-cache` on the `/data` volume (`chmod 600`); if a later redeploy arrives without variables, the entrypoint restores only the missing values. Discord configuration is separate: enter the webhook in authenticated Settings. Production stores it in `/data/notifications.json`; a direct development run stores it in `.data/notifications.json`; and `PB_NOTIFICATION_CONFIG_PATH` can explicitly override either location. The file is written with mode `0600`, and the webhook is never imported from environment variables.
 
-Before Pocketbook saves a new or changed Discord identity, **Send test** must succeed for the current unsaved webhook URL, username, and avatar URL. That successful test creates a process-signed receipt which stays only in browser memory for ten minutes; editing the identity, letting it expire, saving, or disconnecting clears it. Restarting the web process also invalidates an outstanding unsaved receipt, so run Send test again; verification already persisted with a saved identity survives restarts. Save validates the receipt and persists the settings without sending a second Discord message. Master and event switch-only changes do not alter the identity, so an already verified identity can save them without another test.
+Before Pocketbook saves a new or changed Discord identity, **Send test** must succeed for the current unsaved webhook URL, username, and avatar URL. That successful test creates a process-signed receipt which stays only in browser memory for ten minutes; editing the identity, letting it expire, saving, or disconnecting clears it. Restarting the web process also invalidates an outstanding unsaved receipt, so run Send test again; verification already persisted with a saved identity survives restarts. Save validates the receipt and persists the settings without sending a second Discord message. Each notification switch saves as soon as you press it and needs no test. **Send to Discord** can only be turned on with a tested webhook.
 
 The authenticated Settings page displays the saved webhook in an editable URL field and keeps it visible after Save. Treat it as a credential: anyone holding it can post to the Discord channel. Pocketbook does not log it, include it in toasts or errors, or expose it to unauthenticated clients; Disconnect removes the stored webhook and its verification. Legacy v1 notification files continue delivering and migrate to the v2 schema in memory, but their identity is not silently trusted. Explicit Test + Save can preserve that legacy identity into a verified v2 file; Disconnect may instead write an unconfigured v2 file.
 
@@ -248,7 +248,7 @@ curl -X POST https://pocketbook.example/api/v1/transactions \
 - Rows filed on a guess show an amber dot. On Transactions, an alert counts them and **Review** filters to them; edit one to fix its category, or **Mark all reviewed** when the guesses were right.
 - `GET /api/v1/categories?type=EXPENSE` lists categories for a picker. Tokens can be revoked at any time; requests are limited to 60 a minute per token.
 
-Step-by-step builds (the Wallet automation, an outbox replay for payments made while Pocketbook was unreachable, and an optional Siri shortcut) are under **Settings → Devices**, in **Set up iOS Shortcuts**. Pocketbook must be reachable from the phone when the shortcut runs; see DEPLOY.md.
+Step-by-step builds (the Wallet automation, an outbox replay for payments made while Pocketbook was unreachable, and an optional Siri shortcut) are under **Settings → Devices**, in **Set up Shortcuts**. Pocketbook must be reachable from the phone when the shortcut runs; see DEPLOY.md.
 
 ---
 
@@ -275,7 +275,7 @@ date,description,amount,currency,type,category,recurring_rule_name,note
 
 Duplicates are matched on day, description (case-insensitive), amount magnitude, currency and type. The note is not part of the match, so re-importing a file does not add notes to transactions you already have.
 
-**Recurring rules (Settings → Data → Import and export).** Import reviewed rules or download active rule configuration as CSV.
+**Recurring rules (Settings → Data).** Import reviewed rules or download active rule configuration as CSV.
 
 ```csv
 name,amount,currency,cycle,interval,next_due,anchor_day,kind,category,category_id,installment_paid,installment_total,installment_ends_on
