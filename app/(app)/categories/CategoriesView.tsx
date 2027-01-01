@@ -1,18 +1,11 @@
 'use client'
 
-import { useState, useTransition, useEffect, useCallback, useId } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Plus, Pencil, Trash2, ChevronRight } from 'lucide-react'
-import { deleteCategory } from '@/server-actions/categories'
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { fmtAnchor } from '@/lib/format'
 import { useFabContext } from '@/components/providers/fab-context'
 import { hexToRgba } from '@/lib/colors'
-import { notify } from '@/lib/ui-notify'
 import type { CategoryKindName } from '@/lib/transactions/type'
 import { CategoryForm, type CategoryFormTarget, type CategoryRow } from '@/components/categories/CategoryForm'
 
@@ -35,27 +28,14 @@ function kindLabel(kind: CategoryKindName) {
   return KIND_LABELS[kind]
 }
 
-/** What still uses a category: "3 transactions and 1 recurring rule", or null. */
-function usageText({ txCount, ruleCount }: CategoryRow): string | null {
-  const parts = [
-    txCount > 0 && `${txCount} transaction${txCount === 1 ? '' : 's'}`,
-    ruleCount > 0 && `${ruleCount} recurring rule${ruleCount === 1 ? '' : 's'}`,
-  ].filter(Boolean)
-  return parts.length > 0 ? parts.join(' and ') : null
-}
-
 export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
   // The target stays set after closing, so the sheet slides away with its content.
   const [form, setForm] = useState<CategoryFormTarget | null>(null)
   const [formOpen, setFormOpen] = useState(false)
-  const [deleteDialog, setDeleteDialog] = useState<CategoryRow | null>(null)
-  const [replacementId, setReplacementId] = useState('')
-  const [isPending, startTransition] = useTransition()
-  const moveLabelId = useId()
 
   const { registerFabAction, clearFabAction } = useFabContext()
-  const openForm = useCallback((kind: CategoryKindName, category: CategoryRow | null = null) => {
-    setForm((last) => ({ key: (last?.key ?? 0) + 1, kind, category }))
+  const openForm = useCallback((kind: CategoryKindName, category: CategoryRow | null = null, deleting = false) => {
+    setForm((last) => ({ key: (last?.key ?? 0) + 1, kind, category, deleting }))
     setFormOpen(true)
   }, [])
   const openNewExpense = useCallback(() => openForm('EXPENSE'), [openForm])
@@ -65,32 +45,6 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
   }, [registerFabAction, clearFabAction, openNewExpense])
 
   const groups: CategoryKindName[] = ['INCOME', 'EXPENSE', 'SAVINGS']
-
-  function openDelete(c: CategoryRow) {
-    setDeleteDialog(c)
-    setReplacementId('')
-  }
-
-  const usage = deleteDialog && usageText(deleteDialog)
-  // Only the same kind: a row's type and its category's kind have to agree.
-  const replacements = categories.filter((c) => c.kind === deleteDialog?.kind && c.id !== deleteDialog.id)
-
-  function submitDelete() {
-    if (!deleteDialog) return
-    startTransition(async () => {
-      try {
-        const result = await deleteCategory(deleteDialog.id, usage ? replacementId : undefined)
-        if ('error' in result) {
-          notify.error(result.error)
-          return
-        }
-        setDeleteDialog(null)
-        setFormOpen(false)
-      } catch {
-        notify.error('Could not delete the category')
-      }
-    })
-  }
 
   return (
     <div className="px-4 lg:px-7 pb-9 pt-1 max-w-[1320px] mx-auto">
@@ -155,7 +109,7 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => openDelete(category)}
+                        onClick={() => openForm(category.kind, category, true)}
                         aria-label={`Delete ${category.name}`}
                         className="p-2 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       >
@@ -203,67 +157,13 @@ export function CategoriesView({ categories, anchorCurrency = 'HUF' }: Props) {
       })}
       </div>
 
-      {/* Deleting from the form opens the dialog over it, so backing out keeps the edits. */}
       <CategoryForm
         open={formOpen}
         target={form}
         categories={categories}
         anchorCurrency={anchorCurrency}
         onClose={() => setFormOpen(false)}
-        onDelete={openDelete}
       />
-
-      {/* Delete / reassign dialog */}
-      <Dialog open={deleteDialog !== null} onOpenChange={(open) => !open && setDeleteDialog(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete &ldquo;{deleteDialog?.name}&rdquo;</DialogTitle>
-          </DialogHeader>
-          <div className="px-4 pb-2 space-y-3">
-            {deleteDialog && usage && replacements.length === 0 ? (
-              <p className="text-[13px] text-muted-foreground">
-                This category has {usage}. Before deleting it, add another{' '}
-                {deleteDialog.kind.toLowerCase()} category to move to.
-              </p>
-            ) : usage ? (
-              <>
-                <p className="text-[13px] text-muted-foreground">
-                  This category has {usage}. Choose a replacement category before deleting.
-                </p>
-                <div className="space-y-1.5">
-                  <Label id={moveLabelId}>Move to</Label>
-                  <Select value={replacementId} onValueChange={(v) => setReplacementId(v ?? '')}>
-                    <SelectTrigger aria-labelledby={moveLabelId}>
-                      <SelectValue placeholder="Select replacement">
-                        {replacements.find((c) => c.id === replacementId)?.name}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {replacements.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </>
-            ) : (
-              <p className="text-[13px] text-muted-foreground">
-                Nothing uses this category. It will be permanently deleted.
-              </p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setDeleteDialog(null)} disabled={isPending}>Cancel</Button>
-            <Button
-              variant="destructive"
-              onClick={submitDelete}
-              disabled={isPending || (!!usage && !replacementId)}
-            >
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

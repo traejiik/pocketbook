@@ -4,8 +4,9 @@ import { useEffect, useId, useRef, useState, useTransition, type CSSProperties, 
 import { flushSync } from 'react-dom'
 import dynamic from 'next/dynamic'
 import { Grip, Pipette, Trash2 } from 'lucide-react'
-import { upsertCategory } from '@/server-actions/categories'
+import { deleteCategory, upsertCategory } from '@/server-actions/categories'
 import { AutoFileRules, type AutoFileRule } from '@/components/categories/AutoFileRules'
+import { DeleteCategory } from '@/components/categories/DeleteCategory'
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
 import { KindStrip } from '@/components/finance/KindStrip'
 import { Button } from '@/components/ui/button'
@@ -20,6 +21,7 @@ import { CATEGORY_COLORS, freeCategoryColors, parseHexColor } from '@/lib/colors
 import { fmtAnchor } from '@/lib/format'
 import { hasUnsavedInput } from '@/lib/forms/unsaved'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
+import { notify } from '@/lib/ui-notify'
 import { cn } from '@/lib/utils'
 
 /** Only needed once a category sheet opens, so it stays off the page's initial JS. */
@@ -42,8 +44,8 @@ export interface CategoryRow {
   rules: AutoFileRule[]
 }
 
-/** What the sheet was opened for: an existing category, or a new one of a kind. */
-export type CategoryFormTarget = { key: number; kind: CategoryKindName; category: CategoryRow | null }
+/** What the sheet was opened for: an existing category, perhaps to delete it, or a new one of a kind. */
+export type CategoryFormTarget = { key: number; kind: CategoryKindName; category: CategoryRow | null; deleting?: boolean }
 
 interface FormProps {
   target: CategoryFormTarget
@@ -51,7 +53,6 @@ interface FormProps {
   categories: CategoryRow[]
   anchorCurrency: string
   onClose: () => void
-  onDelete: (category: CategoryRow) => void
 }
 
 /**
@@ -66,7 +67,31 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
   const useBottomSheet = useIsMobile('(max-width: 1024px)', true)
   const nameRef = useRef<HTMLInputElement>(null)
   const dirtyRef = useRef(false)
-  const guard = useDiscardGuard({ open, isDirty: () => dirtyRef.current, onClose: props.onClose })
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const [deleting, startDelete] = useTransition()
+  const guard = useDiscardGuard({
+    open,
+    isDirty: () => dirtyRef.current,
+    onClose: props.onClose,
+    busy: deleting,
+    startWith: target?.deleting ? 'delete' : null,
+  })
+
+  const saved = target?.category
+  // The live row: a payment or an auto-file rule can arrive while the sheet is open.
+  const current = saved && (props.categories.find((c) => c.id === saved.id) ?? saved)
+
+  function submitDelete(id: string, replacementId?: string) {
+    startDelete(async () => {
+      try {
+        const result = await deleteCategory(id, replacementId)
+        if ('error' in result) notify.error(result.error)
+        else props.onClose()
+      } catch {
+        notify.error('Could not delete the category')
+      }
+    })
+  }
 
   return (
     <Sheet open={open} onOpenChange={guard.onOpenChange}>
@@ -74,19 +99,39 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
         side={useBottomSheet ? 'bottom' : 'right'}
         // As in the transaction sheet: a new entry on desktop starts in the headline,
         // and on touch the keyboard waits for a tap.
-        initialFocus={useBottomSheet || target?.category ? undefined : nameRef}
+        initialFocus={target?.deleting ? keepRef : useBottomSheet || target?.category ? undefined : nameRef}
       >
         <SheetHeader title={target?.category ? 'Edit category' : 'New category'} />
-        {target && <FormBody key={target.key} target={target} nameRef={nameRef} dirtyRef={dirtyRef} guard={guard} {...props} />}
+        {target && (
+          <FormBody
+            key={target.key}
+            target={target}
+            nameRef={nameRef}
+            dirtyRef={dirtyRef}
+            guard={guard}
+            question={current && (
+              <DeleteCategory
+                category={current}
+                categories={props.categories}
+                pending={deleting}
+                onKeep={guard.keep}
+                onDelete={(replacementId) => submitDelete(current.id, replacementId)}
+                keepRef={keepRef}
+              />
+            )}
+            {...props}
+          />
+        )}
       </SheetContent>
     </Sheet>
   )
 }
 
-function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, guard, onClose, onDelete }: FormProps & {
+function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, guard, question, onClose }: FormProps & {
   nameRef: RefObject<HTMLInputElement | null>
   dirtyRef: RefObject<boolean>
   guard: SheetGuard
+  question: ReactNode
 }) {
   const saved = target.category
   const id = useId()
@@ -362,7 +407,7 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, guard
       </div>
 
       {/* Footer: stays put while the fields scroll */}
-      <SheetQuestion guard={guard}>
+      <SheetQuestion guard={guard} question={question}>
         <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
           {saved && (
             <Button
@@ -372,7 +417,8 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, guard
               aria-label="Delete this category"
               title="Delete"
               disabled={isPending}
-              onClick={() => onDelete(saved)}
+              data-question-trigger
+              onClick={guard.ask}
               className="-ml-2.5 self-center text-destructive hover:bg-transparent hover:text-destructive/75 dark:hover:bg-transparent"
             >
               <Trash2 className="size-[18px]" />
