@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await auth();
   if (!session?.user?.id) redirect('/login');
 
-  const [renewalsSoon, categories, recurringRules, rates, pots, resolverContext, recent, anchorCurrency] = await Promise.all([
+  const [renewalsSoon, categories, recurringRules, rates, pots, resolverContext, recent, anchorCurrency, settings] = await Promise.all([
     getUpcomingRenewals(7),
     prisma.category.findMany({ orderBy: { name: 'asc' } }),
     prisma.recurringRule.findMany({ where: { archived: false }, orderBy: { name: 'asc' } }),
@@ -31,6 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     loadResolverContext(),
     getRecentTransactions(SHORTCUTS),
     getAnchorCurrency(),
+    prisma.appSettings.findUnique({ where: { id: 'singleton' }, select: { ollamaModel: true } }),
   ]);
   // The sheet resolves categories in the browser as you type (rule 4: no client fetch).
   const resolver = compactResolverContext(resolverContext);
@@ -90,6 +91,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             recurringRules={serialisedRules}
             rates={rates}
             displayName={session.user.name ?? 'User'}
+            model={settings?.ollamaModel ?? 'llama3.1:8b'}
             shortcuts={shortcuts}
           >
             {children}

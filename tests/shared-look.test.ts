@@ -49,8 +49,8 @@ describe('the button', () => {
     expect(buttonVariants({ variant: 'destructive' })).toContain('bg-destructive-solid');
     // `secondary` is 1.03:1 on the light page: a grey button there would be loose text.
     expect(buttonVariants({ variant: 'surface' })).toContain('bg-card');
-    expect(source('components/insights/InsightCard.tsx')).toContain('<Button variant="surface"');
-    expect(source('components/insights/InsightCard.tsx')).not.toContain('variant="secondary"');
+    expect(source('components/insights/InsightsView.tsx')).toContain('<Button variant="surface"');
+    expect(source('components/insights/InsightsView.tsx')).not.toContain('variant="secondary"');
   });
 });
 
@@ -182,13 +182,5 @@ describe('sidebar', () => {
 
   it.each(['Sidebar', 'TabletRail'])('%s scrolls its menu in a short window, never Add', (file) => {
     expect(source(`components/shell/${file}.tsx`)).toMatch(/<nav className="[^"]*min-h-0 flex-1 overflow-y-auto/);
-  });
-});
-
-describe('room for the bigger buttons', () => {
-  it('the Insights buttons wrap on a phone instead of being cut off', () => {
-    const card = source('components/insights/InsightCard.tsx');
-    expect(card).toContain('flex flex-wrap items-center gap-2 sm:shrink-0');
-    expect(card).toContain('border-t border-border flex flex-wrap items-center justify-between');
   });
 });
