@@ -705,7 +705,6 @@ export const getDashboardMonths = cache(async (count: number): Promise<Dashboard
       income: kpis.income,
       expense: kpis.expense,
       savings: kpis.savings,
-      setAside: kpis.setAside,
       net: kpis.net,
       incomeUsedPct: kpis.incomeUsedPct,
       balance: opening === null ? null : opening + balanceNet,
