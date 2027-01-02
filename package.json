@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
-    "@hookform/resolvers": "^5.4.0",
+    "@hookform/resolvers": "^7.1.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
@@ -55,7 +55,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
@@ -63,6 +63,6 @@
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.18",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   }
 }
