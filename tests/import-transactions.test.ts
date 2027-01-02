@@ -130,7 +130,7 @@ describe('classifyImportRows', () => {
       '2026-03-02,Cafe,4,HUF,EXPENSE,Groceries,,',
     )))
     expect(rows.map((r) => r.status)).toEqual(['duplicate', 'new', 'duplicate'])
-    expect(rows[0].messages[0]).toBe('Already in your ledger')
+    expect(rows[0].messages[0]).toBe('Already in Pocketbook')
     expect(rows[2].messages[0]).toBe('Repeats an earlier row in this file')
   })
 

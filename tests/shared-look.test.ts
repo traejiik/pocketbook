@@ -21,7 +21,7 @@ describe('cards', () => {
 
   it('a list inside a sheet does not use the sheet’s own colour', () => {
     expect(rule('calm-inset')).toContain('background: hsl(var(--foreground) / 0.06)');
-    for (const file of ['TransactionImportReview', 'RecurringImportReview', 'CategoryResolver']) {
+    for (const file of ['ImportReviewSheet', 'RecurringImportReview', 'AskCard', 'ReadyList', 'SkippedList', 'SortList']) {
       expect(source(`components/import/${file}.tsx`), file).not.toContain('calm-card');
     }
   });
@@ -29,9 +29,10 @@ describe('cards', () => {
 
 describe('a button on a grey list', () => {
   it('is card coloured, because grey on grey reads as loose text', () => {
-    const resolver = source('components/import/CategoryResolver.tsx');
-    expect(resolver).not.toContain('variant="secondary"');
-    expect(resolver.match(/variant="surface"/g)).toHaveLength(2);
+    const card = source('components/import/AskCard.tsx');
+    expect(card).not.toMatch(/variant(="|: ')(secondary|default)/);
+    expect(card.match(/variant(="|: ')surface/g)).toHaveLength(2);
+    expect(card.match(/variant="tint"/g)).toHaveLength(2);
   });
 });
 

@@ -10,7 +10,7 @@ import { deleteCategoryRule } from '@/server-actions/category-rules';
 
 export type AutoFileRuleRow = AutoFileRule & { category: { name: string; color: string } };
 
-const HOW_TO_ADD = 'Add rules from a category, or tick Remember while reviewing an import.';
+const HOW_TO_ADD = 'Add rules from a category, or keep Remember on while reviewing an import.';
 
 /**
  * Every auto-file rule in one place, to look through and clean up. Rules are added from

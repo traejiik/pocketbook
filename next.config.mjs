@@ -14,6 +14,9 @@ const nextConfig = {
     { source: '/renewals', destination: '/recurring', permanent: true },
   ],
   experimental: {
+    // An import may be a 2 MB file, and its rows come back as JSON with ids added. The
+    // default of 1 MB refused both before the app could say anything.
+    serverActions: { bodySizeLimit: '4mb' },
     // React <ViewTransition> between Settings subpages — see components/shell/SectionTransition.tsx.
     viewTransition: true,
     // Going back to a page seen in the last 30 seconds shows it at once instead of

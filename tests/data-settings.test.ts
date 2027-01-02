@@ -87,7 +87,7 @@ describe('auto-file rules', () => {
 
   it('says how to add one when there are none', () => {
     const html = renderToStaticMarkup(h(AutoFileRulesSettings, { rules: [] }))
-    expect(html).toContain('Add rules from a category, or tick Remember while reviewing an import.')
+    expect(html).toContain('Add rules from a category, or keep Remember on while reviewing an import.')
     expect(html).not.toContain('<input')
   })
 })
