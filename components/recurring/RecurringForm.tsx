@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef, useTransition, type ComponentProps, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type ComponentProps, type RefObject } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { OptionSwitch } from '@/components/ui/option-switch'
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import { fmtAnchor, fmtDate, todayIso } from '@/lib/format'
+import { fmtAnchor, fmtDate, plural, todayIso } from '@/lib/format'
 import { hasUnsavedInput } from '@/lib/forms/unsaved'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { DEFAULT_BACKFILL_MONTHS, MAX_BACKFILL_MONTHS, planRecurringCatchUp } from '@/lib/recurring/backfill'
@@ -30,6 +30,8 @@ import { parseDateOnly, type Cadence } from '@/lib/recurring/dates'
 import { catchUpText, scheduleText, unitLabel } from '@/lib/recurring/schedule-text'
 import { parseAmountInput } from '@/lib/transactions/amount-input'
 import type { CategoryKindName } from '@/lib/transactions/type'
+import { FormError } from '@/components/ui/form-error'
+import { settle } from '@/lib/settle'
 import { notify } from '@/lib/ui-notify'
 import { cn } from '@/lib/utils'
 import { upsertRecurringRule } from '@/server-actions/recurring'
@@ -173,7 +175,7 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
   const id = useId()
   const [isPending, startTransition] = useTransition()
 
-  const { register, handleSubmit, watch, setValue, trigger, formState: { errors, isSubmitted } } = useForm<FormInput, unknown, FormValues>({
+  const { register, handleSubmit, watch, setValue, trigger, subscribe, formState: { errors, isSubmitted } } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: defaultValues(target, categories),
   })
@@ -247,8 +249,13 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
     setValue('nextDue', next)
   }
 
+  // Why Save did nothing, until something in the form changes.
+  const [problem, setProblem] = useState<string | null>(null)
+  useEffect(() => subscribe({ formState: { values: true }, callback: () => setProblem(null) }), [subscribe])
+
   function onSubmit(values: FormValues) {
     if (isPending) return
+    setProblem(null)
     const unchangedDerivedAnchor = saved?.anchorDay === null && saved.cycle === values.cycle
       && saved.nextDue === values.nextDue && values.anchorDay === parseDateOnly(values.nextDue).getUTCDate()
     const input: RecurringRuleInput = {
@@ -272,19 +279,19 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
       installmentEndsOn: values.hasInstallment && values.installmentEndsOn ? values.installmentEndsOn : null,
     }
     startTransition(async () => {
-      const result = await upsertRecurringRule(input)
+      const result = await settle(upsertRecurringRule(input))
       if ('error' in result) {
-        notify.error(result.error)
+        setProblem(result.error)
         return
       }
+      let past: string | undefined
       if (result.backfilledCount && result.backfilledFrom && result.backfilledTo) {
-        const range = result.backfilledFrom === result.backfilledTo
-          ? fmtDate(result.backfilledFrom, { short: true })
-          : `${fmtDate(result.backfilledFrom, { short: true })}–${fmtDate(result.backfilledTo, { short: true })}`
-        notify.success(`Added ${result.backfilledCount} catch-up transaction${result.backfilledCount === 1 ? '' : 's'} for ${range}.`)
-      } else {
-        notify.success(saved ? `Saved ${values.name}` : `Created ${values.name}`)
+        const first = fmtDate(result.backfilledFrom, { short: true })
+        const last = fmtDate(result.backfilledTo, { short: true })
+        const range = first === last ? first : `${first} to ${last}`
+        past = `${plural(result.backfilledCount, 'past payment')} added, ${range}`
       }
+      notify.success(`${values.name} ${saved ? 'saved' : 'created'}`, { detail: past })
       onClose()
     })
   }
@@ -479,7 +486,8 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
           onConfirm={() => onDelete(saved)}
         />
       )}>
-        <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+        <div className="flex shrink-0 flex-wrap gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+          <FormError>{problem}</FormError>
           {/* A rule with charges is archived, which Restore undoes; one without is deleted. */}
           {saved && !(saved.archived && saved.hasTransactions) && (saved.hasTransactions ? (
             <Button

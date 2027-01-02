@@ -13,7 +13,7 @@ const WHEN: Record<NotesPerMonth, string> = {
 };
 
 export function CheckIns({ perMonth }: { perMonth: NotesPerMonth }) {
-  const [value, setValue] = useSaved(perMonth, setInsightsPerMonth);
+  const [value, setValue] = useSaved(perMonth, setInsightsPerMonth, 'Check-ins not changed');
   return (
     <SettingsCard title="Check-ins">
       <PickRow

@@ -27,7 +27,7 @@ export function StartingBalance({ saved, anchor }: { saved: OpeningBalance | nul
       notify.success(done);
       backToMoney();
     } catch {
-      notify.error('Could not save that. Try again.');
+      notify.error('Starting balance not saved', { detail: 'Try again.' });
     }
   });
 

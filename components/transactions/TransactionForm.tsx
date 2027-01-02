@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Trash2, Wand2 } from 'lucide-react';
-import { toast } from 'sonner';
 import { notify } from '@/lib/ui-notify';
 
 import { deleteTransaction, type TxInput } from '@/server-actions/transactions';
@@ -47,6 +46,8 @@ import { parseAmountInput } from '@/lib/transactions/amount-input';
 import { potLine } from '@/lib/savings/pot-line';
 import { NOTE_MAX } from '@/lib/transactions/note';
 import { SHEET_RESOLVE_DELAY_MS, ruleOfferFor, sheetFiling, type RuleOffer } from '@/lib/categorise/sheet';
+import { FormError } from '@/components/ui/form-error';
+import { transactionMistake } from '@/lib/transactions/mistake';
 
 const formSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -138,6 +139,7 @@ export function TransactionForm({
     setValue,
     getValues,
     reset,
+    subscribe,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -161,11 +163,16 @@ export function TransactionForm({
   const [autoFiled, setAutoFiled] = useState<{ categoryId: string; ruleId: string; pattern: string } | null>(null);
   const [suggestedId, setSuggestedId] = useState<string | null>(null);
 
+  // Why Save did nothing, until something in the form changes.
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => subscribe({ formState: { values: true }, callback: () => setProblem(null) }), [subscribe]);
+
   // Sync form values when the sheet opens or switches between add/edit
   useEffect(() => {
     setCategoryPicked(false);
     setAutoFiled(null);
     setSuggestedId(null);
+    setProblem(null);
     if (open && editingTx) {
       reset(valuesOf(editingTx));
     } else if (open && !editingTx) {
@@ -304,25 +311,20 @@ export function TransactionForm({
 
   function onSubmit(values: FormValues) {
     const parsedAmount = parseAmountInput(values.amount);
-    if (parsedAmount <= 0) {
-      toast.error('Please enter a valid amount.');
-      return;
-    }
     const category = eligibleCategories.find(c => c.id === values.categoryId);
-    if (!category) {
-      toast.error('Please select a category.');
-      return;
-    }
-    if (pot?.over) {
-      toast.error(`${category.name} only holds ${fmtAnchor(pot.amount, anchorCurrency)}.`);
-      return;
-    }
     const withdrawing = values.type === 'WITHDRAWAL';
     const previewedRule = eligibleRules.find(rule => rule.id === values.recurringRuleId);
     const coveredDate = settledOn ?? previewedRule?.nextDue;
-    if (!withdrawing && values.logEarly && coveredDate && values.date > coveredDate
-      && (!settledOn || values.date !== editingTx?.date)) {
-      toast.error(`Choose a payment date on or before ${fmtDate(coveredDate)}.`);
+    const tooLate = !withdrawing && values.logEarly && coveredDate && values.date > coveredDate
+      && (!settledOn || values.date !== editingTx?.date);
+    const mistake = transactionMistake({
+      amount: parsedAmount,
+      categoryName: category?.name ?? null,
+      pot: pot?.over ? fmtAnchor(pot.amount, anchorCurrency) : null,
+      tooLate: tooLate ? fmtDate(coveredDate) : null,
+    });
+    if (mistake || !category) {
+      setProblem(mistake);
       return;
     }
 
@@ -360,10 +362,10 @@ export function TransactionForm({
     startDelete(async () => {
       try {
         await deleteTransaction(editingTx.id);
-        notify.success('Transaction deleted.');
+        notify.success(`${editingTx.description} deleted`);
         close();
       } catch {
-        notify.error('Failed to delete transaction.');
+        notify.error(`${editingTx.description} not deleted`, { detail: 'Try again.' });
       }
     });
   }
@@ -598,7 +600,8 @@ export function TransactionForm({
               onConfirm={handleDelete}
             />
           }>
-            <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+            <div className="flex shrink-0 flex-wrap gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+              <FormError>{problem}</FormError>
               {editingTx && (
                 <Button
                   type="button"

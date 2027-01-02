@@ -92,7 +92,6 @@ const probes = {
   'react-colorful': 'react-colorful__last-control',
   'date-fns': 'date-fns',
   'lucide-react': 'lucide',
-  sonner: 'sonner',
   cmdk: 'cmdk-',
 };
 

@@ -39,13 +39,13 @@ export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: 
   const backToMoney = useBackTo('/settings/money');
   const typed = parseRate(text);
 
-  const run = (write: () => Promise<{ ok: true } | { error: string }>, done: () => void) => startTransition(async () => {
+  const run = (write: () => Promise<{ ok: true } | { error: string }>, done: () => void, failed = `Rate for ${code} not saved`) => startTransition(async () => {
     try {
       const result = await write();
-      if ('error' in result) return void notify.error(result.error);
+      if ('error' in result) return void notify.error(failed, { detail: result.error });
       done();
     } catch {
-      notify.error('Could not save that. Try again.');
+      notify.error(failed, { detail: 'Try again.' });
     }
   });
 
@@ -113,7 +113,7 @@ export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: 
           onConfirm={() => run(() => removeTrackedCurrency(code), () => {
             notify.success(`${code} removed`);
             backToMoney();
-          })}
+          }, `${code} not removed`)}
         />
       ) : (
         <SettingsCard>

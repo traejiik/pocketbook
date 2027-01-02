@@ -21,7 +21,7 @@ export function ModelPicker({ models, inUse }: { models: { name: string; size: n
       await setOllamaModel(name);
       notify.success(`Insights now use ${name}`);
     } catch {
-      notify.error('Could not change the model. Try again.');
+      notify.error('Model not changed', { detail: 'Try again.' });
     }
   });
 

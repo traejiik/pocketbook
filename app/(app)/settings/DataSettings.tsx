@@ -9,6 +9,7 @@ import { ActionRow, InfoRow, LinkRow, SettingsCard } from '@/components/settings
 import { QuestionCard } from '@/components/ui/question-panel';
 import { downloadCsv } from '@/lib/download-csv';
 import type { BackupStatus } from '@/lib/operations/backup';
+import { plural } from '@/lib/format';
 import { clearBell, notify } from '@/lib/ui-notify';
 import { exportRecurringCsv } from '@/server-actions/export';
 import { previewTransactionImport, previewRecurringImport, type TransactionImportPreview, type RecurringImportPreview } from '@/server-actions/import';
@@ -33,9 +34,9 @@ export function DataSettings({ backupStatus, nextBackupRun, dbSize, ruleCount }:
     try {
       const { filename, csv, count } = await exportRecurringCsv();
       downloadCsv(filename, csv);
-      notify.success(`Exported ${count} recurring rule${count === 1 ? '' : 's'}.`);
+      notify.success(`Exported ${plural(count, 'recurring rule')}`);
     } catch {
-      notify.error('Could not export recurring rules. Please try again.');
+      notify.error('Recurring rules not exported', { detail: 'Try again.' });
     }
   });
 
@@ -47,7 +48,7 @@ export function DataSettings({ backupStatus, nextBackupRun, dbSize, ruleCount }:
       setAsking(false);
       router.refresh();
     } catch {
-      notify.error('Could not clear your data. Nothing was deleted.');
+      notify.error('Data not cleared', { detail: 'Nothing was deleted. Try again.' });
     }
   });
 

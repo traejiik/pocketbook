@@ -2,16 +2,17 @@
 
 import { useState, useTransition } from 'react'
 import { Download } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
 import { downloadCsv } from '@/lib/download-csv'
-import { fmtDate, todayIso } from '@/lib/format'
+import { fmtDate, plural, todayIso } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { exportTransactionsCsv, type ExportRange } from '@/server-actions/export'
+import { FormError } from '@/components/ui/form-error'
+import { settle } from '@/lib/settle'
 import { notify } from '@/lib/ui-notify'
 
 type Scope = 'month' | 'range' | 'all'
@@ -45,29 +46,27 @@ export function ExportForm({ month, onDone, raised = false }: {
 }) {
   const [scope, setScope] = useState<Scope>('month')
   const [{ from, to }, setRange] = useState(() => initialRange(month, todayIso()))
+  const [problem, setProblem] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const wrongOrder = scope === 'range' && from > to
   const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
 
   function submit() {
     const range: ExportRange = scope === 'all' ? { all: true } : scope === 'month' ? monthBounds(month) : { from, to }
+    setProblem(null)
     startTransition(async () => {
-      try {
-        const result = await exportTransactionsCsv(range)
-        if ('error' in result) {
-          notify.error(result.error)
-          return
-        }
-        if (result.count === 0) {
-          toast.message('No transactions in that range.')
-          return
-        }
-        downloadCsv(result.filename, result.csv)
-        notify.success(`Exported ${result.count} transaction${result.count === 1 ? '' : 's'}.`)
-        onDone()
-      } catch {
-        notify.error('Could not export. Try again.')
+      const result = await settle(exportTransactionsCsv(range))
+      if ('error' in result) {
+        setProblem(result.error)
+        return
       }
+      if (result.count === 0) {
+        setProblem(scope === 'all' ? 'There are no transactions yet.' : 'No transactions in that range.')
+        return
+      }
+      downloadCsv(result.filename, result.csv)
+      notify.success(`Exported ${plural(result.count, 'transaction')}`)
+      onDone()
     })
   }
 
@@ -77,15 +76,15 @@ export function ExportForm({ month, onDone, raised = false }: {
         fullWidth
         size="lg"
         value={scope}
-        onChange={setScope}
+        onChange={(next) => { setScope(next); setProblem(null) }}
         options={SCOPES}
         className={cn('desk:[&>button]:h-[26px] desk:[&>button]:text-[12px]', raised && 'bg-raised-track')}
       />
       {scope === 'range' ? (
         <div>
           <div className="flex gap-2 max-[359px]:flex-col">
-            <DateField label="From" value={from} raised={raised} onChange={(from) => setRange({ from, to })} />
-            <DateField label="To" value={to} raised={raised} invalid={wrongOrder} onChange={(to) => setRange({ from, to })} />
+            <DateField label="From" value={from} raised={raised} onChange={(from) => { setRange({ from, to }); setProblem(null) }} />
+            <DateField label="To" value={to} raised={raised} invalid={wrongOrder} onChange={(to) => { setRange({ from, to }); setProblem(null) }} />
           </div>
           {wrongOrder && (
             <p id="export-order" role="alert" className="mt-2 text-[12.5px] text-destructive">
@@ -98,6 +97,7 @@ export function ExportForm({ month, onDone, raised = false }: {
           {scope === 'month' ? `Every transaction in ${monthLabel}.` : 'Your whole ledger, oldest first.'}
         </p>
       )}
+      <FormError>{problem}</FormError>
       <Button type="button" size="sheet" onClick={submit} disabled={isPending || wrongOrder} className="w-full">
         <Download />
         {isPending ? 'Preparing' : 'Download CSV'}

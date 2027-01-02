@@ -79,7 +79,7 @@ export function WebhookSettings({ initialSettings }: { initialSettings: Authenti
     )
     if (!verification.canSave) {
       setTransientVerification(null)
-      notify.error(VERIFICATION_REQUIRED_ERROR)
+      notify.error('Webhook not saved', { detail: VERIFICATION_REQUIRED_ERROR })
       return
     }
     const matchingReceipt = verification.matchingReceipt
@@ -94,7 +94,7 @@ export function WebhookSettings({ initialSettings }: { initialSettings: Authenti
           if (result.error.startsWith('Send a successful test')) {
             setTransientVerification(null)
           }
-          notify.error(result.error)
+          notify.error('Webhook not saved', { detail: result.error })
           return
         }
         setSettings(result.settings)
@@ -106,9 +106,9 @@ export function WebhookSettings({ initialSettings }: { initialSettings: Authenti
         })
         setPersistedIdentityKey(result.settings.identityVerified ? returnedIdentityKey : null)
         setTransientVerification(null)
-        notify.success('Notification settings saved')
+        notify.success('Webhook saved')
       } catch {
-        notify.error('Could not save notification settings. Try again.')
+        notify.error('Webhook not saved', { detail: 'Try again.' })
       }
     })
   }
@@ -124,7 +124,7 @@ export function WebhookSettings({ initialSettings }: { initialSettings: Authenti
         setAsking(false)
         notify.success('Discord disconnected')
       } catch {
-        notify.error('Could not disconnect Discord. Try again.')
+        notify.error('Discord not disconnected', { detail: 'Try again.' })
       }
     })
   }
@@ -141,7 +141,7 @@ export function WebhookSettings({ initialSettings }: { initialSettings: Authenti
         const result = await sendTestNotification(testedIdentity)
         if (!result.ok) {
           setTransientVerification(null)
-          notify.error(result.error)
+          notify.error('Test not sent', { detail: result.error })
           return
         }
         const testedVerification = {
@@ -151,14 +151,14 @@ export function WebhookSettings({ initialSettings }: { initialSettings: Authenti
         }
         if (parseFreshNotificationExpiry(testedVerification.expiresAt, Date.now()) === null) {
           setTransientVerification(null)
-          notify.error('Could not send test notification. Try again.')
+          notify.error('Test not sent', { detail: 'Try again.' })
           return
         }
         setTransientVerification(testedVerification)
         notify.success('Test sent')
       } catch {
         setTransientVerification(null)
-        notify.error('Could not send test notification. Try again.')
+        notify.error('Test not sent', { detail: 'Try again.' })
       }
     })
   }

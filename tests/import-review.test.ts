@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  asksOf, blocksOf, file, firstTab, pastChargesText, plural, ruleItem, skippedGroups, startChoices, tickAll, transactionItem,
+  asksOf, blocksOf, file, firstTab, pastChargesText, ruleItem, skippedGroups, startChoices, tickAll, transactionItem,
   type Block, type Choices, type ReviewItem,
 } from '@/lib/import/review'
+import { plural } from '@/lib/format'
 import type { PreviewRow } from '@/lib/import/transactions'
 import type { RecurringPreviewRow } from '@/lib/import/recurring'
 

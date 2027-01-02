@@ -99,9 +99,9 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
       setChosen(category.id)
       try {
         const result = await setSubscriptionsCategory(category.id)
-        if ('error' in result) notify.error(result.error)
+        if ('error' in result) notify.error('Category not saved', { detail: result.error })
       } catch {
-        notify.error('Could not save the category. Try again.')
+        notify.error('Category not saved', { detail: 'Try again.' })
       }
     })
   }
@@ -109,10 +109,10 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
   async function onArchive(rule: EditableRule) {
     try {
       await archiveRecurringRule(rule.id)
-      notify.success(`Archived ${rule.name}`)
+      notify.success(`${rule.name} archived`)
       closeSheet(rule.id)
     } catch {
-      notify.error('Could not archive the rule')
+      notify.error(`${rule.name} not archived`, { detail: 'Try again.' })
     }
   }
 
@@ -120,13 +120,13 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
     try {
       const result = await deleteRecurringRule(rule.id)
       if ('error' in result) {
-        notify.error(result.error)
+        notify.error(`${rule.name} not deleted`, { detail: result.error })
         return
       }
-      notify.success(`Deleted ${rule.name}`)
+      notify.success(`${rule.name} deleted`)
       closeSheet(rule.id)
     } catch {
-      notify.error('Could not delete the rule')
+      notify.error(`${rule.name} not deleted`, { detail: 'Try again.' })
     }
   }
 
@@ -134,10 +134,10 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
     startTransition(async () => {
       try {
         const result = await unarchiveRecurringRule(rule.id)
-        if ('error' in result) notify.error(result.error)
-        else notify.success(`Restored ${rule.name}`)
+        if ('error' in result) notify.error(`${rule.name} not restored`, { detail: result.error })
+        else notify.success(`${rule.name} restored`)
       } catch {
-        notify.error('Could not restore the rule')
+        notify.error(`${rule.name} not restored`, { detail: 'Try again.' })
       }
     })
   }

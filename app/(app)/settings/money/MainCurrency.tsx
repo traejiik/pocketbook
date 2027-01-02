@@ -16,11 +16,11 @@ export function MainCurrency({ anchor }: { anchor: string }) {
   const switchTo = (code: string) => startTransition(async () => {
     try {
       const result = await setAnchorCurrency(code);
-      if ('error' in result) return void notify.error(result.error);
-      notify.success(`Your main currency is now ${code}`);
+      if ('error' in result) return void notify.error('Main currency not changed', { detail: result.error });
+      notify.success(`Main currency is now ${code}`);
       backToMoney();
     } catch {
-      notify.error('Could not switch. Nothing has changed.');
+      notify.error('Main currency not changed', { detail: 'Try again.' });
     }
   });
 

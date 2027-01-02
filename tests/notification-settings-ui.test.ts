@@ -62,7 +62,7 @@ describe('notification settings webhook field', () => {
   })
 
   it('uses a generic transport error without masking action validation errors', () => {
-    expect(source).toContain("notify.error('Could not save notification settings. Try again.')")
+    expect(source).toContain("notify.error('Webhook not saved', { detail: 'Try again.' })")
     expect(source).not.toContain('Check the webhook and avatar URLs, then try again.')
   })
 })
@@ -101,7 +101,7 @@ describe('notification settings verification behaviour', () => {
     expect(sendTestBlock).toContain('avatarUrl: settings.avatarUrl,')
     expectInOrder(failedTestBlock, [
       'setTransientVerification(null)',
-      'notify.error(result.error)',
+      "notify.error('Test not sent', { detail: result.error })",
       'return',
     ])
     expectInOrder(successfulTestBlock, [
@@ -111,14 +111,14 @@ describe('notification settings verification behaviour', () => {
       'expiresAt: result.expiresAt,',
       'parseFreshNotificationExpiry(testedVerification.expiresAt, Date.now()) === null',
       'setTransientVerification(null)',
-      "notify.error('Could not send test notification. Try again.')",
+      "notify.error('Test not sent', { detail: 'Try again.' })",
       'return',
       'setTransientVerification(testedVerification)',
       "notify.success('Test sent')",
     ])
     expectInOrder(caughtTestBlock, [
       'setTransientVerification(null)',
-      "notify.error('Could not send test notification. Try again.')",
+      "notify.error('Test not sent', { detail: 'Try again.' })",
     ])
     expect(footerBlock).not.toContain('!settings.configured')
     expect(footerBlock).toContain(
@@ -222,7 +222,7 @@ describe('notification settings verification behaviour', () => {
       'Date.now()',
       'if (!verification.canSave) {',
       'setTransientVerification(null)',
-      'notify.error(VERIFICATION_REQUIRED_ERROR)',
+      "notify.error('Webhook not saved', { detail: VERIFICATION_REQUIRED_ERROR })",
       'return',
       'const matchingReceipt = verification.matchingReceipt',
     ])
@@ -248,7 +248,7 @@ describe('notification settings verification behaviour', () => {
     expectInOrder(failedSaveBlock, [
       "result.error.startsWith('Send a successful test')",
       'setTransientVerification(null)',
-      'notify.error(result.error)',
+      "notify.error('Webhook not saved', { detail: result.error })",
       'return',
     ])
     expectInOrder(successfulSaveBlock, [
@@ -260,7 +260,7 @@ describe('notification settings verification behaviour', () => {
       'avatarUrl: result.settings.avatarUrl,',
       'setPersistedIdentityKey(result.settings.identityVerified ? returnedIdentityKey : null)',
       'setTransientVerification(null)',
-      "notify.success('Notification settings saved')",
+      "notify.success('Webhook saved')",
     ])
   })
 

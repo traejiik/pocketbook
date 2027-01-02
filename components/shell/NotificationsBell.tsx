@@ -1,104 +1,72 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { Bell, CalendarDays, Check, CircleAlert, Wand2, type LucideIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bell } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { BellPanel } from '@/components/bell/BellPanel';
+import { Popover, PopoverTrigger, PopoverContent, PopoverTitle, PopoverDescription } from '@/components/ui/popover';
 import { Sheet, SheetTrigger, SheetContent, SheetHeader } from '@/components/ui/sheet';
 import { useNotifications } from '@/components/providers/notifications-context';
-import { whenText } from '@/lib/bell/text';
-import type { NoticeKind } from '@/lib/bell/types';
 import { useIsMobile } from '@/lib/hooks/use-is-mobile';
-
-const ICONS: Record<NoticeKind, LucideIcon> = { ADDED: Check, DONE: Check, QUESTION: Wand2, ERROR: CircleAlert };
 
 export function NotificationsBell({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const isMobile = useIsMobile();
-  const { list: { items }, dueCount, hasNew, markShown } = useNotifications();
-  const now = new Date();
+  const { list, dueCount, hasNew, markShown, panelOpened } = useNotifications();
 
-  function onOpenChange(o: boolean) {
-    setOpen(o);
-    if (o) markShown();
-  }
+  useEffect(() => {
+    if (!open) return;
+    return panelOpened();
+  }, [open, panelOpened]);
 
-  const triggerClasses = cn(
-    'size-11 rounded-full flex items-center justify-center relative shell-field focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current',
-    className,
-  );
+  // Read once it has closed, not as it opens: what you came to see stays under New until then.
+  const closed = (isOpen: boolean) => { if (!isOpen) markShown(); };
+  const kept = list.items.length + list.readCount > 0 ? 'Kept for 90 days' : undefined;
 
-  const triggerInner: ReactNode = (
-    <>
-      <Bell className="size-[18px]" />
-      {hasNew && <span className="absolute top-[11px] right-[12px] w-1.5 h-1.5 rounded-full bg-expense" />}
-    </>
-  );
-
-  const header = (
-    <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5">
-      <span className="text-[13px] font-semibold tracking-tight">Notifications</span>
-      <span className="text-[10.5px] mono text-muted-foreground">Kept for 90 days</span>
-    </div>
-  );
-
-  const row = (id: string, Icon: LucideIcon, title: string, detail: string | null, time: string, error = false) => (
-    <div key={id} className="flex items-start gap-2.5 px-4 max-md:px-5 py-[9px] border-t border-border/40">
-      <span
-        className={cn(
-          'w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-px',
-          error ? 'bg-destructive/15 text-destructive' : 'bg-secondary text-muted-foreground',
-        )}
-      >
-        <Icon className="w-3 h-3" />
-      </span>
-      <span className="flex-1 min-w-0 [overflow-wrap:anywhere]">
-        <span className="block text-[12.5px] leading-snug">{title}</span>
-        <span className="block text-[11px] text-muted-foreground mt-0.5 tabular">{detail && `${detail} · `}{time}</span>
-      </span>
-    </div>
-  );
-
-  const list = (
-    <div className="pb-1.5 max-h-[60vh] md:max-h-[320px] overflow-auto">
-      {dueCount > 0 && row('due', CalendarDays, `${dueCount} recurring payment${dueCount === 1 ? '' : 's'}`, 'Due in the next 7 days', 'Today')}
-      {items.map((it) => row(it.id, ICONS[it.kind], it.title, it.detail ?? it.place, whenText(it.at, now), it.kind === 'ERROR'))}
-    </div>
-  );
-
-  const empty = (
-    <div className="px-4 max-md:px-5 pb-4 text-[12px] text-muted-foreground">Nothing yet. What you add or change is kept here.</div>
-  );
+  const triggerProps = {
+    ref: trigger,
+    'aria-label': hasNew ? 'Notifications, something new' : 'Notifications',
+    className: cn(
+      'size-11 rounded-full flex items-center justify-center relative shell-field focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current',
+      className,
+    ),
+    children: (
+      <>
+        <Bell className="size-[18px]" />
+        {hasNew && <span className="absolute top-[9px] right-[10px] size-[9px] rounded-full bg-warning ring-2 ring-(--bar)" />}
+      </>
+    ),
+  };
 
   if (isMobile) {
     return (
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetTrigger aria-label="Notifications" className={triggerClasses}>
-          {triggerInner}
-        </SheetTrigger>
-        <SheetContent
-          side="bottom"
-          className="pb-[max(env(safe-area-inset-bottom),0.75rem)]"
-        >
-          <SheetHeader title="Notifications" description="Kept for 90 days" />
-          {items.length + dueCount === 0 ? empty : list}
+      <Sheet open={open} onOpenChange={setOpen} onOpenChangeComplete={closed}>
+        <SheetTrigger {...triggerProps} />
+        <SheetContent side="bottom" className="[--row-on:color-mix(in_srgb,hsl(var(--foreground))_4%,var(--row))] [--row:hsl(var(--card))]">
+          <SheetHeader title="Notifications" description={kept} />
+          <BellPanel />
         </SheetContent>
       </Sheet>
     );
   }
 
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger aria-label="Notifications" className={triggerClasses}>
-        {triggerInner}
-      </PopoverTrigger>
+    <Popover open={open} onOpenChange={setOpen} onOpenChangeComplete={closed}>
+      <PopoverTrigger {...triggerProps} />
       <PopoverContent
+        // The header and not the bell, so that it lines up with the toast and the page's edge.
+        anchor={() => trigger.current?.closest('header') ?? trigger.current}
         align="end"
-        sideOffset={8}
-        className="w-[316px] p-0 gap-0 rounded-[14px] overflow-hidden shadow-pb-2"
+        alignOffset={24}
+        sideOffset={0}
+        className="max-h-[calc(100dvh-92px)] w-[400px] origin-[calc(100%-92px)_-20px] gap-0 overflow-hidden rounded-[26px] bg-notice p-0 pt-[18px] shadow-pb-2 ring-0 duration-[280ms] ease-[cubic-bezier(.22,1,.36,1)] [--row-on:var(--notice-hover)] [--row:var(--notice)] data-[side=bottom]:slide-in-from-top-0 data-open:zoom-in-60 data-closed:duration-100"
       >
-        {header}
-        {items.length + dueCount === 0 ? empty : list}
+        <div className="shrink-0 px-5 pb-2">
+          <PopoverTitle className="text-[18px] leading-[26px] font-semibold tracking-[-0.015em]">Notifications</PopoverTitle>
+          {kept && <PopoverDescription className="text-[12.5px] leading-[18px] text-notice-ink">{kept}</PopoverDescription>}
+        </div>
+        <BellPanel />
       </PopoverContent>
     </Popover>
   );

@@ -30,7 +30,7 @@ describe('the export form', () => {
   })
 
   it('says so when the request itself fails', () => {
-    expect(file).toMatch(/try \{[\s\S]*await exportTransactionsCsv\([\s\S]*catch[\s\S]*Could not export\. Try again\./)
+    expect(file).toMatch(/await settle\(exportTransactionsCsv\([\s\S]*if \('error' in result\) \{\s*setProblem\(result\.error\)/)
   })
 })
 

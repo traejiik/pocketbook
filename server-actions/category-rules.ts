@@ -41,11 +41,11 @@ export async function createCategoryRule(input: z.input<typeof ruleSchema>): Pro
   return result;
 }
 
-export async function deleteCategoryRule(id: string): Promise<{ ok: true } | { error: string }> {
+export async function deleteCategoryRule(id: string): Promise<{ ok: true }> {
   await requireAuthenticatedUser();
   const { count } = await prisma.categoryRule.deleteMany({ where: { id } });
-  if (count === 0) return { error: 'That rule was already removed.' };
-  log.info('rule deleted', { id });
+  // Gone already, on another device: that is what was asked for.
+  log.info('rule deleted', { id, count });
   revalidateRules();
   return { ok: true };
 }

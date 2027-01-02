@@ -9,6 +9,9 @@ import { MobileTopBar } from './MobileTopBar';
 import { MobileNav, type NavShortcuts } from './MobileNav';
 import { useTransactionSheet } from '@/components/providers/sheet-context';
 import { FabProvider } from '@/components/providers/fab-context';
+import { plural } from '@/lib/format';
+import { settle } from '@/lib/settle';
+import { sayNotSaved, saySaved } from '@/lib/transactions/messages';
 import { notify } from '@/lib/ui-notify';
 import { useGlobalKeys } from '@/lib/hooks/use-global-keys';
 import type { AnchorRates } from '@/lib/fx';
@@ -44,7 +47,7 @@ export function AppShell({
   model,
   shortcuts,
 }: AppShellProps) {
-  const { openNew, close } = useTransactionSheet();
+  const { openNew } = useTransactionSheet();
   const pathname = usePathname();
   const [, startTransition] = useTransition();
   const day = useToday(today);
@@ -67,10 +70,7 @@ export function AppShell({
       try {
         const result = await syncDueRecurringRulesAction();
         if (!cancelled && result.transactionsCreated > 0) {
-          notify.success(
-            `Logged ${result.transactionsCreated} recurring transaction${result.transactionsCreated === 1 ? '' : 's'}.`,
-            { place: 'Recurring' },
-          );
+          notify.success(`${plural(result.transactionsCreated, 'recurring payment')} logged`, { place: 'Recurring' });
         }
       } catch {
         // Cron also runs recurring sync; app-open sync is a quiet safety net.
@@ -82,19 +82,11 @@ export function AppShell({
     };
   }, [startTransition]);
 
-  function handleFormSubmit(input: TxInput, _category: SerializedCategory) {
+  function handleFormSubmit(input: TxInput, category: SerializedCategory) {
     startTransition(async () => {
-      try {
-        const result = await upsertTransaction(input);
-        if ('error' in result) {
-          notify.error(result.error);
-          return;
-        }
-        notify.success(input.id ? 'Transaction updated.' : input.type === 'WITHDRAWAL' ? `Withdrawal saved: ${input.description}` : `Added ${input.description}`);
-        close();
-      } catch {
-        notify.error('Failed to save transaction');
-      }
+      const result = await settle(upsertTransaction(input));
+      if ('error' in result) return sayNotSaved(input, result.error);
+      saySaved(input, category, result.notice);
     });
   }
 

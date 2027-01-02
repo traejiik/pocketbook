@@ -189,7 +189,7 @@ export function CopyRow({ label, value, copyLabel }: { label: string; value: str
       await navigator.clipboard.writeText(value)
       setCopied(true)
     } catch {
-      notify.error('Copy failed. Select it and copy it by hand.')
+      notify.error('Not copied', { detail: 'Select it and copy it by hand.' })
     }
   }
   return (

@@ -2,11 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useOptimistic, useState, startTransition, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { toast } from 'sonner';
 
 import type { TransactionSource } from '@prisma/client';
 import { markReviewed, upsertTransaction, type TxInput } from '@/server-actions/transactions';
-import { createRuleFromDescription } from '@/server-actions/category-rules';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
 import { CategoryList } from '@/components/transactions/CategoryList';
 import { ExportSheet } from '@/components/transactions/ExportTransactions';
@@ -16,7 +14,6 @@ import type { TxGroup } from '@/components/transactions/LedgerRow';
 import { LedgerTable } from '@/components/transactions/LedgerTable';
 import { FilterChips, LedgerToolbar } from '@/components/transactions/LedgerToolbar';
 import { ReviewBar } from '@/components/transactions/ReviewBar';
-import { RuleOfferToast, RuleSavedMessage } from '@/components/transactions/RuleOfferToast';
 import { matchesReviewFilter, matchesSearch } from '@/components/transactions/rows';
 import { StatementTop } from '@/components/transactions/StatementTop';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
@@ -24,12 +21,14 @@ import { TransactionSearch } from '@/components/transactions/TransactionSearch';
 import { PaginationControls } from '@/components/ui/pagination';
 import type { RuleOffer } from '@/lib/categorise/sheet';
 import type { OriginalMoney } from '@/lib/foreign-currencies';
-import { shiftMonthKey } from '@/lib/format';
+import { plural, shiftMonthKey } from '@/lib/format';
 import type { AnchorRates } from '@/lib/fx';
 import { anchorValue } from '@/lib/transactions/anchor';
 import { ledgerHeading, ledgerTotal, monthTitle, spendingByCategory, trendDays, trendSteps, withSavedRow } from '@/lib/transactions/ledger';
 import { dropLedgerMove, goToLedgerMonth, setLedgerParam, settleLedgerMove } from '@/lib/transactions/query';
 import { matchesTypeFilter, parseTypeFilter, signedForType, type TxType } from '@/lib/transactions/type';
+import { settle } from '@/lib/settle';
+import { sayNotSaved, saySaved } from '@/lib/transactions/messages';
 import { notify } from '@/lib/ui-notify';
 import { cn } from '@/lib/utils';
 
@@ -67,27 +66,6 @@ function buildGroups(list: SerializedTx[]): TxGroup[] {
     else groups.push({ date: t.date, items: [t] });
   }
   return groups;
-}
-
-// After an edit moves a merchant to another category, offer to make it stick.
-// Nothing is saved unless the action is pressed.
-function offerRule(offer: RuleOffer, category: SerializedCategory) {
-  toast.custom((id) => (
-    <RuleOfferToast
-      merchant={offer.merchant}
-      category={category}
-      onDismiss={() => toast.dismiss(id)}
-      onRemember={async () => {
-        toast.dismiss(id);
-        const result = await createRuleFromDescription({ categoryId: offer.categoryId, description: offer.merchant });
-        if ('error' in result) notify.error(result.error);
-        else notify.success(
-          `“${result.rule.pattern}” now files under ${category.name}.`,
-          { place: 'Auto-file rules', display: <RuleSavedMessage pattern={result.rule.pattern} category={category} /> },
-        );
-      }}
-    />
-  ), { duration: 10_000 });
 }
 
 const PAGE_SIZE = 20;
@@ -175,17 +153,11 @@ export function TransactionsView({
 
       startTransition(async () => {
         addOptimistic(optimisticRow);
-        try {
-          const result = await upsertTransaction(input);
-          if ('error' in result) {
-            notify.error(result.error);
-            return;
-          }
-          notify.success(result.notice ?? (input.id ? 'Transaction updated.' : 'Transaction added.'));
-          if (ruleOffer) offerRule(ruleOffer, category);
-        } catch {
-          notify.error('Failed to save. Changes have been rolled back.');
-        }
+        const result = await settle(upsertTransaction(input));
+        if ('error' in result) return sayNotSaved(input, result.error);
+        saySaved(input, category, result.notice);
+        // Nothing is filed by it unless the owner says so.
+        if (ruleOffer) notify.ask(ruleOffer.merchant, { id: category.id, name: category.name, color: category.color });
       });
     },
     [addOptimistic],
@@ -204,12 +176,12 @@ export function TransactionsView({
     const ids = reviewIds;
     startReview(async () => {
       for (const t of optimisticTxs) if (t.needsReview) addOptimistic({ ...t, needsReview: false });
-      const result = await markReviewed(ids);
+      const result = await settle(markReviewed(ids));
       if ('error' in result) {
-        notify.error(result.error);
+        notify.error('Not marked as reviewed', { detail: result.error });
         return;
       }
-      notify.success(`${result.count} transaction${result.count === 1 ? '' : 's'} marked reviewed.`);
+      notify.success(`${plural(result.count, 'transaction')} reviewed`);
       setReviewFilter(false);
     });
   }, [reviewIds, optimisticTxs, addOptimistic]);

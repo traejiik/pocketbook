@@ -21,6 +21,8 @@ import { CATEGORY_COLORS, freeCategoryColors, parseHexColor } from '@/lib/colors
 import { fmtAnchor } from '@/lib/format'
 import { hasUnsavedInput } from '@/lib/forms/unsaved'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
+import { FormError } from '@/components/ui/form-error'
+import { settle } from '@/lib/settle'
 import { notify } from '@/lib/ui-notify'
 import { cn } from '@/lib/utils'
 
@@ -85,10 +87,10 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
     startDelete(async () => {
       try {
         const result = await deleteCategory(id, replacementId)
-        if ('error' in result) notify.error(result.error)
+        if ('error' in result) notify.error(`${current?.name ?? 'Category'} not deleted`, { detail: result.error })
         else props.onClose()
       } catch {
-        notify.error('Could not delete the category')
+        notify.error(`${current?.name ?? 'Category'} not deleted`, { detail: 'Try again.' })
       }
     })
   }
@@ -221,8 +223,12 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, guard
     if (!free) setCustomOpen(true)
   }
 
+  // Why Save did nothing. It goes when a field changes or Save is pressed again.
+  const [problem, setProblem] = useState<string | null>(null)
+
   function submit() {
     if (isPending) return
+    setProblem(null)
     const trimmed = name.trim()
     if (!trimmed) {
       setNameError('Name is required')
@@ -234,7 +240,11 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, guard
       return
     }
     startTransition(async () => {
-      const result = await upsertCategory({ id: saved?.id, name: trimmed, color, kind, includeInBalance, includeInSavings })
+      const result = await settle(upsertCategory({ id: saved?.id, name: trimmed, color, kind, includeInBalance, includeInSavings }))
+      if ('failed' in result) {
+        setProblem(result.error)
+        return
+      }
       if ('error' in result) {
         setNameError(result.error)
         nameRef.current?.focus()
@@ -247,6 +257,7 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, guard
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); submit() }}
+      onChange={() => setProblem(null)}
       onKeyDown={(e) => {
         if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
           e.preventDefault()
@@ -408,7 +419,8 @@ function FormBody({ target, categories, anchorCurrency, nameRef, dirtyRef, guard
 
       {/* Footer: stays put while the fields scroll */}
       <SheetQuestion guard={guard} question={question}>
-        <div className="flex shrink-0 gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+        <div className="flex shrink-0 flex-wrap gap-2.5 border-t border-border pt-3 pl-[max(env(safe-area-inset-left),1.25rem)] pr-[max(env(safe-area-inset-right),1.25rem)] min-[1025px]:pl-[max(env(safe-area-inset-left),1.5rem)] min-[1025px]:pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+          <FormError>{problem}</FormError>
           {saved && (
             <Button
               type="button"

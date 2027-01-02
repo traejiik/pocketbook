@@ -36,9 +36,7 @@ export function AutoFileRulesSettings({ rules: saved }: { rules: AutoFileRuleRow
     const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector('button');
     startTransition(async () => {
       try {
-        const result = await deleteCategoryRule(rule.id);
-        // An error here means it was gone already, so the row goes either way.
-        if ('error' in result) notify.error(result.error);
+        await deleteCategoryRule(rule.id);
         setRemoved((ids) => [...ids, rule.id]);
         requestAnimationFrame(() => {
           // Another row may have gone in the meantime.
@@ -46,7 +44,7 @@ export function AutoFileRulesSettings({ rules: saved }: { rules: AutoFileRuleRow
         });
       } catch {
         removing.current.delete(rule.id);
-        notify.error('Could not remove that rule. Try again.');
+        notify.error('Rule not removed', { detail: 'Try again.' });
       }
     });
   }
