@@ -12,6 +12,7 @@ import { downloadCsv } from '@/lib/download-csv'
 import { fmtDate, todayIso } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { exportTransactionsCsv, type ExportRange } from '@/server-actions/export'
+import { notify } from '@/lib/ui-notify'
 
 type Scope = 'month' | 'range' | 'all'
 
@@ -54,7 +55,7 @@ export function ExportForm({ month, onDone, raised = false }: {
       try {
         const result = await exportTransactionsCsv(range)
         if ('error' in result) {
-          toast.error(result.error)
+          notify.error(result.error)
           return
         }
         if (result.count === 0) {
@@ -62,10 +63,10 @@ export function ExportForm({ month, onDone, raised = false }: {
           return
         }
         downloadCsv(result.filename, result.csv)
-        toast.success(`Exported ${result.count} transaction${result.count === 1 ? '' : 's'}.`)
+        notify.success(`Exported ${result.count} transaction${result.count === 1 ? '' : 's'}.`)
         onDone()
       } catch {
-        toast.error('Could not export. Try again.')
+        notify.error('Could not export. Try again.')
       }
     })
   }

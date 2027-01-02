@@ -363,7 +363,7 @@ export function TransactionForm({
         notify.success('Transaction deleted.');
         close();
       } catch {
-        toast.error('Failed to delete transaction.');
+        notify.error('Failed to delete transaction.');
       }
     });
   }

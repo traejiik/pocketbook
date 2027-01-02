@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useTransition } from 'react';
 import { usePathname } from 'next/navigation';
-import { Repeat } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { TabletRail } from './TabletRail';
 import { Header } from './Header';
@@ -70,7 +69,7 @@ export function AppShell({
         if (!cancelled && result.transactionsCreated > 0) {
           notify.success(
             `Logged ${result.transactionsCreated} recurring transaction${result.transactionsCreated === 1 ? '' : 's'}.`,
-            Repeat,
+            { place: 'Recurring' },
           );
         }
       } catch {

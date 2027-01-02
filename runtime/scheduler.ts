@@ -73,6 +73,11 @@ export function createJobHandlers(options: {
       if (result.skipped === true) return { status: 'skipped', summary: 'automatic FX sync disabled' }
       return { status: 'success', summary: `${Number(result.synced ?? 0)} rates synced` }
     },
+    'bell-cleanup': async () => {
+      const result = await postInternalJob('/api/bell/cleanup', options.token, 2 * 60 * 1000, fetchImpl)
+      const deleted = Number(result.deleted ?? 0)
+      return { status: 'success', summary: `${deleted} old notification${deleted === 1 ? '' : 's'} deleted` }
+    },
     'monthly-insight': async () => {
       const result = await postInternalJob('/api/insights/monthly', options.token, 30 * 60 * 1000, fetchImpl)
       if (result.skipped === true) {

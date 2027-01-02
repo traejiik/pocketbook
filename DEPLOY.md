@@ -138,6 +138,7 @@ The worker evaluates fixed UTC schedules once per minute and runs due work seria
 | Verified PostgreSQL backup | daily 02:30 | always |
 | Frankfurter FX sync | daily 03:00 | `fxAutoSync` |
 | Recurring reconciliation | daily 03:10 | always |
+| Deletion of notifications older than 90 days | daily 03:12 | always |
 | Insight | 03:15 on the 1st, 8th, 11th, 15th, 21st and 22nd | `insightsPerMonth` |
 
 Insights cover a month up to a check-in day and are written the morning after. Settings offers none, 1 (the last day), 3 (the 10th, 20th and last day) or 4 (the 7th, 14th, 21st and last day) a month. The job wakes on every setting's mornings and skips the ones that are not its own.
@@ -230,6 +231,7 @@ The web container logs every meaningful action to stdout, so `docker logs` is th
 | `transactions`, `recurring`, `categories`, `settings`, `import` | every mutation, with the values written |
 | `insights`, `ollama` | generation lifecycle: prompt size, time to first token, token counts, `done_reason`, retries |
 | `fx`, `notifications`, `backup` | rate syncs, Discord delivery outcomes, backup runs |
+| `bell` | notifications saved in the app, and the daily deletion of old ones |
 | `jobs`, `scheduler`, `supervisor` | scheduled occurrences, ticks, child process starts and exits |
 | `error` | anything Next.js caught on the server, with the route it surfaced on |
 

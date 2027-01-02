@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { logger, loggerConfig } from '@/lib/logger';
 
 const SECRET_AUTHENTICATED_CRON_PATHS = new Set([
+  '/api/bell/cleanup',
   '/api/fx/sync',
   '/api/insights/monthly',
   '/api/recurring/sync',

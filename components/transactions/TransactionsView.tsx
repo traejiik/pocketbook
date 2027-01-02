@@ -80,11 +80,10 @@ function offerRule(offer: RuleOffer, category: SerializedCategory) {
       onRemember={async () => {
         toast.dismiss(id);
         const result = await createRuleFromDescription({ categoryId: offer.categoryId, description: offer.merchant });
-        if ('error' in result) toast.error(result.error);
+        if ('error' in result) notify.error(result.error);
         else notify.success(
           `“${result.rule.pattern}” now files under ${category.name}.`,
-          undefined,
-          <RuleSavedMessage pattern={result.rule.pattern} category={category} />,
+          { place: 'Auto-file rules', display: <RuleSavedMessage pattern={result.rule.pattern} category={category} /> },
         );
       }}
     />
@@ -179,13 +178,13 @@ export function TransactionsView({
         try {
           const result = await upsertTransaction(input);
           if ('error' in result) {
-            toast.error(result.error);
+            notify.error(result.error);
             return;
           }
           notify.success(result.notice ?? (input.id ? 'Transaction updated.' : 'Transaction added.'));
           if (ruleOffer) offerRule(ruleOffer, category);
         } catch {
-          toast.error('Failed to save. Changes have been rolled back.');
+          notify.error('Failed to save. Changes have been rolled back.');
         }
       });
     },
@@ -207,7 +206,7 @@ export function TransactionsView({
       for (const t of optimisticTxs) if (t.needsReview) addOptimistic({ ...t, needsReview: false });
       const result = await markReviewed(ids);
       if ('error' in result) {
-        toast.error(result.error);
+        notify.error(result.error);
         return;
       }
       notify.success(`${result.count} transaction${result.count === 1 ? '' : 's'} marked reviewed.`);

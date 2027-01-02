@@ -184,7 +184,7 @@ If you’re locked out, set `PB_RESET_PASSWORD` and recreate the web container. 
 
 ### Integrated operations
 
-Production uses two containers: `pocketbook-web` and `pocketbook-db`. The web image schedules fixed UTC jobs serially: verified backup at 02:30, FX sync at 03:00, recurring reconciliation at 03:10, and an insight at 03:15 on the morning after a check-in day. Startup catches up only the latest relevant state; failed occurrences retry every 15 minutes and emit at most one Discord failure notification per occurrence.
+Production uses two containers: `pocketbook-web` and `pocketbook-db`. The web image schedules fixed UTC jobs serially: verified backup at 02:30, FX sync at 03:00, recurring reconciliation at 03:10, deletion of notifications older than 90 days at 03:12, and an insight at 03:15 on the morning after a check-in day. Startup catches up only the latest relevant state; failed occurrences retry every 15 minutes and emit at most one Discord failure notification per occurrence.
 
 Backups are custom-format PostgreSQL archives written through `.partial`, checked with `pg_restore --list`, atomically promoted to `.dump`, and retained to the newest 14 under `${PB_DOCKER_DIR}/pocketbook/backups`. Settings shows health and supports an authenticated manual run. Restore remains a deliberate CLI workflow—see [`DEPLOY.md`](DEPLOY.md#restore-drill).
 
@@ -198,7 +198,7 @@ Everything the server does is logged to stdout, so `docker logs -f pocketbook-we
 2026-09-01T21:07:44.019Z INFO  [transactions] transaction created description="Spar groceries" amount=−8450 currency=HUF type=EXPENSE date=2026-09-01
 ```
 
-Filter by scope — `boot`, `http`, `auth`, `db`, `transactions`, `recurring`, `categories`, `settings`, `import`, `insights`, `ollama`, `fx`, `notifications`, `backup`, `jobs`, `scheduler`, `supervisor`, `error`:
+Filter by scope — `boot`, `http`, `auth`, `db`, `transactions`, `recurring`, `categories`, `settings`, `import`, `insights`, `ollama`, `fx`, `bell`, `notifications`, `backup`, `jobs`, `scheduler`, `supervisor`, `error`:
 
 ```bash
 docker logs -f pocketbook-web | grep '\[ollama\]'     # model behaviour: timings, token counts, retries

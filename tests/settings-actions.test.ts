@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const authMock = vi.fn()
 const deleteMany = vi.fn()
+const deleteNotifications = vi.fn()
+const transaction = vi.fn()
 const settingsUpdate = vi.fn()
 const categoryFind = vi.fn()
 const revalidatePath = vi.fn()
@@ -13,12 +15,14 @@ vi.mock('@/lib/auth', () => ({ auth: authMock }))
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     aiInsight: { deleteMany },
+    notification: { deleteMany: deleteNotifications },
     transaction: { deleteMany },
     recurringRule: { deleteMany },
     category: { deleteMany, findUnique: categoryFind },
     appSettings: { update: settingsUpdate, findUnique: vi.fn() },
     exchangeRate: { upsert: vi.fn(), deleteMany: vi.fn() },
     user: { findUnique: ownerLookup, updateMany: ownerUpdate },
+    $transaction: transaction,
   },
 }))
 vi.mock('@/lib/frankfurter', () => ({ syncAllAutoRates: vi.fn() }))
@@ -34,6 +38,17 @@ describe('clearAllData', () => {
     const { clearAllData } = await import('@/server-actions/settings')
     await expect(clearAllData()).rejects.toThrow('Unauthorised')
     expect(deleteMany).not.toHaveBeenCalled()
+  })
+
+  it('takes the notifications with it, all in one transaction', async () => {
+    authMock.mockResolvedValue({ user: { id: 'u1' } })
+    const write = Promise.resolve({ count: 2 })
+    deleteNotifications.mockReturnValue(write)
+    transaction.mockImplementation((writes: Promise<unknown>[]) => Promise.all(writes))
+    deleteMany.mockResolvedValue({ count: 1 })
+    const { clearAllData } = await import('@/server-actions/settings')
+    await clearAllData()
+    expect(transaction.mock.calls[0][0]).toContain(write)
   })
 })
 

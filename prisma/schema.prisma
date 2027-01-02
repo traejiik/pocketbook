@@ -60,6 +60,7 @@ model Category {
   recurringRules   RecurringRule[]
   rules            CategoryRule[]
   subscriptionsFor AppSettings[]
+  questions        Notification[]
 
   @@unique([name, kind])
 }
@@ -240,4 +241,37 @@ model AiInsight {
   facts        Json?
 
   @@index([monthCovered])
+}
+
+enum NotificationKind {
+  ADDED
+  DONE
+  QUESTION
+  ERROR
+}
+
+// What the bell keeps (`lib/bell`). Rows older than 90 days are deleted by a daily
+// job. Never holds a transaction's note, a credential or the webhook.
+model Notification {
+  // Made in the browser, so a message can be read or deleted before it is saved.
+  id            String           @id @default(cuid())
+  kind          NotificationKind
+  // For a question, the merchant.
+  title         String
+  detail        String?
+  // The page it came from, shown when there is no detail.
+  place         String?
+  // ADDED: what was added, and the category's name and colour at that moment.
+  amount        Decimal?         @db.Decimal(14, 2)
+  currency      String?          @db.Char(3)
+  type          TransactionType?
+  categoryName  String?
+  categoryColor String?
+  // QUESTION: the category it offers. Deleting that category deletes the question.
+  askCategoryId String?
+  askCategory   Category?        @relation(fields: [askCategoryId], references: [id], onDelete: Cascade)
+  read          Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+
+  @@index([read, createdAt])
 }

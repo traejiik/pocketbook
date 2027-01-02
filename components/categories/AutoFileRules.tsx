@@ -2,12 +2,12 @@
 
 import { useId, useState, useTransition } from 'react'
 import { X } from 'lucide-react'
-import { toast } from 'sonner'
 import { createCategoryRule, deleteCategoryRule } from '@/server-actions/category-rules'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { RuleMatch } from '@/lib/categorise/resolve'
+import { notify } from '@/lib/ui-notify'
 
 export type AutoFileRule = {
   id: string
@@ -49,7 +49,7 @@ export function AutoFileRules({ categoryId, initialRules }: { categoryId: string
     startTransition(async () => {
       const result = await createCategoryRule({ categoryId, pattern, match })
       if ('error' in result) {
-        toast.error(result.error)
+        notify.error(result.error)
         return
       }
       setRules((list) => [{ ...result.rule, hitCount: 0, lastMatchedAt: null }, ...list])
@@ -60,7 +60,7 @@ export function AutoFileRules({ categoryId, initialRules }: { categoryId: string
   function remove(rule: AutoFileRule) {
     startTransition(async () => {
       const result = await deleteCategoryRule(rule.id)
-      if ('error' in result) toast.error(result.error)
+      if ('error' in result) notify.error(result.error)
       setRules((list) => list.filter((r) => r.id !== rule.id))
     })
   }

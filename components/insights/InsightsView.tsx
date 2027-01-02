@@ -4,7 +4,6 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, RefreshCw, Settings, Sparkles } from 'lucide-react'
-import { toast } from 'sonner'
 import { CheckInTiles } from '@/components/insights/CheckInTiles'
 import { ModelTag } from '@/components/insights/ModelTag'
 import { NoteCards } from '@/components/insights/NoteCards'
@@ -18,6 +17,7 @@ import { longDay, monthLimits, openingMonth, type InsightNote } from '@/lib/insi
 import { monthTitle } from '@/lib/transactions/ledger'
 import { cn } from '@/lib/utils'
 import { setInsightFeedback } from '@/server-actions/insights'
+import { notify } from '@/lib/ui-notify'
 
 /**
  * A month's check-ins: the chosen note as cards and a tile for each. A new note is shown
@@ -84,7 +84,7 @@ export function InsightsView({ notes: loaded, colors, firstMonth, latestDataMont
       await setInsightFeedback(to.id, feedback)
     } catch {
       put(to.feedback)
-      toast.error('Your feedback was not saved.')
+      notify.error('Your feedback was not saved.')
     }
   }
 

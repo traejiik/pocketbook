@@ -27,7 +27,7 @@ describe('scheduled job runner', () => {
     })
 
     expect(calls).toEqual([...JOB_IDS])
-    expect(outcomes).toHaveLength(4)
+    expect(outcomes).toHaveLength(JOB_IDS.length)
     expect((await readJobState('monthly-insight', stateDirectory))?.lastSuccess?.occurrenceId).toBe('2026-08-15')
   })
 
