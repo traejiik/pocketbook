@@ -109,6 +109,10 @@ describe('the tiles', () => {
     expect(html).toContain('>Next<')
     expect(count(html, '<button')).toBe(2)
   })
+  it('stand newest first where they wrap, with the one to come last', () => {
+    const places = [...tiles('2026-12-31').matchAll(/<li[^>]*max-wide:order-\(--place\)[^>]*--place:(\d)/g)].map((m) => Number(m[1]))
+    expect(places).toEqual([2, 1, 3])
+  })
   it('keep the letters of a category that is gone', () => {
     expect(tiles(null, {})).toContain('>G<')
   })

@@ -58,11 +58,11 @@ describe('the page', () => {
   })
 
   it('says when the next check-in comes, in the current month only', () => {
-    expect(render()).not.toContain('Next</small>')
+    expect(render()).not.toContain('>Next<')
     const html = render({ notes: [note('2027-01-10')], today: '2027-01-11' })
-    expect(html).toContain('Next</small>')
+    expect(html).toContain('>Next<')
     expect(html).toContain('20 Jan')
-    expect(render({ notes: [note('2027-01-10')], today: '2027-01-11', perMonth: 0 })).not.toContain('Next</small>')
+    expect(render({ notes: [note('2027-01-10')], today: '2027-01-11', perMonth: 0 })).not.toContain('>Next<')
   })
 
   it('offers to write the first note of a month without any', () => {
