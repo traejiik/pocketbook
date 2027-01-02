@@ -416,7 +416,7 @@
      header and the page read as one surface without either knowing about the other. Without
      a top, every fallback below is the plain look. Keep a class first in each selector:
      Tailwind drops utility-layer rules that open with an attribute. */
-  .shell-page:has([data-top='green']) {
+  .shell-page:has([data-top='green']:not([hidden] *)) {
     --top-a: var(--top-green-a);
     --top-b: var(--top-green-b);
     --top-ink: var(--top-green-ink);
@@ -424,7 +424,7 @@
     --top-field: var(--top-green-field);
     --top-line: var(--top-green-line);
   }
-  .shell-page:has([data-top='orange']) {
+  .shell-page:has([data-top='orange']:not([hidden] *)) {
     --top-a: var(--top-orange-a);
     --top-b: var(--top-orange-b);
     --top-ink: var(--top-orange-ink);
@@ -432,7 +432,7 @@
     --top-field: var(--top-orange-field);
     --top-line: var(--top-orange-line);
   }
-  .shell-page:has([data-top='blue']) {
+  .shell-page:has([data-top='blue']:not([hidden] *)) {
     --top-a: var(--top-blue-a);
     --top-b: var(--top-blue-b);
     --top-ink: var(--top-blue-ink);
@@ -441,7 +441,7 @@
     --top-line: var(--top-blue-line);
   }
   /* Lines the phone's title up with the top's own sides. */
-  .shell-page:has([data-top]) {
+  .shell-page:has([data-top]:not([hidden] *)) {
     --shell-side: 1.25rem;
   }
   .page-top {
@@ -475,13 +475,13 @@
   }
   /* Covers the hairline a zoomed browser leaves between the bar and the top. */
   .shell-bar,
-  .shell-page:has([data-top]) .shell-bar-phone:not([data-past]) {
+  .shell-page:has([data-top]:not([hidden] *)) .shell-bar-phone:not([data-past]) {
     box-shadow: 0 1px 0 var(--bar);
   }
   .shell-bar-phone {
     border-bottom: 1px solid hsl(var(--border) / 0.55);
   }
-  .shell-page:has([data-top]) .shell-bar-phone:not([data-past]) {
+  .shell-page:has([data-top]:not([hidden] *)) .shell-bar-phone:not([data-past]) {
     border-bottom-color: transparent;
   }
   .shell-field {

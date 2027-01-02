@@ -13,8 +13,8 @@ export interface HoldItem {
   meta?: string;
   /** What leads the row; a row without one starts something new and gets the plus. */
   lead?: { category: { name: string; color: string } } | { icon: LucideIcon };
-  /** Where the row goes, with the nav id to light up on the way. */
-  to?: { id: string; href: string };
+  /** The address the row goes to. */
+  to?: string;
   /** What the row does here, before going anywhere. */
   run?: () => void;
   current?: boolean;
@@ -128,7 +128,7 @@ function Row({ item, index, onPick, children, ...style }: {
   }
   return (
     <Link
-      href={item.to.href}
+      href={item.to}
       data-hold-item={index}
       draggable={false}
       aria-current={item.current ? 'page' : undefined}

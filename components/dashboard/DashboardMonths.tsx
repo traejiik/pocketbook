@@ -1,13 +1,13 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import Link from 'next/link'
 import { ArrowUp } from 'lucide-react'
 import { MonthBars } from '@/components/dashboard/MonthBars'
 import { MonthFigures } from '@/components/dashboard/MonthFigures'
 import { SpendingBreakdown } from '@/components/dashboard/SpendingBreakdown'
 import { UnconvertedNote } from '@/components/dashboard/DashboardNotes'
 import { BigAmount } from '@/components/finance/BigAmount'
+import { PageLink } from '@/components/shell/PageLink'
 import { PageTop } from '@/components/shell/PageTop'
 import { isQuiet, monthName, type DashboardMonth } from '@/lib/dashboard/months'
 import { fmtAnchor } from '@/lib/format'
@@ -90,12 +90,12 @@ function NoBalance() {
     <>
       <div className="mt-3 mb-1 text-[34px] font-medium leading-[1.15] tracking-[-0.035em] md:text-[32px] desk:text-[40px]">Not available</div>
       <p className="mb-4 text-[14px] leading-normal text-[var(--top-sub)]">The starting balance has no exchange rate.</p>
-      <Link
+      <PageLink
         href="/settings/money"
         className="inline-flex h-11 items-center rounded-full bg-[var(--top-ink)] px-5 text-sm font-medium text-[var(--top-b)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
       >
         Add a rate
-      </Link>
+      </PageLink>
     </>
   )
 }

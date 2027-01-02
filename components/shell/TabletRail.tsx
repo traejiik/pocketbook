@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { Plus, ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { usePageMove } from '@/components/providers/page-move-context';
 import { LogoMark } from '@/components/shell/LogoMark';
 import { AddHint, NAV_ROW, NAV_ROW_OFF, NAV_ROW_ON, NavLabel, NavPill } from '@/components/shell/NavPill';
+import { PageLink } from '@/components/shell/PageLink';
 import { NAV, navIdForPath, navIndexForPath } from '@/components/shell/nav';
 import type { Countdown } from '@/lib/recurring/countdown';
 
@@ -35,14 +35,14 @@ interface TabletRailProps {
  * padded so every icon sits exactly where it sits on the rail.
  */
 export function TabletRail({ coming = null, onQuickAdd, className }: TabletRailProps) {
-  const pathname = usePathname();
+  const { at } = usePageMove();
   const [collapsed, setCollapsed] = useState(true);
   const railToggleRef = useRef<HTMLButtonElement>(null);
   const drawerToggleRef = useRef<HTMLButtonElement>(null);
   const firstRender = useRef(true);
 
-  // Close on navigation: the drawer covers the page it just navigated to.
-  useEffect(() => { setCollapsed(true); }, [pathname]);
+  // Close at the tap: the drawer covers the page it leads to.
+  useEffect(() => { setCollapsed(true); }, [at]);
 
   useEffect(() => {
     if (collapsed) return;
@@ -64,7 +64,7 @@ export function TabletRail({ coming = null, onQuickAdd, className }: TabletRailP
     if (inRail) (collapsed ? railToggleRef : drawerToggleRef).current?.focus();
   }, [collapsed]);
 
-  const shared = { pathname, coming, onQuickAdd, onToggle: () => setCollapsed((c) => !c) };
+  const shared = { at, coming, onQuickAdd, onToggle: () => setCollapsed((c) => !c) };
 
   return (
     <>
@@ -98,7 +98,8 @@ export function TabletRail({ coming = null, onQuickAdd, className }: TabletRailP
 interface RailPanelProps {
   collapsed: boolean;
   inert: boolean;
-  pathname: string;
+  /** The path the menu shows as current. */
+  at: string;
   coming: Countdown | null;
   onQuickAdd?: () => void;
   onToggle: () => void;
@@ -106,8 +107,8 @@ interface RailPanelProps {
   className?: string;
 }
 
-function RailPanel({ collapsed, inert, pathname, coming, onQuickAdd, onToggle, toggleRef, className }: RailPanelProps) {
-  const activeId = navIdForPath(pathname);
+function RailPanel({ collapsed, inert, at, coming, onQuickAdd, onToggle, toggleRef, className }: RailPanelProps) {
+  const activeId = navIdForPath(at);
 
   return (
     <aside
@@ -128,13 +129,13 @@ function RailPanel({ collapsed, inert, pathname, coming, onQuickAdd, onToggle, t
       {/* Nav: scrolls in a short window, so Add stays in reach */}
       <nav className="-mx-4 mt-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-1">
         <div className="relative flex flex-col gap-1">
-          <NavPill index={navIndexForPath(pathname)} />
+          <NavPill index={navIndexForPath(at)} />
           {NAV.map((item) => {
             const active = activeId === item.id;
             const Icon = item.icon;
             const note = item.id === 'recurring' ? coming : null;
             return (
-              <Link
+              <PageLink
                 key={item.id}
                 href={`/${item.id}`}
                 aria-current={active ? 'page' : undefined}
@@ -156,7 +157,7 @@ function RailPanel({ collapsed, inert, pathname, coming, onQuickAdd, onToggle, t
                     )}
                   />
                 )}
-              </Link>
+              </PageLink>
             );
           })}
         </div>

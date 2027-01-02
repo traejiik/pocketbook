@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import { NoteCard } from '@/components/finance/NoteCard'
+import { PageLink } from '@/components/shell/PageLink'
 import { Button, buttonVariants } from '@/components/ui/button'
 import type { WritingProblem } from '@/lib/hooks/use-insight-stream'
 
@@ -15,7 +15,7 @@ export function Problem({ kind, onLook }: { kind: WritingProblem; onLook: () => 
     <div role="alert" className="mb-2.5 md:mb-3">
       <NoteCard
         actions={kind === 'ollama'
-          ? <Link href="/settings/insights" className={buttonVariants({ variant: 'secondary' })}>Insights settings</Link>
+          ? <PageLink href="/settings/insights" className={buttonVariants({ variant: 'secondary' })}>Insights settings</PageLink>
           : kind === 'dropped' && <Button variant="secondary" onClick={onLook}>Look again</Button>}
       >
         {WORDS[kind]}

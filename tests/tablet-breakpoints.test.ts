@@ -41,7 +41,7 @@ describe('tablet breakpoint contract', () => {
     expect(tabletRail).toContain('aria-label="Close navigation"');
     // Above the header (z-30), so the shade covers it too, and under the drawer (z-40)
     expect(tabletRail).toContain("'fixed inset-0 z-35 bg-black/45");
-    expect(tabletRail).toContain("useEffect(() => { setCollapsed(true); }, [pathname]);");
+    expect(tabletRail).toContain("useEffect(() => { setCollapsed(true); }, [at]);");
     // The rail never changes width: the 248px drawer is a separate layer revealed
     // by opacity + transform, inert while closed, with icons aligned to the rail.
     expect(tabletRail).toContain("className={cn('w-[76px]', className)} inert={!collapsed}");
@@ -100,7 +100,7 @@ describe('tablet breakpoint contract', () => {
     }
 
     expect(mobileTopBar).toContain('md:hidden sticky top-0');
-    expect(mobileTopBar).toContain('titleForPath(pathname)');
+    expect(mobileTopBar).toContain('titleForPath(at)');
     // The date subtitle was removed from the mobile top bar
     expect(mobileTopBar).not.toContain('subtitleForPath');
     expect(source('components/shell/NotificationsBell.tsx')).toContain('<SheetHeader title="Notifications"');
@@ -197,7 +197,7 @@ describe('tablet breakpoint contract', () => {
     // Phones have the back button and the page's name in the top bar instead.
     expect(frame).toContain('max-md:hidden flex items-center gap-3');
     const bar = source('components/shell/MobileTopBar.tsx');
-    expect(bar).toContain('settingsPlace(pathname)');
+    expect(bar).toContain('settingsPlace(at)');
     expect(bar).toContain('aria-label={`Back to ${back.label}`}');
   });
 
