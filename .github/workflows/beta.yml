@@ -34,7 +34,7 @@ jobs:
       packages: write
     steps:
       - name: Check out source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           # Tags let the image name the release it follows.
           fetch-depth: 0
