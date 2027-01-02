@@ -30,6 +30,7 @@ import { anchorValue } from '@/lib/transactions/anchor';
 import { ledgerHeading, ledgerTotal, monthTitle, spendingByCategory, trendDays, trendSteps, withSavedRow } from '@/lib/transactions/ledger';
 import { dropLedgerMove, goToLedgerMonth, setLedgerParam, settleLedgerMove } from '@/lib/transactions/query';
 import { matchesTypeFilter, parseTypeFilter, signedForType, type TxType } from '@/lib/transactions/type';
+import { settle } from '@/lib/settle';
 import { notify } from '@/lib/ui-notify';
 import { cn } from '@/lib/utils';
 
@@ -204,7 +205,7 @@ export function TransactionsView({
     const ids = reviewIds;
     startReview(async () => {
       for (const t of optimisticTxs) if (t.needsReview) addOptimistic({ ...t, needsReview: false });
-      const result = await markReviewed(ids);
+      const result = await settle(markReviewed(ids));
       if ('error' in result) {
         notify.error(result.error);
         return;

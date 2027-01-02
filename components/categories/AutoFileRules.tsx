@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { RuleMatch } from '@/lib/categorise/resolve'
-import { notify } from '@/lib/ui-notify'
+import { FormError } from '@/components/ui/form-error'
+import { settle } from '@/lib/settle'
 
 export type AutoFileRule = {
   id: string
@@ -41,15 +42,17 @@ export function AutoFileRules({ categoryId, initialRules }: { categoryId: string
   const [rules, setRules] = useState(initialRules)
   const [pattern, setPattern] = useState('')
   const [match, setMatch] = useState<RuleMatch>('CONTAINS')
+  const [problem, setProblem] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const inputId = useId()
 
   function add() {
     if (!pattern.trim()) return
+    setProblem(null)
     startTransition(async () => {
-      const result = await createCategoryRule({ categoryId, pattern, match })
+      const result = await settle(createCategoryRule({ categoryId, pattern, match }))
       if ('error' in result) {
-        notify.error(result.error)
+        setProblem(result.error)
         return
       }
       setRules((list) => [{ ...result.rule, hitCount: 0, lastMatchedAt: null }, ...list])
@@ -58,9 +61,13 @@ export function AutoFileRules({ categoryId, initialRules }: { categoryId: string
   }
 
   function remove(rule: AutoFileRule) {
+    setProblem(null)
     startTransition(async () => {
-      const result = await deleteCategoryRule(rule.id)
-      if ('error' in result) notify.error(result.error)
+      const result = await settle(deleteCategoryRule(rule.id))
+      if ('error' in result) {
+        setProblem(result.error)
+        return
+      }
       setRules((list) => list.filter((r) => r.id !== rule.id))
     })
   }
@@ -108,7 +115,7 @@ export function AutoFileRules({ categoryId, initialRules }: { categoryId: string
         <Input
           aria-label="Merchant"
           value={pattern}
-          onChange={(e) => setPattern(e.target.value)}
+          onChange={(e) => { setPattern(e.target.value); setProblem(null) }}
           // Plain Enter adds the rule; ⌘↵ is the form's own Save.
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); add() } }}
           placeholder="Merchant"
@@ -125,6 +132,7 @@ export function AutoFileRules({ categoryId, initialRules }: { categoryId: string
           Add
         </Button>
       </div>
+      <FormError className="mt-2">{problem}</FormError>
     </div>
   )
 }
