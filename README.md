@@ -89,7 +89,7 @@ The biggest mover, what was behind it, and recommended actions, with the figures
 
 ### Settings
 
-Money, insights, messages, devices and backups, each on a page of its own.
+Wallet, insights, messages, devices and backups, each on a page of its own.
 
 ![Settings](docs/screenshots/settings.png)
 

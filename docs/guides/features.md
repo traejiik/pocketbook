@@ -6,7 +6,7 @@ What each page does, and how the private insights and iOS Shortcuts work.
 
 One month at a time. The top is green, or orange when the balance is below zero, and holds the balance and a bar for each of the last six months. Tap a month and the four figures under it follow: income, expenses, net and savings. The cards below show what you spent it on, what is due next, recent activity, total saved and the newest insight.
 
-**The balance carries over.** Each month opens with what the months before it left, worked out from the ledger and never posted as a transaction, so editing an old month never leaves a stale balance. A starting balance in **Settings → Money** anchors it to what you held when you began. Any category can be left out of the balance, for transfers or money you will get back, without changing its net.
+**The balance carries over.** Each month opens with what the months before it left, worked out from the ledger and never posted as a transaction, so editing an old month never leaves a stale balance. A starting balance in **Settings → Wallet** anchors it to what you held when you began. Any category can be left out of the balance, for transfers or money you will get back, without changing its net.
 
 ## Transactions
 

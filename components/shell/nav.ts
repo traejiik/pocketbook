@@ -26,7 +26,7 @@ export type SettingsSectionId = 'profile' | 'money' | 'insights' | 'notification
 // The one list of Settings sections, at `/settings/<id>`. Settings itself shows them; no menu does.
 export const SETTINGS_SECTIONS: { id: SettingsSectionId; label: string; icon: LucideIcon }[] = [
   { id: 'profile', label: 'Profile', icon: User },
-  { id: 'money', label: 'Money', icon: ArrowLeftRight },
+  { id: 'money', label: 'Wallet', icon: ArrowLeftRight },
   { id: 'insights', label: 'Insights', icon: Sparkles },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'devices', label: 'Devices', icon: Smartphone },

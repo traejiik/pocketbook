@@ -33,8 +33,8 @@ describe('a page’s placeholder', () => {
     ['savings', ['Total saved', 'Jan', 'Dec', 'Add', 'Withdraw', 'History', 'Total savings', 'Total after', 'New pot']],
     ['categories', ['Expenses', 'Income', 'Savings', 'Last 3 months', 'New expense category', 'Most Used', 'Unchanged Every Month']],
     ['insights', ['Regenerate', 'llama3.1:8b', 'Recommended Actions', 'Next']],
-    ['settings', ['Money', 'Insights', 'Notifications', 'Devices', 'Data', 'Wallet', 'Main currency', 'Exchange rates', 'Add a currency']],
-    ['profile', ['Money', 'Identity', 'Display Name', 'Sign-in page', 'Password', 'Update password']],
+    ['settings', ['Wallet', 'Insights', 'Notifications', 'Devices', 'Data', 'Wallet', 'Main currency', 'Exchange rates', 'Add a currency']],
+    ['profile', ['Wallet', 'Identity', 'Display Name', 'Sign-in page', 'Password', 'Update password']],
   ] as const)('%s has its real names', (id, names) => {
     expect(texts(html(id))).toEqual(expect.arrayContaining([...names]))
   })
@@ -57,7 +57,7 @@ describe('a page’s placeholder', () => {
     expect(phone('/settings/money')).toContain('max-md:hidden')
     expect(phone('/settings/profile', 'profile')).toContain('max-md:hidden')
     // A section without a shape of its own never shows Money's rows.
-    expect(texts(html('settings', { path: '/settings/data' }))).not.toContain('Wallet')
+    expect(texts(html('settings', { path: '/settings/data' }))).not.toContain('Main currency')
   })
 
   it.each(IDS)('%s can be neither read nor used, and makes nothing up', (id) => {
