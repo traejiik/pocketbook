@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { POPOVER_PANEL } from '@/components/ui/popover'
 
 vi.mock('@/server-actions/bell', () => ({}))
 
@@ -84,6 +85,9 @@ it('moves the focus on before the row with it goes', () => {
 
 it('is 400px with 26px corners, or the shared sheet on phones', () => {
   const bell = source('components/shell/NotificationsBell.tsx')
-  expect(bell).toMatch(/w-\[400px\][^"]*rounded-\[26px\]/)
+  expect(bell).toMatch(/POPOVER_PANEL, '[^']*w-\[400px\]/)
+  expect(POPOVER_PANEL).toContain('rounded-[26px]')
+  // Tall enough to look like a list of messages, also with one or none in it.
+  expect(bell).toMatch(/<SheetContent side="bottom" className="min-h-\[64dvh\]/)
   expect(bell).toContain('<SheetHeader title="Notifications" description={kept} />')
 })

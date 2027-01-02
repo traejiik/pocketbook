@@ -20,7 +20,7 @@ export function BellToasts({ closing }: {
   return (
     <Toast.Portal>
       {/* Above an open sheet, which is z-50. */}
-      <Toast.Viewport className="fixed inset-x-3.5 top-[calc(max(env(safe-area-inset-top),0.75rem)+4rem)] z-[60] outline-none md:top-[68px] md:right-6 md:left-auto md:w-[380px]">
+      <Toast.Viewport className="fixed inset-x-3.5 top-[calc(max(env(safe-area-inset-top),0.75rem)+4rem)] z-[60] outline-none md:top-[68px] md:right-7 md:left-auto md:w-[380px]">
         {toasts.map((toast) => {
           const notice = toast.data
           if (!notice) return null

@@ -108,7 +108,7 @@ describe('tablet breakpoint contract', () => {
     expect(source('components/shell/ProfileMenu.tsx')).toContain('<SheetHeader title="Account"');
     expect(source('components/shell/ProfileMenu.tsx')).toContain('side="bottom"');
 
-    expect(header).toContain('h-[68px] shrink-0 items-center gap-4 pl-7 pr-6');
+    expect(header).toContain('h-[68px] shrink-0 items-center gap-4 px-7');
     expect(header).toContain('w-[148px] shrink-0');
     expect(header).toContain('max-w-[400px]');
     // The search field is for desktop; ⌘K leaves the key alone where it does not show.
