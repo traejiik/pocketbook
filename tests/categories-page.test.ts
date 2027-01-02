@@ -109,10 +109,10 @@ it('Add makes a category of the open type, or an expense category', () => {
 describe('the highlights', () => {
   const shopping = ['2026-09', '2026-10', '2026-11'].map((m) => did('Groceries', m, [20_000, 20_000, 20_000], 3))
 
-  it('say what is used most, with dots up to 36', () => {
+  it('say what is used most, with dots up to 30', () => {
     const html = highlights([did('Groceries', '2026-12', 5, 120)], '2026-12-15')
     expect(words(html)).toContain('|Most Used|G|Groceries|120 times|')
-    expect(html.match(/data-dot/g)).toHaveLength(36)
+    expect(html.match(/data-dot/g)).toHaveLength(30)
   })
 
   it.each([
