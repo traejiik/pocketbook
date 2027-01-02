@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useOptimistic, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { Plus, RepeatIcon } from 'lucide-react'
-import { toast } from 'sonner'
 import { useFabContext } from '@/components/providers/fab-context'
 import { AllRulesSheet } from '@/components/recurring/AllRulesSheet'
 import { ArchivedRules } from '@/components/recurring/ArchivedRules'
@@ -100,9 +99,9 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
       setChosen(category.id)
       try {
         const result = await setSubscriptionsCategory(category.id)
-        if ('error' in result) toast.error(result.error)
+        if ('error' in result) notify.error(result.error)
       } catch {
-        toast.error('Could not save the category. Try again.')
+        notify.error('Could not save the category. Try again.')
       }
     })
   }
@@ -113,7 +112,7 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
       notify.success(`Archived ${rule.name}`)
       closeSheet(rule.id)
     } catch {
-      toast.error('Could not archive the rule')
+      notify.error('Could not archive the rule')
     }
   }
 
@@ -121,13 +120,13 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
     try {
       const result = await deleteRecurringRule(rule.id)
       if ('error' in result) {
-        toast.error(result.error)
+        notify.error(result.error)
         return
       }
       notify.success(`Deleted ${rule.name}`)
       closeSheet(rule.id)
     } catch {
-      toast.error('Could not delete the rule')
+      notify.error('Could not delete the rule')
     }
   }
 
@@ -135,10 +134,10 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
     startTransition(async () => {
       try {
         const result = await unarchiveRecurringRule(rule.id)
-        if ('error' in result) toast.error(result.error)
+        if ('error' in result) notify.error(result.error)
         else notify.success(`Restored ${rule.name}`)
       } catch {
-        toast.error('Could not restore the rule')
+        notify.error('Could not restore the rule')
       }
     })
   }

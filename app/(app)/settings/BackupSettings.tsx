@@ -21,7 +21,7 @@ export function BackupSettings({ status, nextRun, dim }: { status: BackupStatus 
       const result = await runBackupNow()
       if (result.status === 'success') notify.success('Backed up and verified')
       else if (result.status === 'already-running') notify.error('A backup is already running.')
-      else notify.error(`Backup failed: ${result.error}`)
+      else notify.error('Backup failed', { detail: 'The reason is under Backups, in Settings.' })
     } catch {
       notify.error('Could not back up. Try again.')
     }

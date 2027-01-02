@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { Archive, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { AmountField } from '@/components/finance/AmountField'
 import { CategoryPills } from '@/components/finance/CategoryPills'
 import { KindStrip } from '@/components/finance/KindStrip'
@@ -275,7 +274,7 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
     startTransition(async () => {
       const result = await upsertRecurringRule(input)
       if ('error' in result) {
-        toast.error(result.error)
+        notify.error(result.error)
         return
       }
       if (result.backfilledCount && result.backfilledFrom && result.backfilledTo) {

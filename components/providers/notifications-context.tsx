@@ -1,116 +1,85 @@
 'use client';
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
-import { CheckCircle2, CalendarDays, type LucideIcon } from 'lucide-react';
-import { registerNotificationPusher } from '@/lib/ui-notify';
-
-export interface AppNotification {
-  id: string;
-  icon: LucideIcon;
-  msg: string;
-  time: string;
-  unread: boolean;
-}
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { add, mark, removeAll, saved, startList, sync, toMark, type BellList } from '@/lib/bell/list';
+import { FRESH_LIMIT, type BellData, type NewNotice } from '@/lib/bell/types';
+import { todayIso } from '@/lib/format';
+import { registerBell } from '@/lib/ui-notify';
+import { markNotices, saveNotice } from '@/server-actions/bell';
 
 interface NotificationsValue {
-  items: AppNotification[];
-  hasUnread: boolean;
-  markAllRead: () => void;
-  push: (msg: string, icon?: LucideIcon) => void;
+  list: BellList;
+  /** Payments due in the next 7 days: a live line, never saved. */
+  dueCount: number;
+  dueSeen: boolean;
+  hasNew: boolean;
+  /** Everything on screen has been seen. */
+  markShown: () => void;
 }
 
 const NotificationsContext = createContext<NotificationsValue | null>(null);
 
-let counter = 0;
+// The line about payments due comes back as new on a new day, or when the number changes.
+const DUE_SEEN_KEY = 'pb-renewals-dismissed';
 
-// Persists only the *dismissed* state of the recurring renewals signal — the
-// one notification that gets reseeded every load. The token is day + count, so
-// a new day or a changed renewal count resurfaces it as unread.
-const DISMISS_KEY = 'pb-renewals-dismissed';
-
-function renewalsToken(count: number): string | null {
-  if (count <= 0) return null;
-  const d = new Date();
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}:${count}`;
-}
-
-// Session-local activity log: a seeded "renewals due" signal plus anything
-// toasts prepend. Only the renewals seed's read state is persisted (localStorage);
-// the rest mirrors the v5 prototype's ephemeral bell.
-export function NotificationsProvider({
-  children,
-  renewalsCount = 0,
-}: {
+/**
+ * Holds what the bell shows. Every change is made here first and sent after. A write that
+ * fails says nothing: a message about a message that was not saved would only repeat itself.
+ */
+export function NotificationsProvider({ bell, dueCount, children }: {
+  bell: BellData;
+  dueCount: number;
   children: ReactNode;
-  renewalsCount?: number;
 }) {
-  const token = renewalsToken(renewalsCount);
+  const [list, setList] = useState(() => startList(bell));
+  const [loaded, setLoaded] = useState(bell);
+  if (loaded !== bell) {
+    setLoaded(bell);
+    setList(sync(list, bell));
+  }
 
-  const [items, setItems] = useState<AppNotification[]>(() =>
-    renewalsCount > 0
-      ? [
-          {
-            id: 'seed-renewals',
-            icon: CalendarDays,
-            msg: `${renewalsCount} renewal${renewalsCount === 1 ? '' : 's'} due in the next 7 days`,
-            time: 'Today',
-            unread: true,
-          },
-        ]
-      : [],
-  );
-
-  // After hydration, honour a prior dismissal of the current renewals signal.
+  const [dueSeen, setDueSeen] = useState(false);
+  const dueToken = `${todayIso()}:${dueCount}`;
   useEffect(() => {
-    if (!token) return;
     try {
-      if (localStorage.getItem(DISMISS_KEY) === token) {
-        setItems((ns) =>
-          ns.map((n) => (n.id === 'seed-renewals' ? { ...n, unread: false } : n)),
-        );
-      }
+      setDueSeen(localStorage.getItem(DUE_SEEN_KEY) === dueToken);
     } catch {
-      // localStorage unavailable (private mode / SSR) — fall back to session-only.
+      // No localStorage (private mode): new again after a reload.
     }
-  }, [token]);
+  }, [dueToken]);
 
-  const markAllRead = useCallback(() => {
-    setItems((ns) => ns.map((n) => (n.unread ? { ...n, unread: false } : n)));
-    if (token) {
-      try {
-        localStorage.setItem(DISMISS_KEY, token);
-      } catch {
-        // best-effort persistence only.
-      }
-    }
-  }, [token]);
-
-  const push = useCallback((msg: string, icon: LucideIcon = CheckCircle2) => {
-    counter += 1;
-    setItems((ns) =>
-      [{ id: `n-${counter}`, icon, msg, time: 'Just now', unread: false }, ...ns].slice(0, 12),
-    );
+  const push = useCallback((notice: NewNotice) => {
+    setList((current) => add(current, notice, new Date().toISOString()));
+    saveNotice(notice)
+      .then((result) => { if ('ok' in result) setList((current) => saved(current, [notice.id])); })
+      .catch(() => {});
   }, []);
 
-  // Let toasts fired anywhere (the notify helper) prepend to the bell log.
   useEffect(() => {
-    registerNotificationPusher(push);
-    return () => registerNotificationPusher(null);
+    registerBell({ push, clear: () => setList(removeAll) });
+    return () => registerBell(null);
   }, [push]);
 
-  const hasUnread = items.some((n) => n.unread);
+  const markShown = useCallback(() => {
+    const ids = toMark(list, list.items.map((item) => item.id), true);
+    setList((current) => mark(current, ids, true));
+    for (let from = 0; from < ids.length; from += FRESH_LIMIT) {
+      const some = ids.slice(from, from + FRESH_LIMIT);
+      markNotices(some, true).then(() => setList((current) => saved(current, some))).catch(() => {});
+    }
+    setDueSeen(true);
+    try {
+      localStorage.setItem(DUE_SEEN_KEY, dueToken);
+    } catch {
+      // As above.
+    }
+  }, [list, dueToken]);
+
+  const hasNew = list.items.some((item) => !item.read) || (dueCount > 0 && !dueSeen);
 
   const value = useMemo<NotificationsValue>(
-    () => ({ items, hasUnread, markAllRead, push }),
-    [items, hasUnread, markAllRead, push],
+    () => ({ list, dueCount, dueSeen, hasNew, markShown }),
+    [list, dueCount, dueSeen, hasNew, markShown],
   );
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

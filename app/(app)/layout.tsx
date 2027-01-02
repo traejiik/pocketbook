@@ -5,6 +5,7 @@ import { AppShell } from '@/components/shell/AppShell';
 import { TransactionSheetProvider } from '@/components/providers/sheet-context';
 import { NotificationsProvider } from '@/components/providers/notifications-context';
 import { getAnchorCurrency, getAnchorRates } from '@/lib/fx';
+import { getBell } from '@/lib/bell/read';
 import { getPotBalances, getRecentTransactions, getUpcomingRenewals } from '@/lib/aggregations';
 import { DRAW_ONCE_SCRIPT } from '@/lib/draw-once';
 import { civilTodayUtc } from '@/lib/format';
@@ -22,7 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await auth();
   if (!session?.user?.id) redirect('/login');
 
-  const [renewalsSoon, categories, recurringRules, rates, pots, resolverContext, recent, anchorCurrency, settings] = await Promise.all([
+  const [renewalsSoon, categories, recurringRules, rates, pots, resolverContext, recent, anchorCurrency, settings, bell] = await Promise.all([
     getUpcomingRenewals(7),
     prisma.category.findMany({ orderBy: { name: 'asc' } }),
     prisma.recurringRule.findMany({ where: { archived: false }, orderBy: { name: 'asc' } }),
@@ -32,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getRecentTransactions(SHORTCUTS),
     getAnchorCurrency(),
     prisma.appSettings.findUnique({ where: { id: 'singleton' }, select: { ollamaModel: true } }),
+    getBell(),
   ]);
   // The sheet resolves categories in the browser as you type (rule 4: no client fetch).
   const resolver = compactResolverContext(resolverContext);
@@ -83,7 +85,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <SessionProvider session={session}>
       {/* Before the page paints, so a repeat visit never starts a draw. */}
       <script dangerouslySetInnerHTML={{ __html: DRAW_ONCE_SCRIPT }} />
-      <NotificationsProvider renewalsCount={renewalsSoon.length}>
+      <NotificationsProvider bell={bell} dueCount={renewalsSoon.length}>
         <TransactionSheetProvider potBalances={potBalances} resolver={resolver}>
           <AppShell
             today={civilTodayUtc().toISOString().slice(0, 10)}

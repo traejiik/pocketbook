@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
 import { Label } from '@/components/ui/label'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
@@ -15,6 +14,7 @@ import { SWITCH_ON_GREY } from './AskCard'
 import type { ImportOutcome } from './CsvImportRow'
 import { ImportReviewSheet } from './ImportReviewSheet'
 import { useImportReview } from './useImportReview'
+import { notify } from '@/lib/ui-notify'
 
 interface Props {
   open: boolean
@@ -64,7 +64,7 @@ export function RecurringImportReview({ open, onOpenChange, filename, rows, cate
         ...ruleByLine.get(line)!, categoryId: choices[line].categoryId, backfill, backfillMonths: months,
       })))
       if ('error' in result) return result
-      if (result.backfilled > 0) toast.success(`Logged ${plural(result.backfilled, 'past charge')}.`)
+      if (result.backfilled > 0) notify.success(`Logged ${plural(result.backfilled, 'past charge')}.`)
       onImported(result)
       return null
     },

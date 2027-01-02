@@ -9,7 +9,7 @@ import { ActionRow, InfoRow, LinkRow, SettingsCard } from '@/components/settings
 import { QuestionCard } from '@/components/ui/question-panel';
 import { downloadCsv } from '@/lib/download-csv';
 import type { BackupStatus } from '@/lib/operations/backup';
-import { notify } from '@/lib/ui-notify';
+import { clearBell, notify } from '@/lib/ui-notify';
 import { exportRecurringCsv } from '@/server-actions/export';
 import { previewTransactionImport, previewRecurringImport, type TransactionImportPreview, type RecurringImportPreview } from '@/server-actions/import';
 import { clearAllData } from '@/server-actions/settings';
@@ -42,6 +42,7 @@ export function DataSettings({ backupStatus, nextBackupRun, dbSize, ruleCount }:
   const clear = () => startClear(async () => {
     try {
       await clearAllData();
+      clearBell();
       notify.success('All data cleared');
       setAsking(false);
       router.refresh();
