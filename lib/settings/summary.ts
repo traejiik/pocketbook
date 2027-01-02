@@ -6,8 +6,8 @@ import type { BackupStatus } from '@/lib/operations/backup'
 export type SummaryLine = { text: string; at?: string; time?: boolean }
 
 export function moneyLine({ anchor, fxAutoSync, lastSync }: { anchor: string; fxAutoSync: boolean; lastSync: string | null }): SummaryLine {
-  if (!fxAutoSync) return { text: `${anchor}, rate updates off` }
-  return lastSync ? { text: `${anchor}, rates updated`, at: lastSync } : { text: anchor }
+  if (!fxAutoSync) return { text: `${anchor} • rate updates off` }
+  return lastSync ? { text: `${anchor} • rates updated`, at: lastSync } : { text: anchor }
 }
 
 export const insightsLine = (perMonth: NotesPerMonth): SummaryLine => ({
@@ -17,11 +17,11 @@ export const insightsLine = (perMonth: NotesPerMonth): SummaryLine => ({
 export function notificationsLine({ enabled, events }: { enabled: boolean; events: Record<NotificationEventKey, boolean> }): SummaryLine {
   if (!enabled) return { text: 'Off' }
   const all = Object.values(events)
-  return { text: `Discord, ${all.filter(Boolean).length} of ${all.length} messages` }
+  return { text: `Discord • ${all.filter(Boolean).length} of ${all.length} messages` }
 }
 
 export function devicesLine(names: string[]): SummaryLine {
-  if (names.length === 0) return { text: 'Nothing connected' }
+  if (names.length === 0) return { text: 'No devices connected' }
   return { text: names.length === 1 ? names[0] : `${names[0]} and ${names.length - 1} more` }
 }
 

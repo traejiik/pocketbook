@@ -1,6 +1,9 @@
-/** How many days before a rule is due the menus start counting. */
-const DAYS = 3
+/** How many days ahead counts as soon: in the menus, the bell and on the Recurring page. */
+export const SOON_DAYS = 3
 const DAY_MS = 86_400_000
+
+/** One of the rules the menus' dot stands for. A late one is not: it says so itself. */
+export const isSoon = (daysAway: number): boolean => daysAway >= 0 && daysAway <= SOON_DAYS
 
 export interface Countdown {
   days: number
@@ -18,7 +21,7 @@ export interface Countdown {
 export function countdown(dueDays: string[], today: string): Countdown | null {
   const ahead = dueDays
     .map((day) => Math.round((Date.parse(day) - Date.parse(today)) / DAY_MS))
-    .filter((days) => days >= 0 && days <= DAYS)
+    .filter(isSoon)
   if (ahead.length === 0) return null
 
   const days = Math.min(...ahead)

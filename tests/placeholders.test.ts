@@ -31,10 +31,10 @@ describe('a page’s placeholder', () => {
     ['transactions', ['December', 'Net', 'Net Trend', '1 Dec', '31 Dec', 'All', 'Export CSV', 'Description', 'Amount', 'In HUF', 'Spending by category', 'All categories']],
     ['recurring', ['All', 'New rule', 'Net each month', 'Next up', 'Coming up', '7 days', 'Tue', '29', '5', 'Subscriptions', 'a month']],
     ['savings', ['Total saved', 'Jan', 'Dec', 'Add', 'Withdraw', 'History', 'Total savings', 'Total after', 'New pot']],
-    ['categories', ['Expenses', 'Income', 'Savings', 'Last 3 months', 'New expense category', 'Used most', 'Same every month']],
-    ['insights', ['Regenerate', 'llama3.1:8b', 'What to do', 'Next']],
-    ['settings', ['Money', 'Insights', 'Notifications', 'Devices', 'Data', 'Your money', 'Main currency', 'Exchange rates', 'Add a currency']],
-    ['profile', ['Money', 'Names', 'Your name', 'Sign-in page', 'Password', 'Update password']],
+    ['categories', ['Expenses', 'Income', 'Savings', 'Last 3 months', 'New expense category', 'Most Used', 'Unchanged Every Month']],
+    ['insights', ['Regenerate', 'llama3.1:8b', 'Recommended Actions', 'Next']],
+    ['settings', ['Wallet', 'Insights', 'Notifications', 'Devices', 'Data', 'Wallet', 'Main currency', 'Exchange rates', 'Add a currency']],
+    ['profile', ['Wallet', 'Identity', 'Display Name', 'Sign-in page', 'Password', 'Update password']],
   ] as const)('%s has its real names', (id, names) => {
     expect(texts(html(id))).toEqual(expect.arrayContaining([...names]))
   })
@@ -57,7 +57,7 @@ describe('a page’s placeholder', () => {
     expect(phone('/settings/money')).toContain('max-md:hidden')
     expect(phone('/settings/profile', 'profile')).toContain('max-md:hidden')
     // A section without a shape of its own never shows Money's rows.
-    expect(texts(html('settings', { path: '/settings/data' }))).not.toContain('Your money')
+    expect(texts(html('settings', { path: '/settings/data' }))).not.toContain('Main currency')
   })
 
   it.each(IDS)('%s can be neither read nor used, and makes nothing up', (id) => {

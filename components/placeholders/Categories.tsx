@@ -42,22 +42,22 @@ export function CategoriesPlaceholder() {
       </div>
 
       <ul className="mt-2.5 grid gap-2.5 md:mt-3 md:gap-3 md:grid-cols-2 md:max-wide:[&>li:last-child]:col-span-2 wide:grid-cols-3">
-        <Highlight title="Used most">
+        <Highlight title="Most Used">
           <Entry i={0} />
           <span className="flex w-[136px] shrink-0 flex-row-reverse flex-wrap-reverse content-start gap-1">
-            {Array.from({ length: 24 }, (_, i) => <Skeleton key={i} className="size-2.5 rounded-full" />)}
+            {Array.from({ length: 14 }, (_, i) => <Skeleton key={i} className="size-4 rounded-full" />)}
           </span>
         </Highlight>
         {/* This one says "More" or "Less", so its name is not known yet. */}
         <Highlight>
           <Entry i={1} />
-          <span className="flex shrink-0 items-end gap-1.5">
-            {[28, 56].map((h) => (
-              <span key={h} className="w-10"><Skeleton className="mb-1.5 rounded-[10px]" style={{ height: h }} /><Line h={16} w={28} bar={9} className="justify-center" /></span>
+          <span className="grid w-[112px] shrink-0 gap-1.5 wide:w-[136px]">
+            {['60%', '100%'].map((width) => (
+              <span key={width} className="flex items-center gap-2"><Line h={16} w={32} bar={9} className="shrink-0" /><span className="min-w-0 flex-1"><Skeleton className="h-3.5 rounded-full" style={{ width }} /></span></span>
             ))}
           </span>
         </Highlight>
-        <Highlight title="Same every month"><Entry i={2} /><Entry i={3} /></Highlight>
+        <Highlight title="Unchanged Every Month"><Entry i={2} /><Entry i={3} /></Highlight>
       </ul>
     </div>
   )
@@ -83,9 +83,9 @@ function Closed({ title, icon, tone, swatches }: { title: string; icon: LucideIc
 
 function Highlight({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <li className="calm-card flex min-h-32 min-w-0 flex-col justify-between gap-3 p-5">
+    <li className="calm-card min-w-0 px-5 pt-[18px] pb-5">
       {title ? <h2 className="text-[13px] leading-4 font-medium">{title}</h2> : <Line h={16} w={156} />}
-      <div className="flex min-w-0 items-end justify-between gap-3">{children}</div>
+      <div className="mt-3 flex min-h-10 min-w-0 items-center justify-between gap-3">{children}</div>
     </li>
   )
 }

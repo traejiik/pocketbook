@@ -168,7 +168,7 @@ export function WebhookSettings({ initialSettings }: { initialSettings: Authenti
 
   return (
     <>
-      <SettingsCard title="Where it posts" dim={asking}>
+      <SettingsCard title="Connections" dim={asking}>
         <SettingsField
           id="discord-webhook"
           label="Webhook URL"
@@ -186,7 +186,7 @@ export function WebhookSettings({ initialSettings }: { initialSettings: Authenti
         />
       </SettingsCard>
 
-      <SettingsCard title="Who it’s from" dim={asking}>
+      <SettingsCard title="Sender" dim={asking}>
         <div className="grid gap-x-4 md:grid-cols-2">
           <SettingsField
             id="discord-username"

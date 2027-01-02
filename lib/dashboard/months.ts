@@ -8,8 +8,7 @@ export type DashboardMonth = {
   expense: number
   /** Deposits minus withdrawals, jars left out. */
   savings: number
-  /** The same for jars (savings categories left out of total savings). */
-  setAside: number
+  /** Jars (savings categories left out of total savings) are off it and in `incomeUsedPct`, and nowhere else here. */
   net: number
   incomeUsedPct: number
   /** At the month's end. Null when the starting balance has no exchange rate. */
@@ -35,20 +34,15 @@ export function isQuiet(m: DashboardMonth): boolean {
 }
 
 /** What each of the four figures means, next to the month's income. */
-export function monthChips(m: DashboardMonth, anchor: string): Record<'income' | 'expense' | 'savings' | 'net', string> {
+export function monthChips(m: DashboardMonth): Record<'income' | 'expense' | 'savings' | 'net', string> {
   if (isQuiet(m)) return { income: 'Nothing yet', expense: 'Nothing yet', savings: 'Nothing yet', net: 'Nothing yet' }
   const ofIncome = (v: number) => (m.income > 0 ? `${Math.round((v / m.income) * 100)}% of income` : 'No income yet')
-  // Jars come off Net without showing under Savings, so Net says so. Otherwise the four
-  // figures would not add up.
-  const jars = anchor === 'HUF' ? Math.round(m.setAside) : Math.round(m.setAside * 100) / 100
+  const over = m.income > 0 ? Math.round((-m.net / m.income) * 100) : 0
   return {
     income: m.income > 0 ? `${m.incomeUsedPct}% used` : 'No income yet',
     expense: ofIncome(m.expense),
-    savings: m.savings < 0 ? 'More taken out' : ofIncome(m.savings),
-    net: jars !== 0 ? `${fmtAnchor(Math.abs(jars), anchor)} ${jars > 0 ? 'into' : 'out of'} jars`
-      : m.net < 0 ? 'More out than in'
-      : m.income > 0 ? `${ofIncome(m.net)} left`
-      : 'No income yet',
+    savings: m.savings < 0 ? 'Withdrawn' : ofIncome(m.savings),
+    net: over > 0 ? `${over}% over income` : m.income > 0 ? `${ofIncome(m.net)} left` : 'No income yet',
   }
 }
 

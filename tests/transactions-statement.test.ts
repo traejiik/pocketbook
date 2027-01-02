@@ -24,7 +24,7 @@ const plain = (html: string) => html.replace(/[\u00a0\u202f]/g, ' ')
 
 function top(over: Partial<Parameters<typeof StatementTop>[0]> = {}) {
   const props: Parameters<typeof StatementTop>[0] = {
-    monthName: 'December', monthKey: '2026-12', isCurrentMonth: true, onPrev: noop, onNext: noop,
+    monthName: 'December', monthKey: '2026-12', lastMonth: '2026-12', onMonth: noop,
     heading: { label: 'Net', trend: 'Net Trend' }, total: 298393, missing: 0, count: 27, savings: false,
     steps: [800000, -10500, 298393], length: 31, anchor: 'HUF', ...over,
   }
@@ -73,7 +73,7 @@ describe('StatementTop', () => {
   it('cannot go past the current month', () => {
     const next = (html: string) => html.slice(html.lastIndexOf('<button', html.indexOf('aria-label="Next month"')))
     expect(next(top())).toMatch(/^<button[^>]*disabled=""/)
-    expect(next(top({ isCurrentMonth: false }))).not.toMatch(/^<button[^>]*disabled=""/)
+    expect(next(top({ lastMonth: '2027-01' }))).not.toMatch(/^<button[^>]*disabled=""/)
   })
 })
 

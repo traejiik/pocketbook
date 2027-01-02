@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
 import { Plus } from 'lucide-react'
 import { RuleRing } from '@/components/recurring/RuleRing'
+import { SoonDot } from '@/components/recurring/SoonDot'
+import { isSoon } from '@/lib/recurring/countdown'
 import { dueRing, type OverviewRule } from '@/lib/recurring/overview'
 import { amountText, amountTone, convertedText, planText, rhythmText, ruleLabel } from '@/lib/recurring/rule-text'
 import type { TileFit } from '@/lib/recurring/tiles'
@@ -32,7 +34,7 @@ export function SingleTile({ rule, first, fits, anchor, onOpen }: {
           {ring.unit && <span className="text-[11px] leading-3 text-muted-foreground">{ring.unit}</span>}
         </RuleRing>
         <span className="block w-full min-w-0">
-          <span className="block truncate text-[13.5px] leading-5 font-medium">{rule.name}</span>
+          <span className="flex items-center gap-1.5 text-[13.5px] leading-5 font-medium"><span className="truncate">{rule.name}</span>{isSoon(rule.daysAway) && <SoonDot />}</span>
           <span className={cn('tabular block text-[15px] leading-[22px] font-medium whitespace-nowrap', amountTone(rule))}>{amountText(rule)}</span>
           <span className={cn('tabular block truncate text-[12px] leading-[17px]', rule.value === null ? 'text-warning-ink' : 'text-muted-foreground')}>{note}</span>
         </span>
@@ -61,7 +63,7 @@ export function PlanTile({ rule, index, fits, anchor, today, onOpen }: {
     <li className={cn(SPAN, 'col-span-2')} style={span(fits.wide.planWidths[index], fits.tablet.planWidths[index])}>
       <button type="button" aria-label={ruleLabel(rule, anchor)} onClick={() => onOpen(rule)} className={cn(TILE, 'flex flex-col px-[18px] py-3.5 md:px-5 md:py-[17px]')}>
         <span className="flex w-full items-start justify-between gap-3 text-[13px] leading-5 font-medium">
-          <span className="truncate">{rule.name}</span>
+          <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{rule.name}</span>{isSoon(rule.daysAway) && <SoonDot />}</span>
           <span className="tabular shrink-0 text-right whitespace-nowrap">
             <span className={cn('block', amountTone(rule))}>{amountText(rule)}</span>
             {converted && <span className={cn('block text-[12px] leading-[15px] font-normal', rule.value === null ? 'text-warning-ink' : 'text-muted-foreground')}>{converted}</span>}

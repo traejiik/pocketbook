@@ -201,7 +201,7 @@ export async function setNotificationSwitch(
         username: config.username,
         avatarUrl: config.avatarUrl,
       })
-      if (!tested) return { ok: false as const, error: config.webhookUrl ? 'Send a test from Webhook and sender first.' : 'Connect a webhook first.' }
+      if (!tested) return { ok: false as const, error: config.webhookUrl ? 'Send a test from Webhook Configuration first.' : 'Connect a webhook first.' }
     }
     try {
       await writeNotificationConfig('enabled' in next

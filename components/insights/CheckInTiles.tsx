@@ -1,16 +1,20 @@
 'use client'
 
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Clock, Equal, FileText } from 'lucide-react'
 import { CategoryAvatar } from '@/components/finance/CategoryAvatar'
 import { initials } from '@/lib/colors'
 import { longDay, shortDay, tileOf, type InsightNote } from '@/lib/insights/view'
 import { cn } from '@/lib/utils'
 
-const TILE = 'flex h-[98px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[26px] px-1 text-center md:h-[84px] md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-left wide:gap-3.5 wide:px-5'
-const FACE = 'flex size-[34px]! shrink-0 items-center justify-center rounded-[11px] text-[13px] font-semibold md:size-[46px]! md:rounded-[14px]'
-const DAY = 'block truncate text-[13px] leading-[18px] font-semibold md:text-[15px] md:leading-[21px]'
-const LINE = 'tabular block truncate text-[11.5px] leading-4 tracking-[-0.02em] text-muted-foreground md:text-[13px] md:leading-[18px] wide:tracking-normal'
+const TILE = 'flex h-[72px] w-full min-w-0 items-center gap-3 rounded-[26px] px-4 text-left wide:gap-2.5 wide:px-3'
+const FACE = 'flex size-10! shrink-0 items-center justify-center rounded-[13px] text-[13px] font-semibold'
+const DAY = 'block truncate text-[14.5px] leading-5 font-semibold'
+const LINE = 'tabular block truncate text-[13px] leading-[18px] tracking-[-0.02em] text-muted-foreground'
+
+/** Where a tile stands below 1241px. In the list itself they are oldest first. */
+const PLACE = 'min-w-0 max-wide:order-(--place)'
+const place = (n: number) => ({ '--place': n }) as CSSProperties
 
 /** A month's check-ins, oldest first, and when the next one comes. */
 export function CheckInTiles({ month, notes, chosen, next, colors, onPick }: {
@@ -35,18 +39,19 @@ export function CheckInTiles({ month, notes, chosen, next, colors, onPick }: {
   }, [chosen, notes.length])
 
   return (
-    // Four share the row, or five from 1241px. More slide sideways.
+    // Newest first, one to a row on phones and two on tablets, as wide as a card. From 1241px
+    // one row, oldest first, each half as wide as a card, and more slide sideways.
     <ul
       ref={row}
       aria-label={`Check-ins in ${month}`}
-      className="-mx-5 mt-2.5 grid auto-cols-[minmax(calc((100%-24px)/4),1fr)] grid-flow-col gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:mt-3 md:auto-cols-[minmax(calc((100%-36px)/4),1fr)] wide:auto-cols-[minmax(calc((100%-48px)/5),1fr)] md:gap-3 md:px-0"
+      className="mt-2.5 grid gap-2.5 md:mt-3 md:grid-cols-2 md:gap-3 wide:auto-cols-[calc((100%-60px)/6)] wide:grid-flow-col wide:grid-cols-none wide:overflow-x-auto wide:[scrollbar-width:none]"
     >
-      {notes.map((note) => {
+      {notes.map((note, i) => {
         const tile = tileOf(note)
         const on = note.coversTo === chosen
         const color = tile.category && colors[tile.category.id]
         return (
-          <li key={note.coversTo} className="min-w-0">
+          <li key={note.coversTo} className={PLACE} style={place(notes.length - i)}>
             <button
               type="button"
               aria-pressed={on}
@@ -61,29 +66,44 @@ export function CheckInTiles({ month, notes, chosen, next, colors, onPick }: {
                     {tile.category ? initials(tile.category.name) : note.facts ? <Equal className="size-[18px]" /> : <FileText className="size-[18px]" />}
                   </Face>
                 )}
-              <span className="w-full min-w-0 md:w-auto">
-                <b className={DAY}>{tile.day}</b>
-                <small className={cn(LINE, 'wide:hidden')}>{tile.short}</small>
-                {/* A long name gives way, never its amount. */}
-                <small className={cn(LINE, 'max-wide:hidden', tile.category && 'flex gap-1')}>
-                  {tile.category ? <><span className="truncate">{tile.category.name}</span><span className="shrink-0">{tile.category.change}</span></> : tile.line}
-                </small>
+              <span className="min-w-0">
+                <Day day={note.coversTo} />
+                <Line long={tile.line} short={tile.short} />
               </span>
             </button>
           </li>
         )
       })}
       {next && (
-        <li className={cn(TILE, 'bg-card/45 text-muted-foreground')}>
+        <li className={cn(TILE, PLACE, 'bg-card/45 text-muted-foreground')} style={place(notes.length + 1)}>
           <Face className="bg-foreground/6"><Clock className="size-[18px]" /></Face>
-          <span className="w-full min-w-0 md:w-auto">
-            <b className={DAY}>{shortDay(next)}</b>
-            <small className={cn(LINE, 'wide:hidden')}>Next</small>
-            <small className={cn(LINE, 'max-wide:hidden')}>Next check-in</small>
+          <span className="min-w-0">
+            <Day day={next} />
+            <Line long="Next check-in" short="Next" />
           </span>
         </li>
       )}
     </ul>
+  )
+}
+
+/** The month in full where the longest one fits. */
+function Day({ day }: { day: string }) {
+  return (
+    <b className={DAY}>
+      <span className="wide:max-[1399px]:hidden">{longDay(day)}</span>
+      <span className="max-wide:hidden min-[1400px]:hidden">{shortDay(day)}</span>
+    </b>
+  )
+}
+
+/** A whole card's width has room for the category's name too. */
+function Line({ long, short }: { long: string; short: string }) {
+  return (
+    <small className={LINE}>
+      <span className="wide:hidden">{long}</span>
+      <span className="max-wide:hidden">{short}</span>
+    </small>
   )
 }
 

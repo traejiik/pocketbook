@@ -179,3 +179,16 @@ it('lists a whole group in the shared sheet', () => {
   expect(sheet).toContain('<SheetHeader title={group.title} description={`${group.rules.length} rules`} />')
   expect(sheet).toContain("side={bottom ? 'bottom' : 'right'}")
 })
+
+it('puts the menus’ dot beside each rule due within 3 days, and no other', () => {
+  const dots = (html: string) => html.match(/data-soon/g)?.length ?? 0
+  const due = (name: string, nextDue: string) => rule({ name, category: 'Transport', amount: 1_000, nextDue })
+  // Today is 29 December. One on the dial, one in a tile.
+  expect(dots(render([due('Bus', '2026-12-31'), due('Train', '2027-01-01'), due('Tram', '2027-01-02')]))).toBe(2)
+  // A late rule says so itself.
+  expect(dots(render([due('Bus', '2026-12-28'), due('Tram', '2027-01-02')]))).toBe(0)
+  // A rule in the group that is not showing marks its name in the switch.
+  const hidden = rule({ name: 'Holiday', category: 'Savings', kind: 'SAVINGS', amount: 1_000, nextDue: '2026-12-31' })
+  const html = render([due('Bus', '2026-12-29'), subscription('Music'), hidden])
+  expect(html).toMatch(/Savings<i[^>]*data-soon/)
+})

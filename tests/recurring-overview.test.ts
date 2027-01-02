@@ -127,6 +127,9 @@ describe('coming up', () => {
     expect(near).toMatchObject({ value: '3', unit: 'days', soon: true })
     expect(near.fill).toBeCloseTo(1 - 3 / 31)
     expect(dueRing(as(named('Travel insurance')))).toMatchObject({ value: '75', soon: false })
+    // The same 3 days as in the menus, so an amber number is one their dot stands for.
+    expect(dueRing(weekly('2027-01-01'))).toMatchObject({ value: '3', soon: true })
+    expect(dueRing(weekly('2027-01-02'))).toMatchObject({ value: '4', soon: false })
     expect(dueRing(weekly('2026-12-30'))).toMatchObject({ value: '1', unit: 'day' })
     expect(dueRing(weekly('2026-12-27'))).toMatchObject({ value: 'Late', fill: 1, soon: true })
   })

@@ -60,7 +60,7 @@ export function biggestOf(facts: InsightFacts, period: InsightPeriod): Biggest {
   }
   const share = shareOf(largest?.amount ?? value, value)
   return {
-    heading: `Biggest in ${name}`,
+    heading: `Largest transaction in ${name}`,
     name: largest?.description ?? 'All of it',
     amount: money(largest?.amount ?? value),
     share,
@@ -120,8 +120,8 @@ export function tileOf({ coversTo, facts }: Pick<InsightNote, 'coversTo' | 'fact
   day: string
   line: string
   short: string
-  /** Whose move it was, and by how much. */
-  category: { id: string; name: string; change: string } | null
+  /** Whose move it was. */
+  category: { id: string; name: string } | null
 } {
   const day = shortDay(coversTo)
   if (!facts) return { day, line: 'Note', short: 'Note', category: null }
@@ -130,7 +130,7 @@ export function tileOf({ coversTo, facts }: Pick<InsightNote, 'coversTo' | 'fact
   const change = fmtSigned(value - prevValue, facts.anchor)
   // A cut-off amount would read as another one.
   const short = change.length > 11 ? fmtCompact(value - prevValue, facts.anchor, { signed: true }) : change
-  return { day, line: `${name} ${change}`, short, category: { id, name, change } }
+  return { day, line: `${name} ${change}`, short, category: { id, name } }
 }
 
 export type MarkedText = { text: string; bold?: true; category?: string }[]

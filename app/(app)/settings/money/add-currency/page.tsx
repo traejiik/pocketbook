@@ -1,9 +1,12 @@
 export const dynamic = 'force-dynamic'
 
-import { prisma } from '@/lib/prisma';
+import { trackedCurrencies } from '@/lib/fx-path';
+import { currenciesToOffer } from '@/lib/settings/currencies';
+import { loadRates } from '@/lib/settings/rates';
 import { AddCurrency } from '../AddCurrency';
 
 export default async function AddCurrencyPage() {
-  const settings = await prisma.appSettings.findUnique({ where: { id: 'singleton' }, select: { fxAutoSync: true } });
-  return <AddCurrency fxAutoSync={settings?.fxAutoSync ?? true} />;
+  const { anchor, rows, fxAutoSync } = await loadRates();
+  const inUse = [anchor, ...trackedCurrencies(rows, anchor).map((c) => c.code)];
+  return <AddCurrency fxAutoSync={fxAutoSync} common={currenciesToOffer(inUse)} />;
 }

@@ -10,7 +10,7 @@ import { backupHealth, fileSize, laterAttempt } from '@/lib/settings/backup'
 import { notify } from '@/lib/ui-notify'
 import { runBackupNow } from '@/server-actions/backups'
 
-export function BackupSettings({ status, nextRun, dim }: { status: BackupStatus | null; nextRun: string; dim?: boolean }) {
+export function BackupSettings({ status, nextRun, dbSize, dim }: { status: BackupStatus | null; nextRun: string; dbSize: string; dim?: boolean }) {
   const [pending, startTransition] = useTransition()
   const router = useRouter()
   const health = pending ? 'Running' : backupHealth(status)
@@ -47,9 +47,10 @@ export function BackupSettings({ status, nextRun, dim }: { status: BackupStatus 
       />
       {health === 'Failed' && status?.error && <CardNote className="text-destructive [overflow-wrap:anywhere]">{status.error}</CardNote>}
       {attempt && <InfoRow label="Last attempt" value={<When iso={attempt} capital />} />}
-      <InfoRow label="Next one" value={<When iso={nextRun} capital />} />
+      <InfoRow label="Next scheduled backup" value={<When iso={nextRun} capital />} />
       {status?.kept !== undefined && <InfoRow label="Kept" value={`${status.kept} backup${status.kept === 1 ? '' : 's'}`} />}
       {status?.filename && <InfoRow label="File" sub={status.filename} value={status.sizeBytes === undefined ? '' : fileSize(status.sizeBytes)} />}
+      <InfoRow label="Database size" value={dbSize} />
     </SettingsCard>
   )
 }

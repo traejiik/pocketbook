@@ -83,13 +83,13 @@ Opened by type, with what stands out underneath: used most, furthest from usual,
 
 ### Insights
 
-What moved, what was behind it, and what to do, with the figures drawn beside the words.
+The biggest mover, what was behind it, and recommended actions, with the figures drawn beside the words.
 
 ![Insights](docs/screenshots/insights.png)
 
 ### Settings
 
-Money, insights, messages, devices and backups, each on a page of its own.
+Wallet, insights, messages, devices and backups, each on a page of its own.
 
 ![Settings](docs/screenshots/settings.png)
 

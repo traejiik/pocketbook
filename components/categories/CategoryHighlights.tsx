@@ -7,9 +7,9 @@ import { monthName } from '@/lib/dashboard/months'
 import { fmtAnchor, fmtSigned } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-/** More dots than this do not fit. The number beside them is always exact. */
-const MOST_DOTS = 36
-const TALLEST = 56
+/** What fits beside an entry, in two rows of large dots or three of small ones. The number is always exact. */
+const LARGE_DOTS = 14
+const MOST_DOTS = 30
 
 function when({ month, parts }: CheckPoint): string {
   return parts === 3 ? `in ${monthName(month)}` : `by ${parts * 10} ${monthName(month)}`
@@ -29,11 +29,11 @@ export function CategoryHighlights({ highlights: { used, unusual, steady }, anch
       )}
     >
       {used && (
-        <Card title="Used most">
+        <Card title="Most Used">
           <Entry category={used.category}>{used.count} times</Entry>
-          <span aria-hidden="true" className="flex w-[136px] shrink-0 flex-row-reverse flex-wrap-reverse content-start gap-1">
+          <span aria-hidden="true" className="flex max-w-[136px] shrink-0 flex-row-reverse flex-wrap-reverse content-start gap-1">
             {Array.from({ length: Math.min(used.count, MOST_DOTS) }, (_, i) => (
-              <i key={i} data-dot className="size-2.5 rounded-full" style={{ background: used.category.color }} />
+              <i key={i} data-dot className={cn('rounded-full', used.count > LARGE_DOTS ? 'size-2.5' : 'size-4')} style={{ background: used.category.color }} />
             ))}
           </span>
         </Card>
@@ -41,21 +41,23 @@ export function CategoryHighlights({ highlights: { used, unusual, steady }, anch
       {unusual && (
         <Card title={`${unusual.now > unusual.usual ? 'More' : 'Less'} than usual ${when(unusual.point)}`}>
           <Entry category={unusual.category}>{fmtSigned(unusual.now - unusual.usual, anchor)}</Entry>
-          <span role="img" aria-label={`Usually ${fmtAnchor(unusual.usual, anchor)}, this time ${fmtAnchor(unusual.now, anchor)}`} className="flex shrink-0 items-end gap-1.5">
+          <span role="img" aria-label={`Usually ${fmtAnchor(unusual.usual, anchor)}, this time ${fmtAnchor(unusual.now, anchor)}`} className="grid w-[112px] shrink-0 gap-1.5 wide:w-[136px]">
             {[['Usual', unusual.usual], [monthName(unusual.point.month).slice(0, 3), unusual.now]].map(([label, amount], i) => (
-              <span key={label} className="w-10 text-center text-[12.5px] leading-4 text-muted-foreground">
-                <i
-                  className={cn('mb-1.5 block rounded-[10px]', i === 0 && 'opacity-35')}
-                  style={{ background: unusual.category.color, height: Math.max(3, (Number(amount) / Math.max(unusual.usual, unusual.now)) * TALLEST) }}
-                />
-                {label}
+              <span key={label} className="flex items-center gap-2 text-[12.5px] leading-4 text-muted-foreground">
+                <span className="w-8 shrink-0">{label}</span>
+                <span className="min-w-0 flex-1">
+                  <i
+                    className={cn('block h-3.5 min-w-3.5 rounded-full', i === 0 && 'opacity-35')}
+                    style={{ background: unusual.category.color, width: `${(Number(amount) / Math.max(unusual.usual, unusual.now)) * 100}%` }}
+                  />
+                </span>
               </span>
             ))}
           </span>
         </Card>
       )}
       {steady.length > 0 && (
-        <Card title="Same every month">
+        <Card title="Unchanged Every Month">
           {steady.map((s) => <Entry key={s.category.id} category={s.category}>{s.exact ? '' : '≈ '}{fmtAnchor(s.each, anchor)}</Entry>)}
         </Card>
       )}
@@ -65,9 +67,9 @@ export function CategoryHighlights({ highlights: { used, unusual, steady }, anch
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <li className="calm-card flex min-h-32 min-w-0 flex-col justify-between gap-3 p-5">
+    <li className="calm-card min-w-0 px-5 pt-[18px] pb-5">
       <h2 className="text-[13px] leading-4 font-medium">{title}</h2>
-      <div className="flex min-w-0 items-end justify-between gap-3">{children}</div>
+      <div className="mt-3 flex min-h-10 min-w-0 items-center justify-between gap-3">{children}</div>
     </li>
   )
 }

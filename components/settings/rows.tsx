@@ -60,11 +60,11 @@ export function LinkRow({ href, label, sub, value }: { href: string; label: stri
   )
 }
 
-export function InfoRow({ label, sub, value, tone }: { label: string; sub?: ReactNode; value: ReactNode; tone?: 'danger' }) {
+export function InfoRow({ label, sub, value, tone }: { label: string; sub?: ReactNode; value: ReactNode; tone?: 'success' | 'danger' }) {
   return (
     <div data-row className={SETTINGS_ROW}>
       <RowText label={label} sub={sub} />
-      <span className={cn(VALUE, tone === 'danger' && 'text-destructive')}>{value}</span>
+      <span className={cn(VALUE, tone === 'danger' && 'text-destructive', tone === 'success' && 'text-success')}>{value}</span>
     </div>
   )
 }

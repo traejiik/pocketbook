@@ -9,7 +9,7 @@ const source = (file: string) => readFileSync(path.join(process.cwd(), file), 'u
 
 describe('settings sections', () => {
   test('every section has a route', () => {
-    expect(SETTINGS_SECTIONS.map((s) => s.label)).toEqual(['Profile', 'Money', 'Insights', 'Notifications', 'Devices', 'Data']);
+    expect(SETTINGS_SECTIONS.map((s) => s.label)).toEqual(['Profile', 'Wallet', 'Insights', 'Notifications', 'Devices', 'Data']);
     for (const section of SETTINGS_SECTIONS) {
       const page = path.join(process.cwd(), 'app/(app)/settings', section.id, 'page.tsx');
       expect(existsSync(page), section.id).toBe(true);
@@ -18,7 +18,7 @@ describe('settings sections', () => {
 
   test.each([
     ['/settings', null, 'Settings', null, false],
-    ['/settings/money', 'money', 'Money', '/settings', false],
+    ['/settings/money', 'money', 'Wallet', '/settings', false],
     ['/settings/money/rates/EUR', 'money', 'EUR', '/settings/money', true],
     ['/settings/money/main-currency', 'money', 'Main currency', '/settings/money', true],
     ['/settings/money/subscriptions', 'money', 'Subscriptions', '/settings/money', true],

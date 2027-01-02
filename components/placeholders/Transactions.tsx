@@ -29,7 +29,7 @@ export function TransactionsPlaceholder({ today, anchor }: { today: string; anch
         <div className="mx-auto grid max-w-[1320px] grid-cols-[auto_minmax(0,1fr)] gap-x-6 px-5 pt-2 pb-[54px] md:grid-cols-[290px_auto_minmax(0,1fr)] md:gap-x-7 md:px-7 md:pt-5 md:pb-8 wide:grid-cols-[400px_auto_minmax(0,1fr)] wide:gap-x-14">
           <div className="col-span-2 mb-[18px] flex items-center justify-between md:col-span-1 md:row-span-3 md:row-start-2 md:mb-0 md:gap-2 wide:gap-3.5">
             <span className={cn(MONTH_BUTTON, 'md:max-wide:size-8')}><ChevronLeft className="size-5" /></span>
-            <h2 className="truncate text-[24px] font-medium leading-[1.1] tracking-[-0.045em] md:text-[26px] wide:text-[34px]">{name}</h2>
+            <h2 className="min-w-0 text-[24px] font-medium leading-[1.1] tracking-[-0.045em] wide:text-[34px]"><span className="block truncate px-1.5 py-1 wide:px-2.5">{name}</span></h2>
             <span className={cn(MONTH_BUTTON, 'opacity-35 md:max-wide:size-8')}><ChevronRight className="size-5" /></span>
           </div>
           <div className={cn(DETAIL, 'col-start-1 row-start-2 md:col-start-2 wide:min-w-[216px]')}>Net</div>

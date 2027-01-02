@@ -422,7 +422,7 @@ describe('notification settings actions', () => {
       await expect(setNotificationSwitch({ enabled: true })).resolves.toEqual({ ok: false, error: 'Connect a webhook first.' })
       expect((await storedConfig()).status).toBe('missing')
       await writeNotificationConfig({ ...verifiedConfig(), enabled: false, verification: null })
-      await expect(setNotificationSwitch({ enabled: true })).resolves.toEqual({ ok: false, error: 'Send a test from Webhook and sender first.' })
+      await expect(setNotificationSwitch({ enabled: true })).resolves.toEqual({ ok: false, error: 'Send a test from Webhook Configuration first.' })
       expect((await storedConfig()).config.enabled).toBe(false)
     })
 

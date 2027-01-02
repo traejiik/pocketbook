@@ -23,7 +23,7 @@ const words = (html: string) => text(html).replace(/<[^>]+>/g, '')
 const KEYS = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']
 function months(last: Partial<DashboardMonth> = {}): DashboardMonth[] {
   return KEYS.map((key) => ({
-    key, income: 940_000, expense: 491_607, savings: 150_000, setAside: 0, net: 298_393, incomeUsedPct: 68, rows: 27,
+    key, income: 940_000, expense: 491_607, savings: 150_000, net: 298_393, incomeUsedPct: 68, rows: 27,
     balance: 2_245_908, balanceNet: 298_393, unconvertible: 0,
     categories: [{ categoryId: 'rent', name: 'Rent', color: '#FF6B6B', value: 491_607 }],
     ...(key === '2026-12' ? last : {}),

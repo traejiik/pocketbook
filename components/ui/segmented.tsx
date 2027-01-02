@@ -1,12 +1,14 @@
 'use client'
 
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { PICKER_OFF, PICKER_ON, PICKER_OPTION, PICKER_TRACK } from '@/components/ui/picker'
 import { cn } from '@/lib/utils'
 
 interface SegmentedOption<T extends string | number> {
   label: string
   value: T
+  /** After the label. */
+  mark?: ReactNode
 }
 
 interface SegmentedProps<T extends string | number> {
@@ -108,7 +110,7 @@ export function Segmented<T extends string | number>({
               : PICKER_OFF,
           )}
         >
-          {o.label}
+          {o.mark ? <span className="inline-flex items-center gap-1.5">{o.label}{o.mark}</span> : o.label}
         </button>
       ))}
     </div>

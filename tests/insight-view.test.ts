@@ -88,7 +88,7 @@ describe('the figures', () => {
   it('shows the largest expense and its share', () => {
     const big = biggestOf(headline(70_000, 24_900, { description: 'MacBook instalment', amount: 38_000 }), ten)
     expect({ ...big, amount: plain(big.amount) }).toEqual({
-      heading: 'Biggest in Groceries', name: 'MacBook instalment', amount: '38 000 Ft', share: 54, of: '54% of Groceries', categoryId: 'g',
+      heading: 'Largest transaction in Groceries', name: 'MacBook instalment', amount: '38 000 Ft', share: 54, of: '54% of Groceries', categoryId: 'g',
     })
   })
   it('says so when a category has nothing in it now', () => {

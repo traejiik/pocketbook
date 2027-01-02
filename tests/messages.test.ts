@@ -80,7 +80,7 @@ const SAID: [string, string[]][] = [
   ['components/categories/CategoryForm.tsx', ["`${current?.name ?? 'Category'} not deleted`"]],
   ['app/(app)/settings/ProfileSettings.tsx', ["'Names saved'"]],
   ['app/(app)/settings/money/MainCurrency.tsx', ['`Main currency is now ${code}`', "'Main currency not changed'"]],
-  ['app/(app)/settings/money/AddCurrency.tsx', ['`${code} added`']],
+  ['app/(app)/settings/money/AddCurrency.tsx', ['`${wanted} added`']],
   ['app/(app)/settings/money/CurrencyRate.tsx', ['`${code} removed`', '`${code} not removed`', '`Rate for ${code} saved`', '`Rate for ${code} not saved`', '`${code} follows the daily rate`', '`${code} has today’s rate`']],
   ['app/(app)/settings/money/MoneySettings.tsx', ["'Rates updated'", "'Rates not updated'"]],
   ['app/(app)/settings/money/StartingBalance.tsx', ["'Starting balance saved'", "'Starting balance not saved'"]],

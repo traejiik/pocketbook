@@ -40,12 +40,12 @@ describe('Money', () => {
   })
 
   it('says how each rate is set, and what it is', () => {
-    expect(row(render(), 'GBP')).toContain('Set by hand')
+    expect(row(render(), 'GBP')).toContain('Set manually')
     expect(row(render(), 'EUR')).toMatch(/Updated <time/)
     expect(row(render(), 'EUR')).toContain('396.10 Ft')
     expect(row(render(), 'CHF')).toContain('No rate yet')
     expect(row(render({ fxAutoSync: false }), 'EUR')).toContain('Updates are off')
-    expect(row(render({ fxAutoSync: false }), 'GBP')).toContain('Set by hand')
+    expect(row(render({ fxAutoSync: false }), 'GBP')).toContain('Set manually')
   })
 
   it('shows the starting balance, a negative one with a real minus', () => {

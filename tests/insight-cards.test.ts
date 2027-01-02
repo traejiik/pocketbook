@@ -25,7 +25,7 @@ const count = (html: string, part: string) => html.split(part).length - 1
 describe('the cards', () => {
   it('say what moved, what was behind it, and what to do, in that order', () => {
     const headings = [...cards().matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map((m) => m[1])
-    expect(headings).toEqual(['What moved', 'Biggest in Groceries', 'What to do'])
+    expect(headings).toEqual(['Biggest Mover', 'Largest transaction in Groceries', 'Recommended Actions'])
     const quiet = cards({ facts: {
       ...facts, headline: null,
       quiet: { expense: 400_000, prevExpense: 410_000, biggest: { id: 'r', name: 'Rent', value: 210_000 } },
@@ -100,13 +100,18 @@ describe('the tiles', () => {
     expect(html).toContain('aria-label="Check-ins in December"')
     expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*aria-label="Check-in on 20 December, Groceries \+38 200 Ft"/)
     expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="Check-in on 10 December, note"/)
-    expect(html).not.toContain('Next check-in')
+    expect(html).not.toContain('>Next<')
   })
   it('say when the next one comes, which cannot be pressed', () => {
     const html = tiles('2026-12-31')
-    expect(html).toContain('31 Dec')
-    expect(html).toContain('Next check-in')
+    expect(html).toContain('>31 Dec<')
+    expect(html).toContain('>31 December<')
+    expect(html).toContain('>Next<')
     expect(count(html, '<button')).toBe(2)
+  })
+  it('stand newest first where they wrap, with the one to come last', () => {
+    const places = [...tiles('2026-12-31').matchAll(/<li[^>]*max-wide:order-\(--place\)[^>]*--place:(\d)/g)].map((m) => Number(m[1]))
+    expect(places).toEqual([2, 1, 3])
   })
   it('keep the letters of a category that is gone', () => {
     expect(tiles(null, {})).toContain('>G<')

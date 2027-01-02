@@ -176,6 +176,10 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
     expect(contrast(theme, text, 'notice-hover'), 'pointed at').toBeGreaterThanOrEqual(4.5);
   });
 
+  it('says Connected in a green that reads on a card', () => {
+    expect(contrast(theme, 'success', 'card')).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('a question on a toast reads on its quiet answer', () => {
     expect(contrast(theme, 'foreground', 'notice', 'question-button')).toBeGreaterThanOrEqual(4.5);
   });

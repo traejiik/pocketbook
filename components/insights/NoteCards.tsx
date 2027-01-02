@@ -59,7 +59,7 @@ export function NoteCards(props: Props) {
       className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-2.5 overflow-x-auto px-5 [scrollbar-width:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:mx-0 md:grid md:grid-cols-2 md:gap-3 md:overflow-visible md:rounded-[26px] md:px-0 md:focus-visible:outline-offset-2 wide:grid-cols-3"
     >
       <li className={cn(CARD, FIRST)}>
-        <h3 className={cn(HEADING, 'md:max-wide:col-span-2')}>{facts.headline ? 'What moved' : 'Nothing moved much'}</h3>
+        <h3 className={cn(HEADING, 'md:max-wide:col-span-2')}>{facts.headline ? 'Biggest Mover' : 'Nothing moved much'}</h3>
         <div
           role="img"
           aria-label={`${bars.label}, ${bars.from.short} ${bars.from.text}, ${bars.to.short} ${bars.to.text}`}
@@ -101,7 +101,7 @@ export function NoteCards(props: Props) {
       </li>
 
       <li className={cn('calm-card', CARD, 'max-md:grid-rows-[20px_212px_1fr_44px] md:max-wide:grid-rows-[20px_206px_1fr_44px] wide:grid-rows-[20px_276px_1fr_44px]')}>
-        <h3 className={HEADING}>What to do</h3>
+        <h3 className={HEADING}>Recommended Actions</h3>
         <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-3.5 wide:gap-[18px]">
           <AdvicePicture picture={advice.picture} color={advice.categoryId && colorOf(colors, advice.categoryId)} day={advice.day} />
           <strong key={coversTo} className="motion-text line-clamp-3 text-[30px] leading-[34px] font-semibold tracking-[-0.05em] text-balance [overflow-wrap:anywhere] md:text-[32px] md:leading-9 wide:text-[36px] wide:leading-10">{advice.title}</strong>

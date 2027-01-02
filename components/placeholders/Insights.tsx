@@ -8,8 +8,8 @@ import { cn } from '@/lib/utils'
 
 const CARD = 'grid w-[318px] shrink-0 snap-start gap-3.5 rounded-[26px] p-5 max-md:min-h-[496px] max-md:grid-rows-[20px_212px_1fr] md:w-auto md:gap-4 md:px-6 md:py-[22px] md:max-wide:min-h-[478px] md:max-wide:grid-rows-[20px_206px_1fr] wide:min-h-[564px] wide:grid-rows-[20px_276px_1fr]'
 const FIRST = 'bg-tile text-tile-foreground md:max-wide:col-span-2 md:max-wide:min-h-[300px] md:max-wide:grid-cols-2 md:max-wide:grid-rows-[20px_220px] md:max-wide:gap-x-9'
-const TILE = 'flex h-[98px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[26px] px-1 text-center md:h-[84px] md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-left wide:gap-3.5 wide:px-5'
-const FACE = 'flex size-[34px]! shrink-0 items-center justify-center rounded-[11px] md:size-[46px]! md:rounded-[14px]'
+const TILE = 'flex h-[72px] w-full min-w-0 items-center gap-3 rounded-[26px] px-4 text-left wide:gap-2.5 wide:px-3'
+const FACE = 'flex size-10! shrink-0 items-center justify-center rounded-[13px]'
 
 /** The month is a placeholder too: the page opens at the newest check-in, which early in a month is the last one's. */
 export function InsightsPlaceholder({ model }: { model: string }) {
@@ -55,7 +55,7 @@ export function InsightsPlaceholder({ model }: { model: string }) {
           <Text />
         </li>
         <li className={cn('calm-card', CARD, 'max-md:grid-rows-[20px_212px_1fr_44px] md:max-wide:grid-rows-[20px_206px_1fr_44px] wide:grid-rows-[20px_276px_1fr_44px]')}>
-          <h3 className="truncate text-sm leading-5 font-medium">What to do</h3>
+          <h3 className="truncate text-sm leading-5 font-medium">Recommended Actions</h3>
           <span className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-3.5 wide:gap-[18px]">
             <Skeleton className="rounded-[20px]" />
             <Line h={36} w={214} bar={24} />
@@ -64,19 +64,19 @@ export function InsightsPlaceholder({ model }: { model: string }) {
         </li>
       </ol>
 
-      <ul className="-mx-5 mt-2.5 grid auto-cols-[minmax(calc((100%-24px)/4),1fr)] grid-flow-col gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:mt-3 md:auto-cols-[minmax(calc((100%-36px)/4),1fr)] wide:auto-cols-[minmax(calc((100%-48px)/5),1fr)] md:gap-3 md:px-0">
+      <ul className="mt-2.5 grid gap-2.5 md:mt-3 md:grid-cols-2 md:gap-3 wide:auto-cols-[calc((100%-60px)/6)] wide:grid-flow-col wide:grid-cols-none wide:overflow-x-auto wide:[scrollbar-width:none]">
         {[0, 1].map((i) => (
           <li key={i} {...ROW} className={cn(TILE, 'bg-card')}>
             <Skeleton className={FACE} />
-            <span className="flex w-full min-w-0 flex-col max-md:items-center md:w-auto"><Line h={18} w={44} className="md:!h-[21px]" /><Line h={16} w={62} bar={9} className="md:!h-[18px]" /></span>
+            <span className="flex min-w-0 flex-col"><Line h={20} w={54} /><Line h={18} w={72} bar={10} /></span>
           </li>
         ))}
         <li {...ROW} className={cn(TILE, 'bg-card/45 text-muted-foreground')}>
           <span className={cn(FACE, 'bg-foreground/6')}><Clock className="size-[18px]" /></span>
-          <span className="flex w-full min-w-0 flex-col max-md:items-center md:w-auto">
-            <Line h={18} w={44} className="md:!h-[21px]" />
-            <small className="tabular block truncate text-[11.5px] leading-4 tracking-[-0.02em] text-muted-foreground md:text-[13px] md:leading-[18px] wide:tracking-normal">
-              Next<span className="max-wide:hidden"> check-in</span>
+          <span className="flex min-w-0 flex-col">
+            <Line h={20} w={54} />
+            <small className="block truncate text-[13px] leading-[18px] tracking-[-0.02em] text-muted-foreground">
+              Next<span className="wide:hidden"> check-in</span>
             </small>
           </span>
         </li>

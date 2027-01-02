@@ -57,7 +57,7 @@ const SWITCH = <Skeleton className="h-[30px] w-[52px] shrink-0 rounded-full" />
 function Money() {
   return (
     <>
-      <SettingsCard title="Your money">
+      <SettingsCard title="Wallet">
         <Row label="Main currency" sub="Every total uses it" value={<Line h={20} w={34} />} />
         <Row label="Starting balance" sub={<Line h={18} w={112} bar={10} />} value={<Line h={20} w={82} />} />
         <Row label="Subscriptions" sub="Grouped on Recurring" value={<Line h={20} w={92} />} />
@@ -75,9 +75,9 @@ function Money() {
 function Profile() {
   return (
     <>
-      <SettingsCard title="Names">
+      <SettingsCard title="Identity">
         <div className="grid gap-x-4 md:grid-cols-2">
-          <Field label="Your name"><Line h={20} w={72} /></Field>
+          <Field label="Display Name"><Line h={20} w={72} /></Field>
           <Field label="Instance name"><Line h={20} w={96} /></Field>
         </div>
         <SettingsButtons><Button disabled>Save names</Button></SettingsButtons>

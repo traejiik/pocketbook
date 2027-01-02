@@ -34,7 +34,10 @@ const button = (html: string, label: string) => html.match(new RegExp(`<button[^
 describe('the page', () => {
   it('opens on the newest check-in, with its text in the HTML', () => {
     const html = render()
-    expect(html).toContain('>December 2026</h2>')
+    const title = html.match(/<h2[^>]*aria-live.*?<\/h2>/)![0]
+    expect(title).toContain('>December 2026</span>')
+    // The whole name does not fit beside four buttons on a phone.
+    expect(title).toContain('>Dec 2026</span>')
     expect(html).toContain('First 2026-12-31.')
     expect(html).not.toContain('First 2026-12-20.')
     expect(html).toMatch(/aria-pressed="true"[^>]*aria-label="Check-in on 31 December/)
@@ -55,11 +58,11 @@ describe('the page', () => {
   })
 
   it('says when the next check-in comes, in the current month only', () => {
-    expect(render()).not.toContain('Next check-in')
+    expect(render()).not.toContain('>Next<')
     const html = render({ notes: [note('2027-01-10')], today: '2027-01-11' })
-    expect(html).toContain('Next check-in')
+    expect(html).toContain('>Next<')
     expect(html).toContain('20 Jan')
-    expect(render({ notes: [note('2027-01-10')], today: '2027-01-11', perMonth: 0 })).not.toContain('Next check-in')
+    expect(render({ notes: [note('2027-01-10')], today: '2027-01-11', perMonth: 0 })).not.toContain('>Next<')
   })
 
   it('offers to write the first note of a month without any', () => {

@@ -6,7 +6,7 @@ What each page does, and how the private insights and iOS Shortcuts work.
 
 One month at a time. The top is green, or orange when the balance is below zero, and holds the balance and a bar for each of the last six months. Tap a month and the four figures under it follow: income, expenses, net and savings. The cards below show what you spent it on, what is due next, recent activity, total saved and the newest insight.
 
-**The balance carries over.** Each month opens with what the months before it left, worked out from the ledger and never posted as a transaction, so editing an old month never leaves a stale balance. A starting balance in **Settings → Money** anchors it to what you held when you began. Any category can be left out of the balance, for transfers or money you will get back, without changing its net.
+**The balance carries over.** Each month opens with what the months before it left, worked out from the ledger and never posted as a transaction, so editing an old month never leaves a stale balance. A starting balance in **Settings → Wallet** anchors it to what you held when you began. Any category can be left out of the balance, for transfers or money you will get back, without changing its net.
 
 ## Transactions
 
@@ -30,7 +30,7 @@ Expenses, Income and Savings open like drawers, each with its last three months 
 
 ## Insights
 
-Each note is three cards: what moved, what was behind it, and what to do, with the figures drawn beside the words. Every note is compared with the same days of the month before. Get up to four a month, step back through earlier ones, or write one now and watch it arrive.
+Each note is three cards: the biggest mover, the largest transaction behind it, and recommended actions, with the figures drawn beside the words. Every note is compared with the same days of the month before. Get up to four a month, step back through earlier ones, or write one now and watch it arrive.
 
 Pocketbook connects to an **existing** Ollama instance — it does not run Ollama itself. Point `PB_OLLAMA_BASE_URL` at your container or machine; Docker passes it into the app as `OLLAMA_BASE_URL`. It is read on the first start; to change it later, see [Configuration](configuration.md#the-ollama-address).
 

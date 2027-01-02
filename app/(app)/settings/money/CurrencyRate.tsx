@@ -72,8 +72,8 @@ export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: 
     <>
       <SettingsCard title="Rate" dim={asking}>
         <PickRow
-          label="How it’s set"
-          options={[{ label: 'Daily', value: 'day' }, { label: 'By hand', value: 'hand' }]}
+          label="Rate Updates"
+          options={[{ label: 'Auto', value: 'day' }, { label: 'Manual', value: 'hand' }]}
           value={byHand ? 'hand' : 'day'}
           disabled={pending}
           onChange={pick}
@@ -81,7 +81,7 @@ export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: 
         {byHand ? (
           <form onSubmit={save}>
             <SettingsField
-              id="manual-rate" label={`One ${code} in ${MAIN_CURRENCIES.find((c) => c.code === anchor)?.plural ?? anchor}`}
+              id="manual-rate" label={`1 ${code} in ${MAIN_CURRENCIES.find((c) => c.code === anchor)?.plural ?? anchor}`}
               inputMode="decimal" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} readOnly={pending}
               error={text && typed === null ? 'Enter a rate above zero.' : undefined}
             />
@@ -93,9 +93,9 @@ export function CurrencyRate({ currency, anchor, fxAutoSync, openingCurrency }: 
         ) : (
           <>
             <InfoRow
-              label={`One ${code}`}
-              sub={!fxAutoSync ? 'Daily updates are off' : updatedAt ? <>Updated <When iso={updatedAt} /></> : undefined}
-              value={rate === null ? 'No rate yet' : fmtRate(rate, anchor)}
+              label="Exchange rate"
+              sub={!fxAutoSync ? 'Automatic updates are off' : updatedAt ? <>Updated <When iso={updatedAt} /></> : undefined}
+              value={rate === null ? 'No rate yet' : `1 ${code} = ${fmtRate(rate, anchor)}`}
             />
             <CardNote>Past transactions keep the rate they were saved with.</CardNote>
           </>

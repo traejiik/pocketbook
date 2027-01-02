@@ -13,6 +13,7 @@ import { QuestionPanel } from '@/components/ui/question-panel'
 import type { ListItem } from '@/lib/bell/list'
 import { noticeTitle, whenText } from '@/lib/bell/text'
 import { plural } from '@/lib/format'
+import { SOON_DAYS } from '@/lib/recurring/countdown'
 import { cn } from '@/lib/utils'
 
 const LINE = 'block text-[12.5px] leading-[18px] text-notice-ink'
@@ -94,7 +95,7 @@ export function BellPanel({ startOpen = false }: { startOpen?: boolean }) {
               <span aria-hidden className={cn(MARK, 'bg-warning/18 text-warning-ink')}><CalendarDays className="size-[18px]" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">{plural(dueCount, 'recurring payment')}</span>
-                <span className={LINE}>Due in the next 7 days</span>
+                <span className={LINE}>Due in the next {SOON_DAYS} days</span>
               </span>
               <span className={LINE}>Today</span>
             </li>
@@ -103,7 +104,7 @@ export function BellPanel({ startOpen = false }: { startOpen?: boolean }) {
       )}
       {fresh.length + dueCount === 0 && readCount > 0 && <p className="px-5 pt-3.5 pb-4 text-[13.5px] leading-5 text-notice-ink">Nothing new</p>}
       {fresh.length + dueCount + readCount === 0 && (
-        <div className="flex flex-col items-center px-8 pt-6 pb-8 text-center">
+        <div className="flex flex-col items-center px-8 pt-6 pb-8 text-center max-md:pt-[10dvh]">
           <span aria-hidden className={cn(MARK, 'bg-muted-foreground/18 text-notice-ink')}><Bell className="size-[18px]" /></span>
           <p className="mt-3.5 text-sm font-medium">No notifications</p>
           <p className="mt-1 max-w-[280px] text-[13px] leading-[19px] text-pretty text-notice-ink">What you add or change, and anything that goes wrong, is kept here for 90 days.</p>

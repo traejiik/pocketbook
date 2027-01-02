@@ -16,7 +16,7 @@ const SUB_TITLES: Record<string, string> = {
   'money/subscriptions': 'Subscriptions',
   'money/add-currency': 'Add a currency',
   'insights/model': 'Model',
-  'notifications/webhook': 'Webhook and sender',
+  'notifications/webhook': 'Webhook Configuration',
   'devices/connect': 'Connect a device',
   'devices/shortcuts': 'Set up Shortcuts',
   'data/auto-file-rules': 'Auto-file rules',

@@ -49,6 +49,11 @@ function PopoverContent({
   )
 }
 
+/** A panel that holds a page's own content: notifications, the account, a month. */
+export const POPOVER_PANEL = "gap-0 overflow-hidden rounded-[26px] bg-notice p-0 shadow-pb-2 ring-0"
+/** Its title, the same as a sheet's. */
+export const POPOVER_TITLE = "text-[18px] leading-[26px] font-semibold tracking-[-0.015em]"
+
 function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

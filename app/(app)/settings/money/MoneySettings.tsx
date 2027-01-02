@@ -39,7 +39,7 @@ export function MoneySettings({ anchor, fxAutoSync, opening, subscriptions, curr
 
   return (
     <>
-      <SettingsCard title="Your money">
+      <SettingsCard title="Wallet">
         <LinkRow href="/settings/money/main-currency" label="Main currency" sub="Every total uses it" value={anchor} />
         <LinkRow
           href="/settings/money/starting-balance"
@@ -57,7 +57,7 @@ export function MoneySettings({ anchor, fxAutoSync, opening, subscriptions, curr
             key={c.code}
             href={`/settings/money/rates/${c.code}`}
             label={c.code}
-            sub={c.mode === 'MANUAL' ? 'Set by hand' : !auto ? 'Updates are off' : c.updatedAt ? <>Updated <When iso={c.updatedAt} show="day" /></> : 'Waiting for a rate'}
+            sub={c.mode === 'MANUAL' ? 'Set manually' : !auto ? 'Updates are off' : c.updatedAt ? <>Updated <When iso={c.updatedAt} show="day" /></> : 'Waiting for a rate'}
             value={c.rate === null ? 'No rate yet' : fmtRate(c.rate, anchor)}
           />
         ))}

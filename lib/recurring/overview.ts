@@ -1,5 +1,6 @@
 // What the Recurring page shows, worked out from the rules. Pure, so it is tested without a page.
 
+import { SOON_DAYS } from './countdown'
 import { addCycles, monthlyEquivalent, parseDateOnly } from './dates'
 import { occurrencesWithin, summariseRenewalHorizon } from './renewals'
 import type { SerialisedRule } from './view-model'
@@ -162,7 +163,7 @@ export function dueRing(rule: OverviewRule): Ring {
     fill: Math.min(1, Math.max(0.02, 1 - daysAway / cycle)),
     value: daysAway < 0 ? 'Late' : daysAway === 0 ? 'Today' : String(daysAway),
     unit: daysAway <= 0 ? '' : daysAway === 1 ? 'day' : 'days',
-    soon: daysAway <= 7,
+    soon: daysAway <= SOON_DAYS,
   }
 }
 
@@ -170,5 +171,5 @@ export function dueRing(rule: OverviewRule): Ring {
 export function ringOf(rule: OverviewRule): Ring {
   if (rule.installmentTotal === null) return dueRing(rule)
   const paid = rule.installmentPaid ?? 0
-  return { fill: paid / rule.installmentTotal, value: `${paid}/${rule.installmentTotal}`, unit: 'paid', soon: rule.daysAway <= 7 }
+  return { fill: paid / rule.installmentTotal, value: `${paid}/${rule.installmentTotal}`, unit: 'paid', soon: rule.daysAway <= SOON_DAYS }
 }
