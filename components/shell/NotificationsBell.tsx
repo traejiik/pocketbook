@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Bell, CalendarDays, Check, CircleAlert, Wand2, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -15,8 +15,13 @@ const ICONS: Record<NoticeKind, LucideIcon> = { ADDED: Check, DONE: Check, QUEST
 export function NotificationsBell({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const isMobile = useIsMobile();
-  const { list: { items }, dueCount, hasNew, markShown } = useNotifications();
+  const { list: { items }, dueCount, hasNew, markShown, panelOpened } = useNotifications();
   const now = new Date();
+
+  useEffect(() => {
+    if (!open) return;
+    return panelOpened();
+  }, [open, panelOpened]);
 
   function onOpenChange(o: boolean) {
     setOpen(o);

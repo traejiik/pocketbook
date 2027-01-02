@@ -171,6 +171,15 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
     expect(contrast(theme, 'warning-ink', 'background', 'count')).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(['foreground', 'notice-ink', 'expense', 'income', 'savings'])('%s reads on a notification', (text) => {
+    expect(contrast(theme, text, 'notice')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(theme, text, 'notice-hover'), 'pointed at').toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('a question on a toast reads on its quiet answer', () => {
+    expect(contrast(theme, 'foreground', 'notice', 'question-button')).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('the current page reads on its pill', () => {
     expect(contrast(theme, 'foreground', 'background', 'nav-current')).toBeGreaterThanOrEqual(4.5);
     // The countdown under Recurring, on and off that page.

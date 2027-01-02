@@ -1,8 +1,6 @@
-import { toast } from 'sonner';
-import type { ReactNode } from 'react';
 import { titleForPath } from '@/components/shell/nav';
 import { newNoticeId } from '@/lib/bell/list';
-import type { NewNotice } from '@/lib/bell/types';
+import type { NewNotice, Notice } from '@/lib/bell/types';
 
 interface BellHandle {
   push: (notice: NewNotice) => void;
@@ -25,8 +23,6 @@ interface Extra {
   detail?: string;
   /** The page it is about, when that is not the one on screen. */
   place?: string;
-  /** Replaces the toast's text. The bell keeps the title. */
-  display?: ReactNode;
 }
 
 function keep(kind: 'DONE' | 'ERROR', title: string, extra?: Extra) {
@@ -38,16 +34,18 @@ function keep(kind: 'DONE' | 'ERROR', title: string, extra?: Extra) {
 }
 
 /**
- * Both show a toast and stay in the bell for 90 days, in the database. So never put a
+ * These show a toast and stay in the bell for 90 days, in the database. So never put a
  * credential, a webhook, a transaction's note or a program's raw output in one.
  */
 export const notify = {
   success(title: string, extra?: Extra) {
-    toast.success(extra?.display ?? title, { description: extra?.detail });
     keep('DONE', title, extra);
   },
   error(title: string, extra?: Extra) {
-    toast.error(title, { description: extra?.detail });
     keep('ERROR', title, extra);
+  },
+  /** Offer to file a merchant under a category from now on. */
+  ask(merchant: string, category: NonNullable<Notice['category']>) {
+    bell?.push({ id: newNoticeId(), kind: 'QUESTION', title: merchant, detail: 'From now on', place: null, amount: null, category });
   },
 };

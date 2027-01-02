@@ -1,11 +1,15 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { add, mark, removeAll, saved, startList, sync, toMark, type BellList } from '@/lib/bell/list';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Toast } from '@base-ui/react/toast';
+import { BellToasts } from '@/components/bell/BellToast';
+import { add, mark, remove, removeAll, replace, saved, startList, sync, toMark, type BellList } from '@/lib/bell/list';
+import { noticeTitle, toastTime } from '@/lib/bell/text';
 import { FRESH_LIMIT, type BellData, type NewNotice } from '@/lib/bell/types';
 import { todayIso } from '@/lib/format';
+import { settle } from '@/lib/settle';
 import { registerBell } from '@/lib/ui-notify';
-import { markNotices, saveNotice } from '@/server-actions/bell';
+import { answerQuestion, markNotices, saveNotice } from '@/server-actions/bell';
 
 interface NotificationsValue {
   list: BellList;
@@ -15,6 +19,10 @@ interface NotificationsValue {
   hasNew: boolean;
   /** Everything on screen has been seen. */
   markShown: () => void;
+  /** No toast shows while the panel is open. Returns what to call once it has closed. */
+  panelOpened: () => () => void;
+  /** Null when it worked, or what went wrong. */
+  answer: (id: string, remember: boolean, from: 'toast' | 'panel') => Promise<string | null>;
 }
 
 const NotificationsContext = createContext<NotificationsValue | null>(null);
@@ -48,12 +56,78 @@ export function NotificationsProvider({ bell, dueCount, children }: {
     }
   }, [dueToken]);
 
+  const latest = useRef(list);
+  useEffect(() => { latest.current = list; }, [list]);
+
+  const setRead = useCallback((some: string[], read: boolean) => {
+    const ids = toMark(latest.current, some, read);
+    setList((current) => mark(current, ids, read));
+    for (let from = 0; from < ids.length; from += FRESH_LIMIT) {
+      const part = ids.slice(from, from + FRESH_LIMIT);
+      markNotices(part, read).then(() => setList((current) => saved(current, part))).catch(() => {});
+    }
+  }, []);
+
+  const [toasts] = useState(() => Toast.createToastManager<NewNotice>());
+  const showing = useRef(new Map<string, NewNotice>());
+  // Base UI says that a toast closed, but not why: its time may have run out.
+  const byOwner = useRef(false);
+  const closing = useCallback(() => {
+    byOwner.current = true;
+    setTimeout(() => { byOwner.current = false; }, 0);
+  }, []);
+  const panelOpen = useRef(false);
+
+  // The newest message covers the one before it. A question waits behind it, unless it is asked again.
+  const show = useCallback((notice: NewNotice) => {
+    if (panelOpen.current) return;
+    for (const { id, kind, title } of [...showing.current.values()]) {
+      if (kind !== 'QUESTION' || (notice.kind === 'QUESTION' && title === notice.title)) toasts.close(id);
+    }
+    showing.current.set(notice.id, notice);
+    toasts.add({
+      id: notice.id,
+      // The two lines again as plain text, for a screen reader.
+      title: noticeTitle(notice),
+      description: notice.detail,
+      priority: notice.kind === 'ERROR' ? 'high' : 'low',
+      timeout: toastTime(notice.kind),
+      data: notice,
+      onClose: () => {
+        showing.current.delete(notice.id);
+        if (byOwner.current) setRead([notice.id], true);
+      },
+    });
+  }, [toasts, setRead]);
+
+  const panelOpened = useCallback(() => {
+    panelOpen.current = true;
+    toasts.close();
+    return () => { panelOpen.current = false; };
+  }, [toasts]);
+
+  const answer = useCallback(async (id: string, remember: boolean, from: 'toast' | 'panel') => {
+    if (from === 'toast' && !remember) toasts.close(id);
+    const result = await settle(answerQuestion(id, remember, from));
+    if ('error' in result) return result.error;
+    const { notice } = result;
+    setList((current) => (notice ? replace(current, notice) : remove(current, id)));
+    if (notice && showing.current.has(id)) {
+      showing.current.set(id, notice);
+      toasts.update(id, { title: notice.title, description: notice.detail, timeout: toastTime(notice.kind), data: notice });
+      // A tap leaves the clock stopped, because a finger never moves off the toast.
+      if (window.matchMedia('(hover: none)').matches) setTimeout(() => toasts.close(id), toastTime(notice.kind));
+    }
+    return null;
+  }, [toasts]);
+
   const push = useCallback((notice: NewNotice) => {
     setList((current) => add(current, notice, new Date().toISOString()));
+    show(notice);
     saveNotice(notice)
       .then((result) => { if ('ok' in result) setList((current) => saved(current, [notice.id])); })
       .catch(() => {});
-  }, []);
+  }, [show]);
 
   useEffect(() => {
     registerBell({ push, clear: () => setList(removeAll) });
@@ -61,28 +135,30 @@ export function NotificationsProvider({ bell, dueCount, children }: {
   }, [push]);
 
   const markShown = useCallback(() => {
-    const ids = toMark(list, list.items.map((item) => item.id), true);
-    setList((current) => mark(current, ids, true));
-    for (let from = 0; from < ids.length; from += FRESH_LIMIT) {
-      const some = ids.slice(from, from + FRESH_LIMIT);
-      markNotices(some, true).then(() => setList((current) => saved(current, some))).catch(() => {});
-    }
+    setRead(latest.current.items.map((item) => item.id), true);
     setDueSeen(true);
     try {
       localStorage.setItem(DUE_SEEN_KEY, dueToken);
     } catch {
       // As above.
     }
-  }, [list, dueToken]);
+  }, [setRead, dueToken]);
 
   const hasNew = list.items.some((item) => !item.read) || (dueCount > 0 && !dueSeen);
 
   const value = useMemo<NotificationsValue>(
-    () => ({ list, dueCount, dueSeen, hasNew, markShown }),
-    [list, dueCount, dueSeen, hasNew, markShown],
+    () => ({ list, dueCount, dueSeen, hasNew, markShown, panelOpened, answer }),
+    [list, dueCount, dueSeen, hasNew, markShown, panelOpened, answer],
   );
 
-  return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
+  return (
+    <NotificationsContext.Provider value={value}>
+      <Toast.Provider toastManager={toasts} limit={1}>
+        {children}
+        <BellToasts closing={closing} />
+      </Toast.Provider>
+    </NotificationsContext.Provider>
+  );
 }
 
 export function useNotifications(): NotificationsValue {

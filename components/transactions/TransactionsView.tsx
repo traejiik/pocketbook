@@ -2,11 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useOptimistic, useState, startTransition, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { toast } from 'sonner';
 
 import type { TransactionSource } from '@prisma/client';
 import { markReviewed, upsertTransaction, type TxInput } from '@/server-actions/transactions';
-import { createRuleFromDescription } from '@/server-actions/category-rules';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
 import { CategoryList } from '@/components/transactions/CategoryList';
 import { ExportSheet } from '@/components/transactions/ExportTransactions';
@@ -16,7 +14,6 @@ import type { TxGroup } from '@/components/transactions/LedgerRow';
 import { LedgerTable } from '@/components/transactions/LedgerTable';
 import { FilterChips, LedgerToolbar } from '@/components/transactions/LedgerToolbar';
 import { ReviewBar } from '@/components/transactions/ReviewBar';
-import { RuleOfferToast, RuleSavedMessage } from '@/components/transactions/RuleOfferToast';
 import { matchesReviewFilter, matchesSearch } from '@/components/transactions/rows';
 import { StatementTop } from '@/components/transactions/StatementTop';
 import { TransactionForm, type SerializedCategory, type SerializedRecurringRule } from '@/components/transactions/TransactionForm';
@@ -68,27 +65,6 @@ function buildGroups(list: SerializedTx[]): TxGroup[] {
     else groups.push({ date: t.date, items: [t] });
   }
   return groups;
-}
-
-// After an edit moves a merchant to another category, offer to make it stick.
-// Nothing is saved unless the action is pressed.
-function offerRule(offer: RuleOffer, category: SerializedCategory) {
-  toast.custom((id) => (
-    <RuleOfferToast
-      merchant={offer.merchant}
-      category={category}
-      onDismiss={() => toast.dismiss(id)}
-      onRemember={async () => {
-        toast.dismiss(id);
-        const result = await createRuleFromDescription({ categoryId: offer.categoryId, description: offer.merchant });
-        if ('error' in result) notify.error(result.error);
-        else notify.success(
-          `“${result.rule.pattern}” now files under ${category.name}.`,
-          { place: 'Auto-file rules', display: <RuleSavedMessage pattern={result.rule.pattern} category={category} /> },
-        );
-      }}
-    />
-  ), { duration: 10_000 });
 }
 
 const PAGE_SIZE = 20;
@@ -183,7 +159,8 @@ export function TransactionsView({
             return;
           }
           notify.success(result.notice ?? (input.id ? 'Transaction updated.' : 'Transaction added.'));
-          if (ruleOffer) offerRule(ruleOffer, category);
+          // Nothing is filed by it unless the owner says so.
+          if (ruleOffer) notify.ask(ruleOffer.merchant, { id: category.id, name: category.name, color: category.color });
         } catch {
           notify.error('Failed to save. Changes have been rolled back.');
         }

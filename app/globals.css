@@ -62,6 +62,9 @@
   --color-tile: var(--tile);
   --color-tile-foreground: var(--tile-foreground);
   --color-nav-current: var(--nav-current);
+  --color-notice: var(--notice);
+  --color-notice-hover: var(--notice-hover);
+  --color-notice-ink: var(--notice-ink);
   --color-note-good: var(--note-good);
 
   --radius-sm: calc(var(--radius) - 4px);
@@ -144,6 +147,10 @@
   --look-dark-ink: 40 8% 96%;
   /* Behind the current page in the sidebar. */
   --nav-current: hsl(var(--card));
+  /* A toast and the notifications panel: above the cards, so lighter than them in the dark. */
+  --notice: hsl(var(--card));
+  --notice-hover: color-mix(in srgb, hsl(var(--foreground)) 4%, var(--notice));
+  --notice-ink: hsl(var(--muted-foreground));
   /* Something that worked, said in place. */
   --note-good: color-mix(in srgb, hsl(var(--income)) 14%, hsl(var(--card)));
 
@@ -230,6 +237,8 @@
   --tile: color-mix(in srgb, hsl(var(--primary)) 62%, hsl(var(--background)));
   --tile-foreground: hsl(var(--foreground));
   --nav-current: color-mix(in srgb, hsl(var(--foreground)) 15%, hsl(var(--card)));
+  --notice: color-mix(in srgb, hsl(var(--foreground)) 11%, hsl(var(--card)));
+  --notice-ink: color-mix(in srgb, hsl(var(--muted-foreground)) 78%, hsl(var(--foreground)));
 
   --balance-a: 158 42% 9%;
   --balance-glow: 150 55% 42%;
@@ -786,56 +795,6 @@ html[data-drawn] .motion-pop {
 
   .motion-press:active {
     transform: none;
-  }
-}
-
-/* Override Sonner v2's @media (max-width: 600px) full-width behaviour for
-   the bottom-centre toaster. By default Sonner forces the toaster wrapper
-   to width: 100% with transform: none and stretches each toast to
-   calc(100% - mobile-offset * 2), which makes the pill span the screen
-   instead of hugging content. The compound [data-x-position="center"]
-   selector outranks Sonner's plain [data-sonner-toaster] on both desktop
-   and the mobile @media block. */
-[data-sonner-toaster][data-x-position="center"] {
-  /* Full-width wrapper on every viewport so the absolute-positioned toast
-     inside has a non-zero containing block to centre against. Sonner's
-     @media (max-width: 600px) block sets these same properties at equal
-     specificity (0,2,0) and wins source order because Sonner injects its
-     <style> tag at runtime after globals.css — hence !important. */
-  left: 0 !important;
-  right: 0 !important;
-  width: 100% !important;
-  transform: none !important;
-}
-
-[data-sonner-toaster][data-x-position="center"] [data-sonner-toast] {
-  /* Centre the absolutely-positioned toast inside the full-width wrapper:
-     stretch it across the wrapper (left:0 + right:0), let max-content size
-     it to its natural width, then margin auto centres it horizontally.
-     Avoids transform: translateX which would clash with Sonner's animation
-     transforms. */
-  left: 0 !important;
-  right: 0 !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
-  width: max-content;
-  min-width: 200px;
-  max-width: calc(100vw - 2rem);
-  text-align: center;
-  justify-content: center;
-}
-
-[data-sonner-toast] [data-content] {
-  justify-content: center;
-}
-
-/* Phones carry the floating tab bar (MobileNav, below md): lift bottom toasts to
-   where the tab bar's lists open, just above it, instead of Sonner's
-   16px/24px offsets, which put them over it. Sonner sets `bottom` inline from
-   its own offset variables, hence !important, as above. */
-@media (max-width: 767px) {
-  [data-sonner-toaster][data-y-position="bottom"] {
-    bottom: calc(env(safe-area-inset-bottom) + 5.5rem) !important;
   }
 }
 
