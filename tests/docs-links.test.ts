@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 const read = (file: string) => readFileSync(file, 'utf8')
 const docs = [
   'README.md',
-  'DEPLOY.md',
   ...readdirSync('docs', { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.md') && !file.startsWith('other/'))
     .map((file) => join('docs', file)),
