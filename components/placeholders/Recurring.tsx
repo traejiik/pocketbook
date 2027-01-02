@@ -85,7 +85,7 @@ function Hero() {
       </div>
       <Ring className="!absolute right-0 bottom-0 size-[var(--d)] rounded-full bg-card text-foreground">
         <span className="text-[11.5px] leading-[14px] md:text-[15px] md:leading-5">Next up</span>
-        <Skeleton className="my-1 h-9 w-16 rounded-[14px] md:my-2.5 md:h-[88px] md:w-[138px] md:rounded-[28px]" />
+        <Skeleton className="my-1 h-[39px] w-16 rounded-[14px] md:my-3.5 md:h-[97px] md:w-[146px] md:rounded-[28px]" />
         <Skeleton className="h-2.5 w-8 rounded-full" />
         <Skeleton className="mt-2.5 h-2.5 w-20 rounded-full md:mt-6 md:h-3.5 md:w-36" />
         <Skeleton className="mt-1.5 h-2.5 w-14 rounded-full md:mt-3 md:h-3.5 md:w-24" />

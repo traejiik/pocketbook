@@ -33,7 +33,7 @@ export function TransactionsPlaceholder({ today, anchor }: { today: string; anch
             <span className={cn(MONTH_BUTTON, 'opacity-35 md:max-wide:size-8')}><ChevronRight className="size-5" /></span>
           </div>
           <div className={cn(DETAIL, 'col-start-1 row-start-2 md:col-start-2 wide:min-w-[216px]')}>Net</div>
-          <div className="col-start-1 row-start-3 self-baseline [--fig:27px] md:col-start-2 md:[--fig:30px] wide:[--fig:40px]"><Figure tone="ink" em={5.2} /></div>
+          <div className="col-start-1 row-start-3 self-baseline [--fig:27px] md:col-start-2 md:[--fig:30px] wide:[--fig:40px]"><Figure tone="ink" /></div>
           <Line h={20} w={104} tone="ink" bar={10} className="col-start-1 row-start-4 mt-1 md:col-start-2" />
           <div className={cn(DETAIL, 'col-start-2 row-start-2 md:col-start-3')}>Net Trend</div>
           <div className="relative col-start-2 row-start-3 mt-1 h-8 min-w-0 self-baseline md:col-start-3 md:h-9 wide:h-11"><Skeleton tone="ink" className="h-full rounded-xl" /></div>
