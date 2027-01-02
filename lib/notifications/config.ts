@@ -108,7 +108,9 @@ export async function readNotificationConfig(
   path = notificationConfigPath(),
 ): Promise<{ status: NotificationConfigStatus; config: NotificationConfig }> {
   try {
-    const raw = await readFile(path, 'utf8')
+    // Without the comment the build copies the whole project into its output, `.env` included,
+    // because it cannot tell which file this is.
+    const raw = await readFile(/* turbopackIgnore: true */ path, 'utf8')
     const config = parseStoredNotificationConfig(JSON.parse(raw))
     if (!config) return { status: 'invalid', config: DEFAULT_NOTIFICATION_CONFIG }
     return { status: 'ready', config }
