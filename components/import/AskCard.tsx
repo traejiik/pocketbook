@@ -10,6 +10,9 @@ import { cn } from '@/lib/utils'
 import { amountText, toneOf } from './amount'
 import { CategoryDot, CategoryMenu } from './CategoryMenu'
 
+/** The switch's own grey does not show on a grey card. */
+export const SWITCH_ON_GREY = 'data-unchecked:bg-foreground/24 dark:data-unchecked:bg-foreground/24'
+
 const KIND: Record<Ask['kind'], string> = { INCOME: 'income', EXPENSE: 'expense', SAVINGS: 'savings' }
 
 interface AskCardProps {
@@ -50,13 +53,13 @@ export function AskCard({ ask, noun, categories, remember, onRemember, onAccept,
 
       <div className={cn('mt-3 grid gap-2', hasYes && list.length > 0 && 'grid-cols-2')}>
         {ask.unknown && (
-          <Button variant="tint" className="w-full min-w-0" disabled={off} onClick={onCreate}>
+          <Button variant="tint" className="w-full min-w-0 gap-1.5 px-3" disabled={off} onClick={onCreate}>
             <Plus aria-hidden className="size-3.5" />
             <span className="truncate">{creating ? 'Creating' : `Create ${ask.unknown}`}</span>
           </Button>
         )}
         {usual && (
-          <Button variant="tint" className="w-full min-w-0" disabled={off} aria-label={`File ${ask.title} under ${usual.name}`} onClick={() => onAccept(usual)}>
+          <Button variant="tint" className="w-full min-w-0 gap-1.5 px-3" disabled={off} aria-label={`File ${ask.title} under ${usual.name}`} onClick={() => onAccept(usual)}>
             <CategoryDot color={usual.color} />
             <span className="truncate">{usual.name}</span>
           </Button>
@@ -82,8 +85,8 @@ export function AskCard({ ask, noun, categories, remember, onRemember, onAccept,
 
       {ask.merchant && (
         <div className="mt-2 -mb-2 flex min-h-11 items-center justify-between gap-3">
-          <Label htmlFor={`remember-${ask.key}`} className="text-[13px] font-normal">Remember for next time</Label>
-          <Switch id={`remember-${ask.key}`} checked={remember} onCheckedChange={onRemember} disabled={off} />
+          <Label htmlFor={`remember-${ask.key}`} className="text-[13px] font-normal text-foreground">Remember for next time</Label>
+          <Switch id={`remember-${ask.key}`} checked={remember} onCheckedChange={onRemember} disabled={off} className={SWITCH_ON_GREY} />
         </div>
       )}
     </li>

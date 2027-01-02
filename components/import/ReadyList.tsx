@@ -118,7 +118,7 @@ const ReadyRow = memo(function ReadyRow({ item, include, categoryId, categories,
         </div>
         <div className="flex items-center gap-[5px] text-[12px] leading-[17px] whitespace-nowrap text-muted-foreground">
           <CategoryDot color={category?.color} className="size-[7px]" />
-          <span className="min-w-8 truncate">{category?.name}</span>
+          <span className="truncate">{category?.name}</span>
           <ChevronDown aria-hidden className="size-3 shrink-0" />
           {extra && <span className="tabular truncate">{extra}</span>}
         </div>
@@ -129,7 +129,7 @@ const ReadyRow = memo(function ReadyRow({ item, include, categoryId, categories,
           categories={categories}
           value={categoryId}
           onPick={(id) => onPick(item.line, id)}
-          className="absolute inset-0 cursor-pointer rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+          className="absolute inset-y-0 right-1.5 left-0 cursor-pointer rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         />
       </div>
       <div className={cn('tabular text-right whitespace-nowrap', faded)}>

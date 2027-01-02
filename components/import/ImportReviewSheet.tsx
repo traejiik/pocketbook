@@ -16,7 +16,8 @@ import type { ImportReview } from './useImportReview'
 const BLOCK: Record<Block, string> = {
   in: 'bg-tile-foreground',
   off: 'bg-tile-foreground opacity-45',
-  ask: 'border-2 border-tile-foreground opacity-75',
+  // A ring and not a border, which would make it wider than its neighbours.
+  ask: 'ring-2 ring-inset ring-tile-foreground opacity-75',
   no: 'h-3! rounded-[6px]! bg-tile-foreground opacity-40',
 }
 

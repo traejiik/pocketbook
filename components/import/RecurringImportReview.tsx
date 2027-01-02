@@ -11,6 +11,7 @@ import { commitRecurringImport, type ImportCategory } from '@/server-actions/imp
 import type { RecurringPreviewRow } from '@/lib/import/recurring'
 import { pastChargesText, plural, ruleItem, type ReviewItem } from '@/lib/import/review'
 import { dayText } from './amount'
+import { SWITCH_ON_GREY } from './AskCard'
 import type { ImportOutcome } from './CsvImportRow'
 import { ImportReviewSheet } from './ImportReviewSheet'
 import { useImportReview } from './useImportReview'
@@ -90,10 +91,10 @@ export function RecurringImportReview({ open, onOpenChange, filename, rows, cate
         <div className="calm-inset mb-4 px-4 py-2">
           <div className="flex min-h-12 items-center justify-between gap-3">
             <div>
-              <Label htmlFor="import-backfill" className="text-[13.5px] leading-5">Log past charges</Label>
+              <Label htmlFor="import-backfill" className="text-[13.5px] leading-5 text-foreground">Log past charges</Label>
               <p id="import-backfill-about" role="status" className="tabular text-[12px] leading-[17px] text-muted-foreground">{pastChargesText(charges, backfill)}</p>
             </div>
-            <Switch id="import-backfill" aria-describedby="import-backfill-about" checked={backfill} onCheckedChange={setBackfill} />
+            <Switch id="import-backfill" aria-describedby="import-backfill-about" checked={backfill} onCheckedChange={setBackfill} className={SWITCH_ON_GREY} />
           </div>
           {backfill && (
             <div className="flex min-h-12 items-center justify-between gap-3 text-[13.5px] font-medium">
