@@ -29,6 +29,7 @@ export function DashboardMonths({ months, anchor, notes, children }: {
   const [chosen, setChosen] = useState(shown.length - 1)
   const month = shown[chosen]
   const name = monthName(month.key)
+  const past = chosen < shown.length - 1
 
   return (
     <>
@@ -36,14 +37,14 @@ export function DashboardMonths({ months, anchor, notes, children }: {
         <div className="mx-auto grid max-w-[1320px] gap-5 px-5 pt-3 pb-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:items-end md:gap-x-6 md:px-7 md:pt-5 md:pb-8 desk:gap-x-10">
           <div className="min-w-0 max-md:text-center" aria-live="polite">
             <div className="text-[15px] leading-normal text-[var(--top-sub)]">
-              {chosen === shown.length - 1 ? 'Balance' : `Balance at the end of ${name}`}
+              {past ? `Balance at the end of ${name}` : 'Balance'}
             </div>
             {month.balance === null ? <NoBalance /> : (
               <>
                 <div className="mt-1.5 mb-4 [--fig:52px] md:mt-2.5 md:mb-5 md:[--fig:46px] desk:[--fig:60px] wide:[--fig:84px]">
                   <BigAmount value={month.balance} anchor={anchor} />
                 </div>
-                <Movement month={month} name={name} anchor={anchor} />
+                <Movement month={month} past={past} name={name} anchor={anchor} />
               </>
             )}
           </div>
@@ -57,10 +58,11 @@ export function DashboardMonths({ months, anchor, notes, children }: {
             {notes}
             <UnconvertedNote count={month.unconvertible} anchor={anchor} />
           </div>
-          <MonthFigures month={month} anchor={anchor} />
+          <MonthFigures month={month} past={past} anchor={anchor} />
           <div className="mt-8 grid grid-cols-12 gap-x-5 gap-y-7">
             <SpendingBreakdown
               month={month}
+              past={past}
               previous={months[chosen]}
               anchor={anchor}
               className="col-span-12 wide:col-span-4"
@@ -73,9 +75,9 @@ export function DashboardMonths({ months, anchor, notes, children }: {
   )
 }
 
-function Movement({ month, name, anchor }: { month: DashboardMonth; name: string; anchor: string }) {
+function Movement({ month, past, name, anchor }: { month: DashboardMonth; past: boolean; name: string; anchor: string }) {
   const pill = 'tabular inline-flex h-8 items-center gap-[7px] rounded-full bg-[var(--top-field)] px-3.5 text-[13px] font-medium whitespace-nowrap'
-  if (isQuiet(month)) return <div className={pill}>Nothing logged in {name} yet</div>
+  if (isQuiet(month)) return <div className={pill}>Nothing logged in {name}{past ? '' : ' yet'}</div>
   const down = month.balanceNet < 0
   return (
     <div className={cn(pill, 'pl-[11px]')}>

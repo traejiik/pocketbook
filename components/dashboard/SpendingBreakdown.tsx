@@ -9,8 +9,10 @@ import { fmtAnchor } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 /** The chosen month's biggest categories. Each ring is a share of that month's expenses. */
-export function SpendingBreakdown({ month, previous, anchor, className }: {
+export function SpendingBreakdown({ month, past, previous, anchor, className }: {
   month: DashboardMonth
+  /** The month is over, so nothing is "yet" to come. */
+  past: boolean
   previous: DashboardMonth | null
   anchor: string
   className?: string
@@ -29,7 +31,7 @@ export function SpendingBreakdown({ month, previous, anchor, className }: {
             </Button>
           )}
         >
-          No expenses in {name} yet
+          No expenses in {name}{past ? '' : ' yet'}
         </DashboardEmpty>
       ) : (
         <ul key={month.key} className="motion-swap mt-3 grid gap-2 md:max-wide:grid-cols-2">

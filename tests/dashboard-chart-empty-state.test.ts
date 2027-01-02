@@ -23,7 +23,7 @@ describe('dashboard: every month at once, and an empty one', () => {
   })
 
   test('an empty month keeps its card, says so and offers to add an expense', () => {
-    expect(spending).toContain('No expenses in {name} yet')
+    expect(spending).toContain('No expenses in {name}{past')
     expect(spending).toContain("openNewOfType('EXPENSE')")
     expect(source('components/dashboard/DashboardSection.tsx')).toContain('min-h-[168px]')
   })
