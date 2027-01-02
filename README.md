@@ -95,7 +95,7 @@ Money, insights, messages, devices and backups, each on a page of its own.
 
 ### On your phone
 
-![Dashboard and Recurring on a phone](docs/screenshots/phone.png)
+<img alt="Dashboard and Recurring on a phone" src="docs/screenshots/phone.png" width="560">
 
 ---
 
