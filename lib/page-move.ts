@@ -6,6 +6,9 @@ export const PLACEHOLDER_IDS = [
 ] as const
 export type PlaceholderId = (typeof PLACEHOLDER_IDS)[number]
 
+/** A page that arrives sooner than this shows no placeholder. */
+export const PLACEHOLDER_AFTER_MS = 200
+
 /** The path in an address, without its search or hash. */
 export const pathOf = (href: string) => href.split(/[?#]/)[0]
 

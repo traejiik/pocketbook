@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { placeholderFor } from '@/lib/page-move'
 
@@ -30,6 +30,10 @@ describe('placeholderFor', () => {
 })
 
 describe('opening a page', () => {
+  it('has no loading.tsx, which would hold every ready page back for 300 ms', () => {
+    expect(files('app').filter((file) => /\/loading\.[jt]sx?$/.test(file))).toEqual([])
+  })
+
   it('takes the header’s colours from the page that is shown, never from the hidden one', () => {
     const css = source('app/globals.css')
     const tops = css.split('\n').filter((line) => line.includes(':has([data-top'))
@@ -50,5 +54,10 @@ describe('opening a page', () => {
       .filter((file) => file !== 'components/providers/page-move-context.tsx')
       .filter((file) => /router\.push\(\s*[`'"]\/(dashboard|transactions|recurring|savings|categories|insights|settings|\$)/.test(source(file)))
     expect(pushes).toEqual([])
+  })
+
+  it('wraps the page, and only the page', () => {
+    expect(existsSync('components/shell/PageOrPlaceholder.tsx')).toBe(true)
+    expect(source('components/shell/AppShell.tsx')).toMatch(/<PageOrPlaceholder[^]*\{children\}\s*<\/PageOrPlaceholder>\s*<\/main>/)
   })
 })

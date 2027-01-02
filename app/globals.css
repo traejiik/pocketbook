@@ -625,6 +625,22 @@
     animation: motion-pop 320ms var(--ease-out-quart) 840ms backwards;
   }
 
+  /* Grey where the data goes, until it does. */
+  @keyframes placeholder-fade {
+    50% {
+      opacity: 0.5;
+    }
+  }
+  .placeholder-fade {
+    animation: placeholder-fade 1.6s ease-in-out infinite;
+  }
+
+  /* A page that takes its placeholder's place does not arrive a second time. `mx-auto` is
+     what tells the page itself from a question in it. */
+  .page-arrived .motion-rise.mx-auto {
+    animation: none;
+  }
+
   /* Segmented control: the shared selected pill slides between options. Width
      tweens too (labels differ), which is acceptable on one absolutely placed
      element with nothing laid out against it. */

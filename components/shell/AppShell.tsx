@@ -7,6 +7,8 @@ import { TabletRail } from './TabletRail';
 import { Header } from './Header';
 import { MobileTopBar } from './MobileTopBar';
 import { MobileNav, type NavShortcuts } from './MobileNav';
+import { PageOrPlaceholder } from './PageOrPlaceholder';
+import { PagePlaceholder } from '@/components/placeholders';
 import { useTransactionSheet } from '@/components/providers/sheet-context';
 import { FabProvider } from '@/components/providers/fab-context';
 import { plural } from '@/lib/format';
@@ -120,7 +122,7 @@ export function AppShell({
             id="main-content"
             className="pt-2 has-[[data-top]:not([hidden]_*)]:pt-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))] overflow-x-hidden md:pb-0 md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain"
           >
-            {children}
+            <PageOrPlaceholder render={(id, path) => <PagePlaceholder id={id} path={path} today={day} anchor={shortcuts.anchorCurrency} model={model} />}>{children}</PageOrPlaceholder>
           </main>
         </div>
         <MobileNav onAdd={openNew} coming={coming} shortcuts={shortcuts} />
