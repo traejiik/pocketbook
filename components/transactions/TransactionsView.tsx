@@ -21,7 +21,7 @@ import { TransactionSearch } from '@/components/transactions/TransactionSearch';
 import { PaginationControls } from '@/components/ui/pagination';
 import type { RuleOffer } from '@/lib/categorise/sheet';
 import type { OriginalMoney } from '@/lib/foreign-currencies';
-import { plural, shiftMonthKey } from '@/lib/format';
+import { plural } from '@/lib/format';
 import type { AnchorRates } from '@/lib/fx';
 import { anchorValue } from '@/lib/transactions/anchor';
 import { ledgerHeading, ledgerTotal, monthTitle, spendingByCategory, trendDays, trendSteps, withSavedRow } from '@/lib/transactions/ledger';
@@ -115,7 +115,7 @@ export function TransactionsView({
     setPage(1);
   }
 
-  const goToMonth = (delta: 1 | -1) => goToLedgerMonth(shiftMonthKey(monthKey, delta), (href) => router.push(href));
+  const goToMonth = (month: string) => goToLedgerMonth(month, (href) => router.push(href));
   useEffect(settleLedgerMove, [monthKey, searchParams]);
   useEffect(() => {
     window.addEventListener('popstate', dropLedgerMove);
@@ -257,9 +257,8 @@ export function TransactionsView({
       <StatementTop
         monthName={title}
         monthKey={monthKey}
-        isCurrentMonth={monthKey >= today.slice(0, 7)}
-        onPrev={() => goToMonth(-1)}
-        onNext={() => goToMonth(1)}
+        lastMonth={today.slice(0, 7)}
+        onMonth={goToMonth}
         heading={ledgerHeading({ category: category?.name ?? null, type, reviewing: reviewOnly, query })}
         total={total}
         missing={missing}

@@ -34,7 +34,10 @@ const button = (html: string, label: string) => html.match(new RegExp(`<button[^
 describe('the page', () => {
   it('opens on the newest check-in, with its text in the HTML', () => {
     const html = render()
-    expect(html).toContain('>December 2026</h2>')
+    const title = html.match(/<h2[^>]*aria-live.*?<\/h2>/)![0]
+    expect(title).toContain('>December 2026</span>')
+    // The whole name does not fit beside four buttons on a phone.
+    expect(title).toContain('>Dec 2026</span>')
     expect(html).toContain('First 2026-12-31.')
     expect(html).not.toContain('First 2026-12-20.')
     expect(html).toMatch(/aria-pressed="true"[^>]*aria-label="Check-in on 31 December/)

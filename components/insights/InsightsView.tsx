@@ -10,6 +10,7 @@ import { Problem } from '@/components/insights/Problem'
 import { PageLink } from '@/components/shell/PageLink'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
+import { MonthPicker } from '@/components/ui/month-picker'
 import { nextCheckIn, type NotesPerMonth } from '@/lib/checkpoints'
 import { shiftMonthKey } from '@/lib/format'
 import { useInsightStream } from '@/lib/hooks/use-insight-stream'
@@ -67,8 +68,8 @@ export function InsightsView({ notes: loaded, colors, firstMonth, latestDataMont
   const note = saved.find((n) => n.coversTo === chosen?.coversTo)
   const next = month === today.slice(0, 7) ? nextCheckIn(today, perMonth, tiles.map((n) => n.coversTo)) : null
 
-  function step(by: number) {
-    setMonth(shiftMonthKey(month, by))
+  function show(key: string) {
+    setMonth(key)
     setPicked(null)
   }
 
@@ -94,9 +95,9 @@ export function InsightsView({ notes: loaded, colors, firstMonth, latestDataMont
     <div className="motion-rise mx-auto max-w-[1320px] px-5 pt-1.5 pb-9 md:px-7">
       <div className="mb-3.5 flex items-center justify-between gap-3 md:mb-5 md:gap-4">
         <div className="flex min-w-0 flex-1 items-center justify-between gap-1 md:w-[314px] md:flex-none md:gap-2 wide:w-[400px] wide:gap-3.5">
-          <Button variant="surface" size="icon" aria-label="Previous month" disabled={month <= limits.first} onClick={() => step(-1)}><ChevronLeft className="size-5" /></Button>
-          <h2 className="min-w-0 text-center text-[clamp(17px,5.6vw,24px)] leading-[1.1] font-medium tracking-[-0.045em] md:truncate md:text-[26px] wide:text-[34px]" aria-live="polite">{title}</h2>
-          <Button variant="surface" size="icon" aria-label="Next month" disabled={month >= limits.last} onClick={() => step(1)}><ChevronRight className="size-5" /></Button>
+          <Button variant="surface" size="icon" aria-label="Previous month" disabled={month <= limits.first} onClick={() => show(shiftMonthKey(month, -1))}><ChevronLeft className="size-5" /></Button>
+          <h2 className="min-w-0 text-center text-[clamp(17px,5.6vw,24px)] leading-[1.1] font-medium tracking-[-0.045em] wide:text-[34px]" aria-live="polite"><MonthPicker title={title} phoneTitle={title.replace(/^(\w{3})\w*/, '$1')} month={month} first={limits.first} last={limits.last} onPick={show} /></h2>
+          <Button variant="surface" size="icon" aria-label="Next month" disabled={month >= limits.last} onClick={() => show(shiftMonthKey(month, 1))}><ChevronRight className="size-5" /></Button>
         </div>
         <div className="flex min-w-0 shrink-0 items-center gap-2 md:shrink">
           <ModelTag model={model} className="mr-1.5 max-md:hidden" />

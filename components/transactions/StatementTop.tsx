@@ -3,22 +3,22 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { BigAmount } from '@/components/finance/BigAmount'
 import { PageTop } from '@/components/shell/PageTop'
-import { fmtSigned } from '@/lib/format'
+import { MonthPicker } from '@/components/ui/month-picker'
+import { fmtSigned, shiftMonthKey } from '@/lib/format'
 import { trendPath } from '@/lib/transactions/ledger'
-
 
 /** `trendPath` draws between 4 and 56, and that is all the chart shows. */
 const down = (y: number) => `${((y - 4) / 52) * 100}%`
 
 /** The month, what its rows on screen come to, and how that built up day by day. */
 export function StatementTop({
-  monthName, monthKey, isCurrentMonth, onPrev, onNext, heading, total, missing, count, savings, steps, length, anchor,
+  monthName, monthKey, lastMonth, onMonth, heading, total, missing, count, savings, steps, length, anchor,
 }: {
   monthName: string
   monthKey: string
-  isCurrentMonth: boolean
-  onPrev: () => void
-  onNext: () => void
+  /** The newest month to open. */
+  lastMonth: string
+  onMonth: (month: string) => void
   heading: { label: string; trend: string }
   total: number
   /** Rows left out of every figure because they have no exchange rate. */
@@ -43,9 +43,9 @@ export function StatementTop({
       {/* Three shared lines: names, then the figure standing level with the chart's floor, then details. */}
       <div className="mx-auto grid max-w-[1320px] grid-cols-[auto_minmax(0,1fr)] gap-x-6 px-5 pt-2 pb-[54px] md:grid-cols-[290px_auto_minmax(0,1fr)] md:gap-x-7 md:px-7 md:pt-5 md:pb-8 wide:grid-cols-[400px_auto_minmax(0,1fr)] wide:gap-x-14">
         <div className="col-span-2 mb-[18px] flex items-center justify-between md:col-span-1 md:row-span-3 md:row-start-2 md:mb-0 md:gap-2 wide:gap-3.5">
-          <MonthButton label="Previous month" onClick={onPrev}><ChevronLeft className="size-5" aria-hidden="true" /></MonthButton>
-          <h2 className="truncate text-[24px] font-medium leading-[1.1] tracking-[-0.045em] md:text-[26px] wide:text-[34px]" aria-live="polite">{monthName}</h2>
-          <MonthButton label="Next month" onClick={onNext} disabled={isCurrentMonth}><ChevronRight className="size-5" aria-hidden="true" /></MonthButton>
+          <MonthButton label="Previous month" onClick={() => onMonth(shiftMonthKey(monthKey, -1))}><ChevronLeft className="size-5" aria-hidden="true" /></MonthButton>
+          <h2 className="min-w-0 text-[24px] font-medium leading-[1.1] tracking-[-0.045em] wide:text-[34px]" aria-live="polite"><MonthPicker title={monthName} month={monthKey} last={lastMonth} onPick={onMonth} /></h2>
+          <MonthButton label="Next month" onClick={() => onMonth(shiftMonthKey(monthKey, 1))} disabled={monthKey >= lastMonth}><ChevronRight className="size-5" aria-hidden="true" /></MonthButton>
         </div>
 
         <div className="contents" aria-live="polite">

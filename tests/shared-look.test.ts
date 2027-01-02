@@ -185,3 +185,10 @@ describe('sidebar', () => {
     expect(source(`components/shell/${file}.tsx`)).toMatch(/<nav className="[^"]*min-h-0 flex-1 overflow-y-auto/);
   });
 });
+
+describe('panels that open from the page', () => {
+  it.each(['components/shell/NotificationsBell.tsx', 'components/shell/ProfileMenu.tsx', 'components/ui/month-picker.tsx'])('%s has the one look', (file) => {
+    expect(source(file)).toMatch(/className=\{cn\(POPOVER_PANEL, /);
+    expect(source(file)).not.toMatch(/rounded-\[14px\]|border-t/);
+  });
+});
