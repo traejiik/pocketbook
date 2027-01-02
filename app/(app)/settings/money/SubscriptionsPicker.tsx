@@ -14,10 +14,10 @@ export function SubscriptionsPicker({ categories, inUse }: { categories: { id: s
     setChosen(id);
     try {
       const result = await setSubscriptionsCategory(id);
-      if ('error' in result) notify.error(result.error);
+      if ('error' in result) notify.error('Category not saved', { detail: result.error });
       else notify.success(`Subscriptions come from ${categories.find((c) => c.id === id)?.name}`);
     } catch {
-      notify.error('Could not change the category. Try again.');
+      notify.error('Category not saved', { detail: 'Try again.' });
     }
   });
 

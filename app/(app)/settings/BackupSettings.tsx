@@ -19,11 +19,11 @@ export function BackupSettings({ status, nextRun, dim }: { status: BackupStatus 
   const backUpNow = () => startTransition(async () => {
     try {
       const result = await runBackupNow()
-      if (result.status === 'success') notify.success('Backed up and verified')
-      else if (result.status === 'already-running') notify.error('A backup is already running.')
-      else notify.error('Backup failed', { detail: 'The reason is under Backups, in Settings.' })
+      if (result.status === 'success') notify.success('Backed up', { detail: 'Checked and safe to restore' })
+      else if (result.status === 'already-running') notify.error('Not backed up', { detail: 'A backup is already running.' })
+      else notify.error('Not backed up', { detail: 'The reason is under Backups, in Settings.' })
     } catch {
-      notify.error('Could not back up. Try again.')
+      notify.error('Not backed up', { detail: 'Try again.' })
     }
     router.refresh()
   })

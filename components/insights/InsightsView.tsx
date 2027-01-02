@@ -84,7 +84,7 @@ export function InsightsView({ notes: loaded, colors, firstMonth, latestDataMont
       await setInsightFeedback(to.id, feedback)
     } catch {
       put(to.feedback)
-      notify.error('Your feedback was not saved.')
+      notify.error('Feedback not saved', { detail: 'Try again.' })
     }
   }
 

@@ -27,11 +27,11 @@ export function DeviceDetails({ id, name, prefix, scopes, createdAt, lastUsedAt 
   const disconnect = () => startTransition(async () => {
     try {
       const result = await revokeApiToken(id);
-      if ('error' in result) return void notify.error(result.error);
+      if ('error' in result) return void notify.error(`${name} not disconnected`, { detail: result.error });
       notify.success(`${name} disconnected`);
       backToDevices();
     } catch {
-      notify.error(`Could not disconnect ${name}. Try again.`);
+      notify.error(`${name} not disconnected`, { detail: 'Try again.' });
     }
   });
 

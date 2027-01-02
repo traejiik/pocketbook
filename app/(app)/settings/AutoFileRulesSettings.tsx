@@ -44,7 +44,7 @@ export function AutoFileRulesSettings({ rules: saved }: { rules: AutoFileRuleRow
         });
       } catch {
         removing.current.delete(rule.id);
-        notify.error('Could not remove that rule. Try again.');
+        notify.error('Rule not removed', { detail: 'Try again.' });
       }
     });
   }

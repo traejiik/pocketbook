@@ -61,7 +61,7 @@ function Names({ displayName, instanceName }: { displayName: string; instanceNam
 }
 
 function SignInPage({ showFullEmail }: { showFullEmail: boolean }) {
-  const [full, setFull] = useSaved(showFullEmail, setShowFullEmail);
+  const [full, setFull] = useSaved(showFullEmail, setShowFullEmail, 'Email setting not changed');
   return (
     <SettingsCard title="Sign-in page">
       <SwitchRow id="show-full-email" label="Show full email" sub="Anyone who opens the sign-in page can see it" checked={full} onChange={setFull} />

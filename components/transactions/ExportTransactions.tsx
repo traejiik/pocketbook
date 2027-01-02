@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/compone
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
 import { downloadCsv } from '@/lib/download-csv'
-import { fmtDate, todayIso } from '@/lib/format'
+import { fmtDate, plural, todayIso } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { exportTransactionsCsv, type ExportRange } from '@/server-actions/export'
 import { FormError } from '@/components/ui/form-error'
@@ -65,7 +65,7 @@ export function ExportForm({ month, onDone, raised = false }: {
         return
       }
       downloadCsv(result.filename, result.csv)
-      notify.success(`Exported ${result.count} transaction${result.count === 1 ? '' : 's'}.`)
+      notify.success(`Exported ${plural(result.count, 'transaction')}`)
       onDone()
     })
   }

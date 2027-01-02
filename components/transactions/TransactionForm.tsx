@@ -362,10 +362,10 @@ export function TransactionForm({
     startDelete(async () => {
       try {
         await deleteTransaction(editingTx.id);
-        notify.success('Transaction deleted.');
+        notify.success(`${editingTx.description} deleted`);
         close();
       } catch {
-        notify.error('Failed to delete transaction.');
+        notify.error(`${editingTx.description} not deleted`, { detail: 'Try again.' });
       }
     });
   }

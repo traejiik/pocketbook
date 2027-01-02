@@ -34,7 +34,7 @@ interface NotificationSettingsProps {
 }
 
 export function NotificationSettings({ enabled, events, username, configured, tested }: NotificationSettingsProps) {
-  const [on, setOn] = useSaved(enabled, (next) => setNotificationSwitch({ enabled: next }))
+  const [on, setOn] = useSaved(enabled, (next) => setNotificationSwitch({ enabled: next }), 'Notifications not changed')
   const ready = configured && tested
 
   return (
@@ -61,6 +61,6 @@ export function NotificationSettings({ enabled, events, username, configured, te
 }
 
 function EventRow({ eventKey, label, sub, saved }: { eventKey: NotificationEventKey; label: string; sub: string; saved: boolean }) {
-  const [on, setOn] = useSaved(saved, (next) => setNotificationSwitch({ event: eventKey, on: next }))
+  const [on, setOn] = useSaved(saved, (next) => setNotificationSwitch({ event: eventKey, on: next }), 'Notifications not changed')
   return <SwitchRow id={`event-${eventKey}`} label={label} sub={sub} checked={on} onChange={setOn} />
 }

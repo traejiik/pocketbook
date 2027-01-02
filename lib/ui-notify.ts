@@ -44,8 +44,11 @@ export const notify = {
   error(title: string, extra?: Extra) {
     keep('ERROR', title, extra);
   },
-  /** Offer to file a merchant under a category from now on. */
+  added({ title, detail, amount, category }: Pick<NewNotice, 'title' | 'detail' | 'amount' | 'category'>) {
+    bell?.push({ id: newNoticeId(), kind: 'ADDED', title, detail, place: null, amount, category });
+  },
+  /** Offer to file a merchant under a category from now on. Rules are in small letters, so the name gets its capital here. */
   ask(merchant: string, category: NonNullable<Notice['category']>) {
-    bell?.push({ id: newNoticeId(), kind: 'QUESTION', title: merchant, detail: 'From now on', place: null, amount: null, category });
+    bell?.push({ id: newNoticeId(), kind: 'QUESTION', title: merchant.charAt(0).toUpperCase() + merchant.slice(1), detail: 'From now on', place: null, amount: null, category });
   },
 };

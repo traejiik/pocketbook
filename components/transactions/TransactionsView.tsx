@@ -21,13 +21,14 @@ import { TransactionSearch } from '@/components/transactions/TransactionSearch';
 import { PaginationControls } from '@/components/ui/pagination';
 import type { RuleOffer } from '@/lib/categorise/sheet';
 import type { OriginalMoney } from '@/lib/foreign-currencies';
-import { shiftMonthKey } from '@/lib/format';
+import { plural, shiftMonthKey } from '@/lib/format';
 import type { AnchorRates } from '@/lib/fx';
 import { anchorValue } from '@/lib/transactions/anchor';
 import { ledgerHeading, ledgerTotal, monthTitle, spendingByCategory, trendDays, trendSteps, withSavedRow } from '@/lib/transactions/ledger';
 import { dropLedgerMove, goToLedgerMonth, setLedgerParam, settleLedgerMove } from '@/lib/transactions/query';
 import { matchesTypeFilter, parseTypeFilter, signedForType, type TxType } from '@/lib/transactions/type';
 import { settle } from '@/lib/settle';
+import { sayNotSaved, saySaved } from '@/lib/transactions/messages';
 import { notify } from '@/lib/ui-notify';
 import { cn } from '@/lib/utils';
 
@@ -152,18 +153,11 @@ export function TransactionsView({
 
       startTransition(async () => {
         addOptimistic(optimisticRow);
-        try {
-          const result = await upsertTransaction(input);
-          if ('error' in result) {
-            notify.error(result.error);
-            return;
-          }
-          notify.success(result.notice ?? (input.id ? 'Transaction updated.' : 'Transaction added.'));
-          // Nothing is filed by it unless the owner says so.
-          if (ruleOffer) notify.ask(ruleOffer.merchant, { id: category.id, name: category.name, color: category.color });
-        } catch {
-          notify.error('Failed to save. Changes have been rolled back.');
-        }
+        const result = await settle(upsertTransaction(input));
+        if ('error' in result) return sayNotSaved(input, result.error);
+        saySaved(input, category, result.notice);
+        // Nothing is filed by it unless the owner says so.
+        if (ruleOffer) notify.ask(ruleOffer.merchant, { id: category.id, name: category.name, color: category.color });
       });
     },
     [addOptimistic],
@@ -184,10 +178,10 @@ export function TransactionsView({
       for (const t of optimisticTxs) if (t.needsReview) addOptimistic({ ...t, needsReview: false });
       const result = await settle(markReviewed(ids));
       if ('error' in result) {
-        notify.error(result.error);
+        notify.error('Not marked as reviewed', { detail: result.error });
         return;
       }
-      notify.success(`${result.count} transaction${result.count === 1 ? '' : 's'} marked reviewed.`);
+      notify.success(`${plural(result.count, 'transaction')} reviewed`);
       setReviewFilter(false);
     });
   }, [reviewIds, optimisticTxs, addOptimistic]);

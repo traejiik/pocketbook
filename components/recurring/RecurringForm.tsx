@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { OptionSwitch } from '@/components/ui/option-switch'
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import { fmtAnchor, fmtDate, todayIso } from '@/lib/format'
+import { fmtAnchor, fmtDate, plural, todayIso } from '@/lib/format'
 import { hasUnsavedInput } from '@/lib/forms/unsaved'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { DEFAULT_BACKFILL_MONTHS, MAX_BACKFILL_MONTHS, planRecurringCatchUp } from '@/lib/recurring/backfill'
@@ -284,14 +284,14 @@ function FormBody({ target, categories, anchorCurrency, rates, amountRef, dirtyR
         setProblem(result.error)
         return
       }
+      let past: string | undefined
       if (result.backfilledCount && result.backfilledFrom && result.backfilledTo) {
-        const range = result.backfilledFrom === result.backfilledTo
-          ? fmtDate(result.backfilledFrom, { short: true })
-          : `${fmtDate(result.backfilledFrom, { short: true })}–${fmtDate(result.backfilledTo, { short: true })}`
-        notify.success(`Added ${result.backfilledCount} catch-up transaction${result.backfilledCount === 1 ? '' : 's'} for ${range}.`)
-      } else {
-        notify.success(saved ? `Saved ${values.name}` : `Created ${values.name}`)
+        const first = fmtDate(result.backfilledFrom, { short: true })
+        const last = fmtDate(result.backfilledTo, { short: true })
+        const range = first === last ? first : `${first} to ${last}`
+        past = `${plural(result.backfilledCount, 'past payment')} added, ${range}`
       }
+      notify.success(`${values.name} ${saved ? 'saved' : 'created'}`, { detail: past })
       onClose()
     })
   }

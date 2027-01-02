@@ -100,3 +100,8 @@ export function fmtCompact(n: number, anchor: string, opts?: { signed?: boolean 
         : `${Math.round(abs)}`;
   return `${sign}${symbol}${body}`;
 }
+
+/** "1 rule", "8 rules". */
+export function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}

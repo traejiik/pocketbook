@@ -8,7 +8,8 @@ import { DEFAULT_BACKFILL_MONTHS, MAX_BACKFILL_MONTHS, planRecurringCatchUp } fr
 import { cadenceLabel } from '@/lib/recurring/cadence'
 import { commitRecurringImport, type ImportCategory } from '@/server-actions/import'
 import type { RecurringPreviewRow } from '@/lib/import/recurring'
-import { pastChargesText, plural, ruleItem, type ReviewItem } from '@/lib/import/review'
+import { plural } from '@/lib/format'
+import { pastChargesText, ruleItem, type ReviewItem } from '@/lib/import/review'
 import { dayText } from './amount'
 import { SWITCH_ON_GREY } from './AskCard'
 import type { ImportOutcome } from './CsvImportRow'
@@ -64,7 +65,7 @@ export function RecurringImportReview({ open, onOpenChange, filename, rows, cate
         ...ruleByLine.get(line)!, categoryId: choices[line].categoryId, backfill, backfillMonths: months,
       })))
       if ('error' in result) return result
-      if (result.backfilled > 0) notify.success(`Logged ${plural(result.backfilled, 'past charge')}.`)
+      if (result.backfilled > 0) notify.success(`${plural(result.backfilled, 'past charge')} logged`)
       onImported(result)
       return null
     },

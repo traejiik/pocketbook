@@ -1,4 +1,4 @@
-import { fmtDate } from '@/lib/format'
+import { fmtDate, plural } from '@/lib/format'
 import { isTxType, kindForType } from '@/lib/transactions/type'
 import type { PreviewRow } from '@/lib/import/transactions'
 import type { RecurringPreviewRow } from '@/lib/import/recurring'
@@ -167,10 +167,6 @@ export function skippedGroups(items: ReviewItem[]): { title: string; unreadable:
   const groups = [...reasons].map(([title, list]) => ({ title, unreadable: false, items: list }))
   const unreadable = items.filter((i) => i.status === 'error')
   return unreadable.length > 0 ? [...groups, { title: "Can't be read", unreadable: true, items: unreadable }] : groups
-}
-
-export function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
 /** The line under "Log past charges". `charges` are the days the ticked rules would log. */

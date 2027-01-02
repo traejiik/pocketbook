@@ -87,10 +87,10 @@ export function CategoryForm({ open, target, ...props }: Omit<FormProps, 'target
     startDelete(async () => {
       try {
         const result = await deleteCategory(id, replacementId)
-        if ('error' in result) notify.error(result.error)
+        if ('error' in result) notify.error(`${current?.name ?? 'Category'} not deleted`, { detail: result.error })
         else props.onClose()
       } catch {
-        notify.error('Could not delete the category')
+        notify.error(`${current?.name ?? 'Category'} not deleted`, { detail: 'Try again.' })
       }
     })
   }

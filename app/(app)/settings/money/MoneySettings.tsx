@@ -24,16 +24,16 @@ interface MoneySettingsProps {
 }
 
 export function MoneySettings({ anchor, fxAutoSync, opening, subscriptions, currencies, lastSync, nextSync }: MoneySettingsProps) {
-  const [auto, setAuto] = useSaved(fxAutoSync, setFxAutoSync);
+  const [auto, setAuto] = useSaved(fxAutoSync, setFxAutoSync, 'Daily rates not changed');
   const [syncing, startSync] = useTransition();
 
   const syncNow = () => startSync(async () => {
     try {
       const { synced } = await forceFxSync();
-      if (synced === 0) notify.error('No rate could be updated. Yours have not changed.');
+      if (synced === 0) notify.error('Rates not updated', { detail: 'None could be fetched, so yours are as they were.' });
       else notify.success('Rates updated');
     } catch {
-      notify.error('Could not update the rates. Try again.');
+      notify.error('Rates not updated', { detail: 'Try again.' });
     }
   });
 
