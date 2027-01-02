@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
-/** In the order they run. Insights come last, so a check-in counts the charges of its last day. */
-export const JOB_IDS = ['backup', 'fx-sync', 'recurring-sync', 'monthly-insight'] as const
+/** In the order they run. Insights come last, so a check-in counts the charges of its last day, and because they can take half an hour. */
+export const JOB_IDS = ['backup', 'fx-sync', 'recurring-sync', 'bell-cleanup', 'monthly-insight'] as const
 export type JobId = (typeof JOB_IDS)[number]
 
 export type JobOccurrence = {
@@ -35,6 +35,7 @@ const DAILY_SCHEDULES: Record<Exclude<JobId, 'monthly-insight'>, { hour: number;
   backup: { hour: 2, minute: 30 },
   'fx-sync': { hour: 3, minute: 0 },
   'recurring-sync': { hour: 3, minute: 10 },
+  'bell-cleanup': { hour: 3, minute: 12 },
 }
 
 function dateId(date: Date) {

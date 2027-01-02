@@ -20,6 +20,10 @@ describe('proxy', () => {
     expect(res.headers.get('x-middleware-next')).toBe('1')
   })
 
+  it('lets the scheduler reach every job route, each of which checks the internal token', () => {
+    for (const path of ['/api/bell/cleanup', '/api/fx/sync', '/api/insights/monthly', '/api/recurring/sync']) expect(visit(path).status).toBe(200)
+  })
+
   it('still refuses other API routes without a session', () => {
     expect(visit('/api/insights/stream').status).toBe(401)
     expect(visit('/api/v1').status).toBe(401)
