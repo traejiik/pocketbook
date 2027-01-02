@@ -18,7 +18,8 @@ describe('owner recovery', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('updates the existing owner and revokes sessions in one write', async () => {
+  // These hash passwords for real, which takes seconds while other tests run.
+  it('updates the existing owner and revokes sessions in one write', { timeout: 20_000 }, async () => {
     const { db, update } = fakeDb(['owner']);
     await resetOwnerPassword(db, password);
     expect(update).toHaveBeenCalledOnce();
@@ -40,7 +41,7 @@ describe('owner recovery', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('resets once while configured and rearms on a boot without a value', async () => {
+  it('resets once while configured and rearms on a boot without a value', { timeout: 20_000 }, async () => {
     const { db, update } = fakeDb(['owner']);
     const state = { bootPasswordResetArmed: true, lastBootPasswordResetHash: null as string | null };
     const appSettings = {
