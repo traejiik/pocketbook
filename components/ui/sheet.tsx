@@ -70,7 +70,7 @@ function SheetContent({
           {...props}
         >
           {draggable && (
-            <div aria-hidden className="flex shrink-0 cursor-grab justify-center pt-3 pb-3.5 active:cursor-grabbing">
+            <div aria-hidden className="flex shrink-0 cursor-grab select-none justify-center pt-3 pb-3.5 active:cursor-grabbing">
               <div className="h-1.5 w-10 rounded-full bg-border" />
             </div>
           )}
