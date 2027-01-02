@@ -7,10 +7,10 @@ import { initials } from '@/lib/colors'
 import { longDay, shortDay, tileOf, type InsightNote } from '@/lib/insights/view'
 import { cn } from '@/lib/utils'
 
-const TILE = 'flex h-[98px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[26px] px-1 text-center md:h-[84px] md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-left wide:gap-3.5 wide:px-5'
-const FACE = 'flex size-[34px]! shrink-0 items-center justify-center rounded-[11px] text-[13px] font-semibold md:size-[46px]! md:rounded-[14px]'
-const DAY = 'block truncate text-[13px] leading-[18px] font-semibold md:text-[15px] md:leading-[21px]'
-const LINE = 'tabular block truncate text-[11.5px] leading-4 tracking-[-0.02em] text-muted-foreground md:text-[13px] md:leading-[18px] wide:tracking-normal'
+const TILE = 'flex h-[98px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[26px] px-1 text-center md:h-[72px] md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-left'
+const FACE = 'flex size-[34px]! shrink-0 items-center justify-center rounded-[11px] text-[13px] font-semibold md:size-10! md:rounded-[13px]'
+const DAY = 'block truncate text-[13px] leading-[18px] font-semibold md:text-[14.5px] md:leading-5'
+const LINE = 'tabular block truncate text-[11.5px] leading-4 tracking-[-0.02em] text-muted-foreground md:text-[13px] md:leading-[18px]'
 
 /** A month's check-ins, oldest first, and when the next one comes. */
 export function CheckInTiles({ month, notes, chosen, next, colors, onPick }: {
@@ -35,11 +35,11 @@ export function CheckInTiles({ month, notes, chosen, next, colors, onPick }: {
   }, [chosen, notes.length])
 
   return (
-    // Four share the row, or five from 1241px. More slide sideways.
+    // On phones four share the row. From 768px each is half as wide as a card above. More slide sideways.
     <ul
       ref={row}
       aria-label={`Check-ins in ${month}`}
-      className="-mx-5 mt-2.5 grid auto-cols-[minmax(calc((100%-24px)/4),1fr)] grid-flow-col gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:mt-3 md:auto-cols-[minmax(calc((100%-36px)/4),1fr)] wide:auto-cols-[minmax(calc((100%-48px)/5),1fr)] md:gap-3 md:px-0"
+      className="-mx-5 mt-2.5 grid auto-cols-[minmax(calc((100%-24px)/4),1fr)] grid-flow-col gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:mt-3 md:auto-cols-[calc((100%-36px)/4)] wide:auto-cols-[calc((100%-60px)/6)] md:gap-3 md:px-0"
     >
       {notes.map((note) => {
         const tile = tileOf(note)
@@ -62,12 +62,8 @@ export function CheckInTiles({ month, notes, chosen, next, colors, onPick }: {
                   </Face>
                 )}
               <span className="w-full min-w-0 md:w-auto">
-                <b className={DAY}>{tile.day}</b>
-                <small className={cn(LINE, 'wide:hidden')}>{tile.short}</small>
-                {/* A long name gives way, never its amount. */}
-                <small className={cn(LINE, 'max-wide:hidden', tile.category && 'flex gap-1')}>
-                  {tile.category ? <><span className="truncate">{tile.category.name}</span><span className="shrink-0">{tile.category.change}</span></> : tile.line}
-                </small>
+                <Day day={note.coversTo} />
+                <small className={LINE}>{tile.short}</small>
               </span>
             </button>
           </li>
@@ -77,13 +73,22 @@ export function CheckInTiles({ month, notes, chosen, next, colors, onPick }: {
         <li className={cn(TILE, 'bg-card/45 text-muted-foreground')}>
           <Face className="bg-foreground/6"><Clock className="size-[18px]" /></Face>
           <span className="w-full min-w-0 md:w-auto">
-            <b className={DAY}>{shortDay(next)}</b>
-            <small className={cn(LINE, 'wide:hidden')}>Next</small>
-            <small className={cn(LINE, 'max-wide:hidden')}>Next check-in</small>
+            <Day day={next} />
+            <small className={LINE}>Next</small>
           </span>
         </li>
       )}
     </ul>
+  )
+}
+
+/** The month in full where the longest one fits. */
+function Day({ day }: { day: string }) {
+  return (
+    <b className={DAY}>
+      <span className="max-[899px]:hidden wide:max-[1399px]:hidden">{longDay(day)}</span>
+      <span className="min-[900px]:max-wide:hidden min-[1400px]:hidden">{shortDay(day)}</span>
+    </b>
   )
 }
 

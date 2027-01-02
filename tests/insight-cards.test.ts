@@ -100,12 +100,13 @@ describe('the tiles', () => {
     expect(html).toContain('aria-label="Check-ins in December"')
     expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*aria-label="Check-in on 20 December, Groceries \+38 200 Ft"/)
     expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="Check-in on 10 December, note"/)
-    expect(html).not.toContain('Next check-in')
+    expect(html).not.toContain('>Next<')
   })
   it('say when the next one comes, which cannot be pressed', () => {
     const html = tiles('2026-12-31')
-    expect(html).toContain('31 Dec')
-    expect(html).toContain('Next check-in')
+    expect(html).toContain('>31 Dec<')
+    expect(html).toContain('>31 December<')
+    expect(html).toContain('>Next<')
     expect(count(html, '<button')).toBe(2)
   })
   it('keep the letters of a category that is gone', () => {
