@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
+import { usePageMove } from '@/components/providers/page-move-context';
 import { ModelTag } from '@/components/insights/ModelTag';
 import { navIdForPath, titleForPath } from '@/components/shell/nav';
 import { NotificationsBell } from '@/components/shell/NotificationsBell';
@@ -13,8 +13,8 @@ import { settingsPlace } from '@/lib/settings/place';
 // colour of the page's top while that is under it. A page inside Settings has a back
 // button and its own name here, and no bell or account.
 export function MobileTopBar({ displayName, model }: { displayName?: string; model: string }) {
-  const pathname = usePathname();
-  const place = settingsPlace(pathname);
+  const { at } = usePageMove();
+  const place = settingsPlace(at);
   const back = place?.parent;
 
   return (
@@ -31,9 +31,9 @@ export function MobileTopBar({ displayName, model }: { displayName?: string; mod
           </Link>
         )}
         <h1 className="text-[21px] font-semibold tracking-tight leading-tight shrink-0 max-w-full truncate">
-          {place?.title ?? titleForPath(pathname)}
+          {place?.title ?? titleForPath(at)}
         </h1>
-        {navIdForPath(pathname) === 'insights' && <ModelTag model={model} className="ml-2 shrink" />}
+        {navIdForPath(at) === 'insights' && <ModelTag model={model} className="ml-2 shrink" />}
       </div>
       {!back && (
         <div className="flex shrink-0 items-center gap-1.5">

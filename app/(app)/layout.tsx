@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { SessionProvider } from 'next-auth/react';
 import { AppShell } from '@/components/shell/AppShell';
 import { TransactionSheetProvider } from '@/components/providers/sheet-context';
+import { PageMoveProvider } from '@/components/providers/page-move-context';
 import { NotificationsProvider } from '@/components/providers/notifications-context';
 import { getAnchorCurrency, getAnchorRates } from '@/lib/fx';
 import { getBell } from '@/lib/bell/read';
@@ -87,17 +88,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <script dangerouslySetInnerHTML={{ __html: DRAW_ONCE_SCRIPT }} />
       <NotificationsProvider bell={bell} dueCount={renewalsSoon.length}>
         <TransactionSheetProvider potBalances={potBalances} resolver={resolver}>
-          <AppShell
-            today={civilTodayUtc().toISOString().slice(0, 10)}
-            categories={serialisedCategories}
-            recurringRules={serialisedRules}
-            rates={rates}
-            displayName={session.user.name ?? 'User'}
-            model={settings?.ollamaModel ?? 'llama3.1:8b'}
-            shortcuts={shortcuts}
-          >
-            {children}
-          </AppShell>
+          <PageMoveProvider>
+            <AppShell
+              today={civilTodayUtc().toISOString().slice(0, 10)}
+              categories={serialisedCategories}
+              recurringRules={serialisedRules}
+              rates={rates}
+              displayName={session.user.name ?? 'User'}
+              model={settings?.ollamaModel ?? 'llama3.1:8b'}
+              shortcuts={shortcuts}
+            >
+              {children}
+            </AppShell>
+          </PageMoveProvider>
         </TransactionSheetProvider>
       </NotificationsProvider>
     </SessionProvider>

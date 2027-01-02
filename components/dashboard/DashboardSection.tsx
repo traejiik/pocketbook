@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
+import { PageLink } from '@/components/shell/PageLink'
 import { cn } from '@/lib/utils'
 
 /** One row of a Dashboard list: a card of its own. */
@@ -22,14 +22,14 @@ export function DashboardSection({ title, sub, href, link, className, children }
           <h2 className="text-[15px] font-semibold leading-[1.45] tracking-[-0.015em]">{title}</h2>
           <p className="tabular mt-0.5 text-[12px] leading-normal text-muted-foreground">{sub}</p>
         </div>
-        <Link
+        <PageLink
           href={href}
           aria-label={`${link}: ${title}`}
           className="relative inline-flex shrink-0 items-center gap-1 py-1 text-[12px] text-muted-foreground transition-colors after:absolute after:-inset-x-2 after:-inset-y-2.5 hover:text-foreground"
         >
           {link}
           <ChevronRight className="size-3" aria-hidden="true" />
-        </Link>
+        </PageLink>
       </div>
       {children}
     </section>

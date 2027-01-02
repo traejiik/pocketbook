@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, RefreshCw, Settings, Sparkles } from 'lucide-react'
 import { CheckInTiles } from '@/components/insights/CheckInTiles'
 import { ModelTag } from '@/components/insights/ModelTag'
 import { NoteCards } from '@/components/insights/NoteCards'
 import { Problem } from '@/components/insights/Problem'
+import { PageLink } from '@/components/shell/PageLink'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { nextCheckIn, type NotesPerMonth } from '@/lib/checkpoints'
@@ -106,9 +106,9 @@ export function InsightsView({ notes: loaded, colors, firstMonth, latestDataMont
               <Button variant="surface" icon={RefreshCw} onClick={start} {...waiting} className={cn(waiting.className, 'max-md:hidden')}>Regenerate</Button>
             </>
           )}
-          <Link href="/settings/insights" aria-label="Insights settings" className={buttonVariants({ variant: 'surface', size: 'icon' })}>
+          <PageLink href="/settings/insights" aria-label="Insights settings" className={buttonVariants({ variant: 'surface', size: 'icon' })}>
             <Settings className="size-[19px]" />
-          </Link>
+          </PageLink>
         </div>
       </div>
 

@@ -57,7 +57,7 @@ function paint() {
     root.style.backgroundColor = ''
     return
   }
-  const top = document.querySelector('[data-top]')
+  const top = document.querySelector('[data-top]:not([hidden] *)')
   const { mix, past } = barOver(top?.getBoundingClientRect() ?? null, bar.getBoundingClientRect().bottom)
   if (top && past !== bar.hasAttribute('data-past')) {
     // Only this step is timed. While the top is under the bar, the scroll itself is the fade.

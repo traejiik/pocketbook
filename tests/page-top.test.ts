@@ -17,9 +17,9 @@ describe('a page with a coloured top', () => {
 
   it('colours the shell through CSS, for every tone', () => {
     const css = source('app/globals.css')
-    for (const tone of ['green', 'orange', 'blue']) expect(css).toContain(`.shell-page:has([data-top='${tone}'])`)
+    for (const tone of ['green', 'orange', 'blue']) expect(css).toContain(`.shell-page:has([data-top='${tone}']:not([hidden] *))`)
     expect(source('components/shell/AppShell.tsx')).toContain('shell-page flex flex-col')
-    expect(source('components/shell/AppShell.tsx')).toContain('has-[[data-top]]:pt-0')
+    expect(source('components/shell/AppShell.tsx')).toContain('has-[[data-top]:not([hidden]_*)]:pt-0')
   })
 
   it('leaves the header and the phone bar no background of their own', () => {

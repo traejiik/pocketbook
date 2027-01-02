@@ -1,8 +1,9 @@
 'use client';
 
-import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
+import { usePageMove } from '@/components/providers/page-move-context';
 import { NotificationsBell } from '@/components/shell/NotificationsBell';
 import { ProfileMenu } from '@/components/shell/ProfileMenu';
 import { titleForPath, navIdForPath } from '@/components/shell/nav';
@@ -17,12 +18,12 @@ interface HeaderProps {
 // Desktop / tablet header (md+): fixed title slot, search (desktop only), right cluster.
 // Its colours come from the page's top, when it has one (`PageTop`).
 export function Header({ displayName = 'User', className }: HeaderProps) {
-  const router = useRouter();
+  const { at, go } = usePageMove();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const title = titleForPath(pathname);
+  const title = titleForPath(at);
   const isTransactions = navIdForPath(pathname) === 'transactions';
 
   useEffect(() => {
@@ -41,9 +42,9 @@ export function Header({ displayName = 'User', className }: HeaderProps) {
     const input = e.currentTarget;
     const text = input.value.trim();
     if (e.key === 'Enter' && text && !isTransactions) {
-      input.value = '';
+      // The words stay until the results land, when the field below starts anew with them.
       input.blur();
-      router.push(`/transactions?q=${encodeURIComponent(text)}`);
+      go(`/transactions?q=${encodeURIComponent(text)}`);
     }
     if (e.key === 'Escape') {
       input.value = '';

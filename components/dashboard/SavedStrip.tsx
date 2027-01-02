@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import { PiggyBank } from 'lucide-react'
+import { PageLink } from '@/components/shell/PageLink'
 import { fmtAnchor } from '@/lib/format'
 import type { SavingsSummary } from '@/lib/savings/summary'
 import { cn } from '@/lib/utils'
@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 export function SavedStrip({ savings, anchor, className }: { savings: SavingsSummary; anchor: string; className?: string }) {
   const parts = savings.pots.filter((p) => p.includeInSavings && p.share > 0)
   return (
-    <Link
+    <PageLink
       href="/savings"
       className={cn('calm-card flex min-h-[72px] flex-wrap items-center gap-3.5 px-5 py-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 md:flex-nowrap md:px-6', className)}
     >
@@ -26,6 +26,6 @@ export function SavedStrip({ savings, anchor, className }: { savings: SavingsSum
           {parts.map((p) => <i key={p.id} className="min-w-1 rounded-full" style={{ flex: p.share, background: p.color }} />)}
         </span>
       )}
-    </Link>
+    </PageLink>
   )
 }
