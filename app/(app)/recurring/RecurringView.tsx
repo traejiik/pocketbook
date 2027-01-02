@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useOptimistic, useState, useTransition } from 'react'
-import Link from 'next/link'
 import { Plus, RepeatIcon } from 'lucide-react'
 import { useFabContext } from '@/components/providers/fab-context'
 import { AllRulesSheet } from '@/components/recurring/AllRulesSheet'
@@ -11,6 +10,7 @@ import { GroupTile, TILE_ROWS, type GroupId } from '@/components/recurring/Group
 import { RecurringForm, type AnchorRates, type EditableRule, type RecurringFormTarget } from '@/components/recurring/RecurringForm'
 import { RecurringHero } from '@/components/recurring/RecurringHero'
 import { NewRuleBar, NewRuleTile, PlanTile, SingleTile } from '@/components/recurring/RuleTiles'
+import { PageLink } from '@/components/shell/PageLink'
 import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { Segmented } from '@/components/ui/segmented'
@@ -153,9 +153,9 @@ export function RecurringView({ rules, archivedRules, categories, anchorCurrency
             action={(
               <div className="flex flex-col items-center gap-1">
                 <Button icon={Plus} onClick={openNew}>New rule</Button>
-                <Link href="/settings/data" className="inline-flex h-11 items-center rounded-full px-3 text-[13px] font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
+                <PageLink href="/settings/data" className="inline-flex h-11 items-center rounded-full px-3 text-[13px] font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
                   Import from a CSV file
-                </Link>
+                </PageLink>
               </div>
             )}
           />

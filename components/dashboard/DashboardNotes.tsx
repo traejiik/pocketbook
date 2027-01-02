@@ -1,6 +1,6 @@
-import Link from 'next/link'
 import { X } from 'lucide-react'
 import { NoteCard } from '@/components/finance/NoteCard'
+import { PageLink } from '@/components/shell/PageLink'
 import { dismissOwnerNamesPrompt } from '@/server-actions/owner-names'
 
 const LINK = 'text-foreground underline underline-offset-2'
@@ -11,7 +11,7 @@ export function NamesNote() {
     <aside className="calm-card flex items-center gap-2 py-1.5 pl-[18px] pr-1.5 text-[13px] leading-normal text-muted-foreground">
       <p className="min-w-0 flex-1">
         Add your name and a name for this app.{' '}
-        <Link href="/settings/profile" className={LINK}>Add names</Link>
+        <PageLink href="/settings/profile" className={LINK}>Add names</PageLink>
       </p>
       <form action={dismissOwnerNamesPrompt} className="flex">
         <button
@@ -35,7 +35,7 @@ export function UnconvertedNote({ count, anchor }: { count: number; anchor: stri
         {count} transaction{count === 1 ? '' : 's'} in the ledger couldn&apos;t be converted to {anchor}.
       </span>{' '}
       The totals below leave {count === 1 ? 'it' : 'them'} out. Add a rate in{' '}
-      <Link href="/settings/money" className={LINK}>Settings</Link>.
+      <PageLink href="/settings/money" className={LINK}>Settings</PageLink>.
     </NoteCard>
   )
 }

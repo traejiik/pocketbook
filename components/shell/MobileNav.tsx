@@ -1,10 +1,9 @@
 'use client';
 
 import {
-  startTransition, useEffect, useMemo, useOptimistic, useRef, useState,
+  useEffect, useMemo, useRef, useState,
   type MouseEvent, type PointerEvent,
 } from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { LayoutGrid, List, Repeat, PiggyBank, Plus, Menu, type LucideIcon } from 'lucide-react';
@@ -14,8 +13,10 @@ import { UNFOLDED, TOP_ZONE, foldOnScroll, unfoldHere } from '@/lib/nav/fold';
 import { typeGlyph } from '@/lib/transactions/type';
 import { paidAmountText } from '@/components/transactions/rows';
 import { useFabContext } from '@/components/providers/fab-context';
+import { usePageMove } from '@/components/providers/page-move-context';
 import { useTransactionSheet, type EditingTx } from '@/components/providers/sheet-context';
 import { MobileNavList, type HoldItem } from '@/components/shell/MobileNavList';
+import { PageLink } from '@/components/shell/PageLink';
 import { NAV, navIdForPath } from '@/components/shell/nav';
 import type { Countdown } from '@/lib/recurring/countdown';
 
@@ -82,9 +83,9 @@ export function MobileNav({ onAdd, coming = null, shortcuts }: MobileNavProps) {
   const { fabAction, requestRule } = useFabContext();
   const { openNew, openNewOfType, openEdit } = useTransactionSheet();
 
-  // The tapped tab lights at once and stays lit until its page lands; React puts
-  // the real one back if the navigation never does.
-  const [activeId, showAsActive] = useOptimistic(navIdForPath(pathname));
+  // The tapped tab lights at once, before its page has landed.
+  const { at, go } = usePageMove();
+  const activeId = navIdForPath(at);
   const activeIndex = TABS.findIndex((tab) => tab.id === activeId);
   const active = activeIndex < 0 ? MORE_TAB : activeIndex;
   const deepItem = MORE.find((item) => item.id === activeId);
@@ -122,10 +123,10 @@ export function MobileNav({ onAdd, coming = null, shortcuts }: MobileNavProps) {
           label: rule.name,
           meta: fmtDate(rule.nextDue, { short: true }),
           lead: { category: rule.category },
-          to: { id: 'recurring', href: '/recurring' },
+          to: '/recurring',
           run: () => requestRule(rule.id),
         })),
-        { key: 'new', label: 'New rule', to: { id: 'recurring', href: '/recurring' }, run: () => requestRule('new') },
+        { key: 'new', label: 'New rule', to: '/recurring', run: () => requestRule('new') },
       ],
       // A deposit needs a pot to go into.
       pots.length === 0 ? [] : [
@@ -134,7 +135,7 @@ export function MobileNav({ onAdd, coming = null, shortcuts }: MobileNavProps) {
           label: pot.name,
           meta: fmtAnchor(pot.balance, anchorCurrency),
           lead: { category: pot },
-          to: { id: 'savings', href: '/savings' },
+          to: '/savings',
         })),
         { key: 'new', label: 'New deposit', run: () => openNewOfType('SAVINGS') },
       ],
@@ -142,7 +143,7 @@ export function MobileNav({ onAdd, coming = null, shortcuts }: MobileNavProps) {
         key: item.id,
         label: item.label,
         lead: { icon: item.icon },
-        to: { id: item.id, href: `/${item.id}` },
+        to: `/${item.id}`,
         current: item.id === activeId,
       })),
     ];
@@ -199,12 +200,9 @@ export function MobileNav({ onAdd, coming = null, shortcuts }: MobileNavProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [touch.open]);
 
-  function go(id: string, href: string) {
+  function open(href: string) {
     unfold();
-    startTransition(() => {
-      showAsActive(id);
-      router.push(href);
-    });
+    go(href);
   }
 
   /** Loads a tab's page while the finger is still down, so letting go finds it on its way. */
@@ -223,7 +221,7 @@ export function MobileNav({ onAdd, coming = null, shortcuts }: MobileNavProps) {
     if (tab === MORE_TAB) return reveal(MORE_TAB);
     shut();
     const { id } = TABS[tab];
-    if (id !== activeId) return go(id, `/${id}`);
+    if (id !== activeId) return open(`/${id}`);
     // The tab you are on goes back to the top, and from there to its plain
     // page, so an old month on Transactions is still one tap from this one.
     if (window.scrollY > TOP_ZONE) {
@@ -231,14 +229,14 @@ export function MobileNav({ onAdd, coming = null, shortcuts }: MobileNavProps) {
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
     } else if (window.location.search) {
-      router.push(`/${id}`);
+      go(`/${id}`);
     }
   }
 
   function pick(item: HoldItem) {
     shut();
     item.run?.();
-    if (item.to && item.to.href !== pathname) go(item.to.id, item.to.href);
+    if (item.to && item.to !== at) open(item.to);
   }
 
   function arm(tab: number) {
@@ -434,7 +432,7 @@ export function MobileNav({ onAdd, coming = null, shortcuts }: MobileNavProps) {
           const note = id === 'recurring' ? coming : null;
           const { glyph, ...props } = tabProps(i, id, note ? `${label}, ${note.spoken}` : label);
           return (
-            <Link key={id} href={`/${id}`} {...props}>
+            <PageLink key={id} href={`/${id}`} {...props}>
               <Glyph icon={Icon} {...glyph}>
                 {note && (
                   <span
@@ -446,7 +444,7 @@ export function MobileNav({ onAdd, coming = null, shortcuts }: MobileNavProps) {
                   />
                 )}
               </Glyph>
-            </Link>
+            </PageLink>
           );
         })}
 
