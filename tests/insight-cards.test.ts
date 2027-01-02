@@ -25,7 +25,7 @@ const count = (html: string, part: string) => html.split(part).length - 1
 describe('the cards', () => {
   it('say what moved, what was behind it, and what to do, in that order', () => {
     const headings = [...cards().matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map((m) => m[1])
-    expect(headings).toEqual(['What moved', 'Biggest in Groceries', 'What to do'])
+    expect(headings).toEqual(['Biggest Mover', 'Largest transaction in Groceries', 'Recommended Actions'])
     const quiet = cards({ facts: {
       ...facts, headline: null,
       quiet: { expense: 400_000, prevExpense: 410_000, biggest: { id: 'r', name: 'Rent', value: 210_000 } },

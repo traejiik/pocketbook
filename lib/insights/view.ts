@@ -60,7 +60,7 @@ export function biggestOf(facts: InsightFacts, period: InsightPeriod): Biggest {
   }
   const share = shareOf(largest?.amount ?? value, value)
   return {
-    heading: `Biggest in ${name}`,
+    heading: `Largest transaction in ${name}`,
     name: largest?.description ?? 'All of it',
     amount: money(largest?.amount ?? value),
     share,

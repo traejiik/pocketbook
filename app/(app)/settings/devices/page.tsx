@@ -14,8 +14,8 @@ export default async function DevicesPage() {
 
   return (
     <>
-      <SettingsCard title="Connected">
-        {devices.length === 0 && <CardNote>Nothing is connected yet.</CardNote>}
+      <SettingsCard title="Devices">
+        {devices.length === 0 && <CardNote>No devices connected.</CardNote>}
         {devices.map((device) => (
           <LinkRow
             key={device.id}

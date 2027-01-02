@@ -28,5 +28,5 @@ export default async function InsightsSettingsPage() {
 /** Ollama can take three seconds to not answer, so the page never waits for it. */
 async function OllamaRow({ url }: { url: string }) {
   const connected = await pingOllama(url);
-  return <InfoRow label="Ollama" sub={url} value={connected ? 'Connected' : 'Not connected'} tone={connected ? undefined : 'danger'} />;
+  return <InfoRow label="Ollama" sub={url} value={connected ? 'Connected' : 'Not connected'} tone={connected ? 'success' : 'danger'} />;
 }

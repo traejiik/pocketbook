@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { CsvImportRow } from '@/components/import/CsvImportRow';
 import { RecurringImportReview } from '@/components/import/RecurringImportReview';
 import { TransactionImportReview } from '@/components/import/TransactionImportReview';
-import { ActionRow, InfoRow, LinkRow, SettingsCard } from '@/components/settings/rows';
+import { ActionRow, LinkRow, SettingsCard } from '@/components/settings/rows';
 import { QuestionCard } from '@/components/ui/question-panel';
 import { downloadCsv } from '@/lib/download-csv';
 import type { BackupStatus } from '@/lib/operations/backup';
@@ -54,7 +54,7 @@ export function DataSettings({ backupStatus, nextBackupRun, dbSize, ruleCount }:
 
   return (
     <>
-      <BackupSettings status={backupStatus} nextRun={nextBackupRun} dim={asking} />
+      <BackupSettings status={backupStatus} nextRun={nextBackupRun} dbSize={dbSize} dim={asking} />
 
       <SettingsCard title="Import" dim={asking}>
         <CsvImportRow<Extract<TransactionImportPreview, { ok: true }>>
@@ -100,7 +100,6 @@ export function DataSettings({ backupStatus, nextBackupRun, dbSize, ruleCount }:
 
       <SettingsCard title="Export" dim={asking}>
         <ActionRow id="export-recurring" label="Recurring rules" sub="As a CSV file" action="Download" pending={exporting} onPress={exportRules} />
-        <InfoRow label="Database size" value={dbSize} />
       </SettingsCard>
 
       {asking ? (

@@ -42,7 +42,7 @@ export function CategoriesPlaceholder() {
       </div>
 
       <ul className="mt-2.5 grid gap-2.5 md:mt-3 md:gap-3 md:grid-cols-2 md:max-wide:[&>li:last-child]:col-span-2 wide:grid-cols-3">
-        <Highlight title="Used most">
+        <Highlight title="Most Used">
           <Entry i={0} />
           <span className="flex w-[136px] shrink-0 flex-row-reverse flex-wrap-reverse content-start gap-1">
             {Array.from({ length: 24 }, (_, i) => <Skeleton key={i} className="size-2.5 rounded-full" />)}
@@ -57,7 +57,7 @@ export function CategoriesPlaceholder() {
             ))}
           </span>
         </Highlight>
-        <Highlight title="Same every month"><Entry i={2} /><Entry i={3} /></Highlight>
+        <Highlight title="Unchanged Every Month"><Entry i={2} /><Entry i={3} /></Highlight>
       </ul>
     </div>
   )

@@ -83,7 +83,7 @@ Opened by type, with what stands out underneath: used most, furthest from usual,
 
 ### Insights
 
-What moved, what was behind it, and what to do, with the figures drawn beside the words.
+The biggest mover, what was behind it, and recommended actions, with the figures drawn beside the words.
 
 ![Insights](docs/screenshots/insights.png)
 

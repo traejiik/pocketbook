@@ -29,7 +29,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
         <SectionList
           name={name}
           initial={(owner?.displayName?.trim() || session?.user?.email || 'U').charAt(0).toUpperCase()}
-          about={`${settings?.instanceName?.trim() || 'Pocketbook'}, ${appVersion()}`}
+          about={`${settings?.instanceName?.trim() || 'Pocketbook'} • ${appVersion()}`}
           lines={{
             money: moneyLine({
               anchor: settings?.anchorCurrency ?? 'HUF',

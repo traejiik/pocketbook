@@ -31,15 +31,18 @@ export function AddCurrency({ fxAutoSync }: { fxAutoSync: boolean }) {
   }
 
   return (
-    <SettingsCard title="Currency code">
+    <SettingsCard>
       <form onSubmit={submit}>
         <SettingsField
-          id="currency-code" label="Three letters" placeholder="CHF" maxLength={3}
+          id="currency-code" label="Currency code" placeholder="CHF" maxLength={3}
           autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
           value={code} onChange={(e) => { setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, '')); setError(''); }}
           readOnly={pending} error={error || undefined}
         />
-        <CardNote>Its rate is fetched when you add it{fxAutoSync ? ', then updated every day.' : '. Daily updates are off.'}</CardNote>
+        <CardNote>
+          Enter a <strong className="font-semibold text-foreground">three-letter</strong> currency code for the new currency. The rate will be fetched when added.
+          {!fxAutoSync && ' Automatic updates are off.'}
+        </CardNote>
         <SettingsButtons><Button type="submit" disabled={pending || !ready}>{ready ? `Add ${code}` : 'Add currency'}</Button></SettingsButtons>
       </form>
     </SettingsCard>

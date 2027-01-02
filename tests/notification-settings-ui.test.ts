@@ -285,9 +285,9 @@ describe('the Notifications page', () => {
 
   it('lists what it can send, what went wrong first', () => {
     expectInOrder(render(), [
-      'Send to Discord', 'Webhook and sender', 'Ledger',
-      'When something goes wrong', 'System alerts', 'Failed jobs', 'Backup failed',
-      'When something is done', 'Recurring logged', 'Insight ready', 'Backup done',
+      'Enable Discord', 'Webhook Configuration', 'Ledger',
+      'System Alerts', 'App status', 'Failed jobs', 'Backup failed',
+      'Task Completion', 'Recurring logged', 'Insight ready', 'Backup done',
     ])
   })
 

@@ -45,10 +45,10 @@ function Names({ displayName, instanceName }: { displayName: string; instanceNam
   }
 
   return (
-    <SettingsCard title="Names">
+    <SettingsCard title="Identity">
       <form method="post" onSubmit={submit}>
         <div className="grid gap-x-4 md:grid-cols-2">
-          <SettingsField id="owner-display-name" label="Your name" name="displayName" autoComplete="name" maxLength={80}
+          <SettingsField id="owner-display-name" label="Display Name" name="displayName" autoComplete="name" maxLength={80}
             value={display} onChange={(e) => setDisplay(e.target.value)} readOnly={pending} />
           <SettingsField id="owner-instance-name" label="Instance name" name="instanceName" autoComplete="off" maxLength={80}
             value={instance} onChange={(e) => setInstance(e.target.value)} readOnly={pending} />

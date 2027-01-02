@@ -41,7 +41,7 @@ describe('Devices', () => {
 
   it('says so when there is none', async () => {
     findMany.mockResolvedValue([])
-    expect(renderToStaticMarkup(await DevicesPage())).toContain('Nothing is connected yet.')
+    expect(renderToStaticMarkup(await DevicesPage())).toContain('No devices connected.')
   })
 })
 

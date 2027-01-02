@@ -55,7 +55,7 @@ export function InsightsPlaceholder({ model }: { model: string }) {
           <Text />
         </li>
         <li className={cn('calm-card', CARD, 'max-md:grid-rows-[20px_212px_1fr_44px] md:max-wide:grid-rows-[20px_206px_1fr_44px] wide:grid-rows-[20px_276px_1fr_44px]')}>
-          <h3 className="truncate text-sm leading-5 font-medium">What to do</h3>
+          <h3 className="truncate text-sm leading-5 font-medium">Recommended Actions</h3>
           <span className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-3.5 wide:gap-[18px]">
             <Skeleton className="rounded-[20px]" />
             <Line h={36} w={214} bar={24} />

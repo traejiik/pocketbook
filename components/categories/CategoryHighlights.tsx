@@ -29,7 +29,7 @@ export function CategoryHighlights({ highlights: { used, unusual, steady }, anch
       )}
     >
       {used && (
-        <Card title="Used most">
+        <Card title="Most Used">
           <Entry category={used.category}>{used.count} times</Entry>
           <span aria-hidden="true" className="flex w-[136px] shrink-0 flex-row-reverse flex-wrap-reverse content-start gap-1">
             {Array.from({ length: Math.min(used.count, MOST_DOTS) }, (_, i) => (
@@ -55,7 +55,7 @@ export function CategoryHighlights({ highlights: { used, unusual, steady }, anch
         </Card>
       )}
       {steady.length > 0 && (
-        <Card title="Same every month">
+        <Card title="Unchanged Every Month">
           {steady.map((s) => <Entry key={s.category.id} category={s.category}>{s.exact ? '' : '≈ '}{fmtAnchor(s.each, anchor)}</Entry>)}
         </Card>
       )}
