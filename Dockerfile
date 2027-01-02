@@ -1,5 +1,5 @@
 FROM node:24-alpine3.22 AS base
-RUN npm install -g pnpm@12.6.0
+RUN npm install -g pnpm@12.31.0
 
 # --- deps stage ---
 FROM base AS deps
