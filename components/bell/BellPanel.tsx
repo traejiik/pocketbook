@@ -12,6 +12,7 @@ import { FormError } from '@/components/ui/form-error'
 import { QuestionPanel } from '@/components/ui/question-panel'
 import type { ListItem } from '@/lib/bell/list'
 import { noticeTitle, whenText } from '@/lib/bell/text'
+import { plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const LINE = 'block text-[12.5px] leading-[18px] text-notice-ink'
@@ -92,7 +93,7 @@ export function BellPanel({ startOpen = false }: { startOpen?: boolean }) {
             <li className={ROW}>
               <span aria-hidden className={cn(MARK, 'bg-warning/18 text-warning-ink')}><CalendarDays className="size-[18px]" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium">{dueCount} recurring payment{dueCount === 1 ? '' : 's'}</span>
+                <span className="block text-sm font-medium">{plural(dueCount, 'recurring payment')}</span>
                 <span className={LINE}>Due in the next 7 days</span>
               </span>
               <span className={LINE}>Today</span>
