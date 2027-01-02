@@ -10,12 +10,12 @@ const december: DashboardMonth = {
 const nothing = { ...december, income: 0, expense: 0, savings: 0, net: 0, incomeUsedPct: 0, categories: [], rows: 0 }
 /** Amounts are grouped with no-break spaces. */
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ')
-const chips = monthChips
+const chips = (m: DashboardMonth) => monthChips(m, false)
 
 describe('the words under the four figures', () => {
   it('reads the month against its income', () => {
     expect(chips(december)).toEqual({
-      income: '68% used', expense: '52% of income', savings: '16% of income', net: '32% of income left',
+      income: '68% spent or saved', expense: '52% of income', savings: '16% of income', net: '32% of income left',
     })
   })
 
@@ -29,6 +29,11 @@ describe('the words under the four figures', () => {
   it('says nothing has happened yet', () => {
     expect(isQuiet(nothing)).toBe(true)
     expect(new Set(Object.values(chips(nothing)))).toEqual(new Set(['Nothing yet']))
+  })
+
+  it('does not say "yet" about a month that is over', () => {
+    expect(new Set(Object.values(monthChips(nothing, true)))).toEqual(new Set(['Nothing']))
+    expect(new Set(Object.values(monthChips({ ...nothing, rows: 1, expense: 5_000, net: -5_000 }, true)))).toEqual(new Set(['No income']))
   })
 
   it('says by how much a month went over its income', () => {

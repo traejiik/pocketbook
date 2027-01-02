@@ -12,6 +12,7 @@ vi.mock('@/server-actions/owner-names', () => ({ dismissOwnerNamesPrompt: vi.fn(
 
 const { DashboardMonths } = await import('@/components/dashboard/DashboardMonths')
 const { UpcomingCard } = await import('@/components/dashboard/UpcomingCard')
+const { SpendingBreakdown } = await import('@/components/dashboard/SpendingBreakdown')
 const { RecentCard } = await import('@/components/dashboard/RecentCard')
 const { SavedStrip } = await import('@/components/dashboard/SavedStrip')
 const { InsightsLink } = await import('@/components/dashboard/InsightsLink')
@@ -71,6 +72,13 @@ describe('the month on the Dashboard', () => {
     const html = render({ income: 0, expense: 0, savings: 0, net: 0, balanceNet: 0, incomeUsedPct: 0, categories: [], rows: 0 })
     expect(html).toContain('Nothing logged in December yet')
     expect(html).not.toMatch(/NaN|Infinity/)
+  })
+
+  it('leaves "yet" out of the empty card of a month that is over', () => {
+    const month = { ...months({ expense: 0, categories: [] })[6], key: '2026-11' }
+    const html = (past: boolean) => renderToStaticMarkup(createElement(SpendingBreakdown, { month, previous: null, anchor: 'HUF', past }))
+    expect(html(true)).toContain('No expenses in November<')
+    expect(html(false)).toContain('No expenses in November yet<')
   })
 
   it('writes the sign in front of the symbol for other currencies', () => {

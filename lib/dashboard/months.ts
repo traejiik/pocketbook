@@ -33,16 +33,18 @@ export function isQuiet(m: DashboardMonth): boolean {
   return m.rows === 0
 }
 
-/** What each of the four figures means, next to the month's income. */
-export function monthChips(m: DashboardMonth): Record<'income' | 'expense' | 'savings' | 'net', string> {
-  if (isQuiet(m)) return { income: 'Nothing yet', expense: 'Nothing yet', savings: 'Nothing yet', net: 'Nothing yet' }
-  const ofIncome = (v: number) => (m.income > 0 ? `${Math.round((v / m.income) * 100)}% of income` : 'No income yet')
+/** What each of the four figures means, next to the month's income. Nothing more comes to a `past` month, so it is never "yet". */
+export function monthChips(m: DashboardMonth, past: boolean): Record<'income' | 'expense' | 'savings' | 'net', string> {
+  const nothing = past ? 'Nothing' : 'Nothing yet'
+  if (isQuiet(m)) return { income: nothing, expense: nothing, savings: nothing, net: nothing }
+  const noIncome = past ? 'No income' : 'No income yet'
+  const ofIncome = (v: number) => (m.income > 0 ? `${Math.round((v / m.income) * 100)}% of income` : noIncome)
   const over = m.income > 0 ? Math.round((-m.net / m.income) * 100) : 0
   return {
-    income: m.income > 0 ? `${m.incomeUsedPct}% used` : 'No income yet',
+    income: m.income > 0 ? `${m.incomeUsedPct}% spent or saved` : noIncome,
     expense: ofIncome(m.expense),
     savings: m.savings < 0 ? 'Withdrawn' : ofIncome(m.savings),
-    net: over > 0 ? `${over}% over income` : m.income > 0 ? `${ofIncome(m.net)} left` : 'No income yet',
+    net: over > 0 ? `${over}% over income` : m.income > 0 ? `${ofIncome(m.net)} left` : noIncome,
   }
 }
 

@@ -3,8 +3,8 @@ import { monthChips, monthName, type DashboardMonth } from '@/lib/dashboard/mont
 import { cn } from '@/lib/utils'
 
 /** The chosen month in four figures, each with what it means under it. */
-export function MonthFigures({ month, anchor }: { month: DashboardMonth; anchor: string }) {
-  const chips = monthChips(month)
+export function MonthFigures({ month, past, anchor }: { month: DashboardMonth; past: boolean; anchor: string }) {
+  const chips = monthChips(month, past)
   const figures = [
     { label: 'Income', value: month.income, chip: chips.income, tone: '--income' },
     { label: 'Expenses', value: month.expense, chip: chips.expense, tone: '--expense' },
