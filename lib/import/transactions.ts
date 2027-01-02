@@ -259,13 +259,13 @@ export async function classifyImportRows(parsed: ParsedImportRow[], client: Clie
     let status: ImportStatus = 'new'
     if (existing.keys.has(key)) {
       status = 'duplicate'
-      messages.unshift('Already in your ledger')
+      messages.unshift('Already in Pocketbook')
     } else if (seen.has(key)) {
       status = 'duplicate'
       messages.unshift('Repeats an earlier row in this file')
     } else if (recurringRuleId && existing.ruleDays.has(`${recurringRuleId}|${value.date}`)) {
       status = 'duplicate'
-      messages.unshift(`"${value.recurringRuleName}" is already logged on this day`)
+      messages.unshift('Its recurring rule is already logged that day')
     }
     seen.add(key)
 
