@@ -121,7 +121,7 @@ export function CsvImportRow<P>({ id, title, sub, fileLabel, hint, noun, preview
             open: status === 'review',
             // `data` stays, so the sheet can slide away; the next preview replaces it.
             onOpenChange: (open) => { if (!open) setStatus('idle') },
-            done: (r) => { setOutcome(r); setStatus('done'); setData(null) },
+            done: (r) => { setOutcome(r); setStatus('done') },
           })}
         </Fragment>
       )}

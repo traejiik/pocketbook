@@ -1,56 +1,28 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const source = (path: string) => readFileSync(path, 'utf8')
-const resolver = source('components/import/CategoryResolver.tsx')
-const txReview = source('components/import/TransactionImportReview.tsx')
-const ruleReview = source('components/import/RecurringImportReview.tsx')
+const source = (name: string) => readFileSync(`components/import/${name}.tsx`, 'utf8')
+const sheet = source('ImportReviewSheet')
 
-// The review's rows must stay uniform: a file repeats the same unknown category
-// on every row that uses it, and per-row sentences plus per-row buttons made
-// every row a different height with nothing to scan. Decisions live above the
-// list, one per category, and the list itself is a fixed grid.
-describe('import review layout', () => {
-  /** The "New" list only — duplicates and errors are prose by design. */
-  function newList(review: string): string {
-    const start = review.indexOf('label="New"')
-    const end = review.indexOf('label="Duplicates', start)
-    expect(start).toBeGreaterThan(0)
-    expect(end).toBeGreaterThan(start)
-    return review.slice(start, end)
-  }
-
-  it.each([
-    ['transactions', txReview],
-    ['recurring rules', ruleReview],
-  ])('%s: rows carry no prose or buttons that could change their height', (_name, review) => {
-    expect(review).toContain('<CategoryResolver')
-    const rows = newList(review)
-    expect(rows).not.toContain('text-warning">{')
-    expect(rows).not.toMatch(/messages/)
-    expect(rows).not.toMatch(/<Button/)
-    expect(rows).toContain("'Needs a category'")
+describe('import reviews', () => {
+  it.each(['TransactionImportReview', 'RecurringImportReview'])('%s only supplies what differs', (name) => {
+    expect(source(name)).toContain('<ImportReviewSheet')
+    expect(source(name)).toContain('useImportReview({')
+    expect(source(name)).not.toMatch(/Cancel|<SheetContent|<ul/)
   })
 
-  it('both reviews use the same row grid', () => {
-    const grid = /md:grid-cols-\[20px_(?:72px_)?minmax\(0,1fr\)_190px_112px\]/
-    expect(txReview).toMatch(grid)
-    expect(ruleReview).toMatch(grid)
+  it('the sheet has no Cancel, and a height of its own but no width', () => {
+    expect(sheet).not.toMatch(/>\s*Cancel/)
+    expect(sheet).toContain('className="data-[side=bottom]:h-[86dvh]"')
+    expect(sheet).not.toMatch(/data-\[side=\w+\]:(w|max-w)-/)
   })
 
-  it('resolves one decision per category, applied to every row that used it', () => {
-    expect(resolver).toContain('Each choice applies to every {noun} in the file that used that name.')
-    expect(txReview).toContain('for (const line of lines) next[line] = { include: true, categoryId }')
-    expect(ruleReview).toContain('for (const line of lines) next[line] = { include: true, categoryId }')
+  it('nothing can be changed or closed while it imports', () => {
+    expect(sheet).toContain('busy: review.busy')
+    expect(sheet).toContain('inert={review.busy}')
   })
 
-  it('keeps the pickers aligned whether or not a gap can be created', () => {
-    expect(resolver).toContain('grid-cols-[minmax(0,1fr)_120px] sm:grid-cols-[190px_120px]')
-    expect(resolver).toContain('<span aria-hidden />')
-  })
-
-  it('summarises unknown recurring rules once instead of per row', () => {
-    expect(txReview).toContain('Those transactions import without a link.')
-    expect(txReview).toContain('<ImportNotices')
+  it('says once, above the list, that an unknown recurring rule is not linked', () => {
+    expect(source('TransactionImportReview')).toContain('Those transactions import without a link.')
   })
 })

@@ -20,6 +20,9 @@ const buttonVariants = cva(
         /** Every other action on the page or a grey list, where grey would not show. */
         surface:
           "bg-card text-foreground hover:bg-accent aria-expanded:bg-accent",
+        /** The likely answer on a grey card, where full blue would outshine the sheet's main button. */
+        tint:
+          "bg-primary/26 text-foreground hover:bg-primary/34",
         /** The main action on a blue tile, where blue would not show, and the one beside it. */
         tile:
           "bg-tile-foreground text-tile hover:bg-tile-foreground/90 focus-visible:ring-tile-foreground/50",

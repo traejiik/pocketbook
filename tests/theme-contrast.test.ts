@@ -32,6 +32,13 @@ const quiet = readFileSync('components/ui/button.tsx', 'utf8').match(/"bg-tile-f
 THEMES.light['tile-quiet'] = `color-mix(in srgb, hsl(var(--tile-foreground)) ${Number(quiet![1])}%, transparent)`;
 THEMES.dark['tile-quiet'] = `color-mix(in srgb, hsl(var(--background)) ${Number(quiet![2])}%, transparent)`;
 
+// And the share of blue in the likely answer on a grey card.
+const tint = readFileSync('components/ui/button.tsx', 'utf8').match(/"bg-primary\/(\d+) text-foreground hover:bg-primary\/(\d+)"/);
+for (const theme of Object.values(THEMES)) {
+  theme.tint = `color-mix(in srgb, hsl(var(--primary)) ${Number(tint![1])}%, transparent)`;
+  theme['tint-hover'] = `color-mix(in srgb, hsl(var(--primary)) ${Number(tint![2])}%, transparent)`;
+}
+
 function hsl(triplet: string): Rgba {
   const [h, s, l] = triplet.split(/\s+/).map(parseFloat);
   const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
@@ -117,6 +124,13 @@ describe.each(['light', 'dark'] as const)('%s', (theme) => {
   it('both buttons read on a blue tile', () => {
     expect(contrast(theme, 'tile-foreground', 'tile', 'tile-quiet')).toBeGreaterThanOrEqual(4.5);
     expect(contrast(theme, 'tile', 'tile-foreground')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('a tinted button reads on a card and on a grey list', () => {
+    for (const layer of ['tint', 'tint-hover']) {
+      expect(contrast(theme, 'foreground', 'card', layer), layer).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme, 'foreground', 'card', 'inset', layer), layer).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('text reads on the raised panel, and on a picker in it', () => {
