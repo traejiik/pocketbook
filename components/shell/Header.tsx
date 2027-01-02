@@ -42,7 +42,7 @@ export function Header({ displayName = 'User', className }: HeaderProps) {
     const input = e.currentTarget;
     const text = input.value.trim();
     if (e.key === 'Enter' && text && !isTransactions) {
-      input.value = '';
+      // The words stay until the results land, when the field below starts anew with them.
       input.blur();
       go(`/transactions?q=${encodeURIComponent(text)}`);
     }

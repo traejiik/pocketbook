@@ -56,6 +56,13 @@ describe('opening a page', () => {
     expect(pushes).toEqual([])
   })
 
+  it('keeps the words in the header’s search until the results land', () => {
+    const header = source('components/shell/Header.tsx')
+    const enter = header.slice(header.indexOf("e.key === 'Enter'"), header.indexOf("e.key === 'Escape'"))
+    expect(enter).toContain('go(`/transactions?q=')
+    expect(enter).not.toContain("input.value = ''")
+  })
+
   it('wraps the page, and only the page', () => {
     expect(existsSync('components/shell/PageOrPlaceholder.tsx')).toBe(true)
     expect(source('components/shell/AppShell.tsx')).toMatch(/<PageOrPlaceholder[^]*\{children\}\s*<\/PageOrPlaceholder>\s*<\/main>/)
