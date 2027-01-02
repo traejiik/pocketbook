@@ -35,7 +35,9 @@ describe('the amount', () => {
 describe('a question', () => {
   const question: Notice = { ...base, kind: 'QUESTION', category: { id: 'c', name: 'Groceries', color: '#FF8A65' } }
   it('names the merchant and the category', () => {
-    expect(text(renderToStaticMarkup(createElement(NoticeTitle, { notice: question })))).toBe('File “Spar” under Groceries?')
+    const title = renderToStaticMarkup(createElement(NoticeTitle, { notice: question }))
+    expect(text(title)).toBe('File “Spar” under Groceries?')
+    expect(title).toMatch(/<span style="color:#[0-9a-f]{6}">Groceries<\/span>\?$/i)
     expect(noticeTitle(question)).toBe('File “Spar” under Groceries?')
     expect(noticeTitle(base)).toBe('Spar')
   })

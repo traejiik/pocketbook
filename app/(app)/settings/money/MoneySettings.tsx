@@ -30,7 +30,7 @@ export function MoneySettings({ anchor, fxAutoSync, opening, subscriptions, curr
   const syncNow = () => startSync(async () => {
     try {
       const { synced } = await forceFxSync();
-      if (synced === 0) notify.error('Rates not updated', { detail: 'None could be fetched, so yours are as they were.' });
+      if (synced === 0) notify.error('Rates not updated', { detail: 'Yours are as they were.' });
       else notify.success('Rates updated');
     } catch {
       notify.error('Rates not updated', { detail: 'Try again.' });

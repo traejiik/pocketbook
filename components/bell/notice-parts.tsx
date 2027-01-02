@@ -43,11 +43,7 @@ export function NoticeTitle({ notice: { kind, title, category } }: PartProps) {
   return (
     <>
       File “{title}” under{' '}
-      <span className="whitespace-nowrap">
-        <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full align-[1px]" style={{ background: category.color }} />
-        {category.name}
-      </span>
-      ?
+      <span style={{ color: category.color }}>{category.name}</span>?
     </>
   )
 }
