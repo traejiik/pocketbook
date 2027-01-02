@@ -186,7 +186,7 @@ if [ -n "$missing" ]; then
   section "Missing Env Values"
   say "ERROR: missing required variables (set them in the Portainer stack environment panel):"
   say "  $missing"
-  say "Either name form works: pass the bare name via compose, or the PB_ name via the panel. See DEPLOY.md."
+  say "Either name form works: pass the bare name via compose, or the PB_ name via the panel. See docs/guides/configuration.md."
   [ -f "$ENV_CACHE" ] || say "No env cache existed at $ENV_CACHE to fall back on — it is written after each successful boot."
   exit 1
 fi

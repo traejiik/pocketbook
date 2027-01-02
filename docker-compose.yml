@@ -50,6 +50,7 @@ services:
       - PB_LOG_LEVEL=${PB_LOG_LEVEL:-}
       - PB_LOG_FORMAT=${PB_LOG_FORMAT:-}
       - PB_LOG_REQUESTS=${PB_LOG_REQUESTS:-}
+      - PB_LOG_COLOR=${PB_LOG_COLOR:-}
     volumes:
       # Runtime configuration, job state, and startup diagnostics.
       - ${PB_DOCKER_DIR:-/opt/docker}/pocketbook/data:/data

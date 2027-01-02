@@ -23,7 +23,7 @@ Versions follow semantic versioning, judged by what the owner of an instance exp
 - **Minor** (`v3.6.0`) for a new user-visible feature that keeps existing behaviour, and for any release with a migration.
 - **Patch** (`v3.5.1`) for fixes, wording, logging and internal changes.
 
-Migrations are forward-only: going back to an earlier image means restoring a backup. Say so in the pull request that adds one, and add an **Upgrading to X.Y.Z** section to [DEPLOY.md](../DEPLOY.md) when the owner has something to do.
+Migrations are forward-only: going back to an earlier image means restoring a backup. Say so in the pull request that adds one, and add an **Upgrading to X.Y.Z** section to [Deployment](deploy.md) when the owner has something to do.
 
 ## Publish a release
 

@@ -1,4 +1,4 @@
-# Groups the generated release notes by PR label; see docs/releasing.md.
+# Groups the generated release notes by PR label; see docs/guides/releasing.md.
 changelog:
   exclude:
     labels:

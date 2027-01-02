@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a `vX.Y.Z` tag on development cuts a release; see docs/releasing.md.
+# Pushing a `vX.Y.Z` tag on development cuts a release; see docs/guides/releasing.md.
 # The image is pushed before the GitHub release is created, so a failed build
 # never leaves a release without an image.
 on:
@@ -149,7 +149,7 @@ jobs:
           {
             cat "$RUNNER_TEMP/changelog.md"
             printf '\n\n---\n\n**Image** `ghcr.io/traejiik/pocketbook-web:%s`.\n\n' "$VERSION"
-            printf '**Upgrade** after a backup; [DEPLOY.md](%s/%s/blob/%s/DEPLOY.md) has the steps.\n' \
+            printf '**Upgrade** after a backup; the [deployment guide](%s/%s/blob/%s/docs/guides/deploy.md) has the steps.\n' \
               "$GITHUB_SERVER_URL" "$GH_REPO" "$RELEASE_TAG"
           } > "$RUNNER_TEMP/release-notes.md"
           gh release create "$RELEASE_TAG" --verify-tag --title "Pocketbook $RELEASE_TAG" \
