@@ -17,7 +17,7 @@ const bell = (data: Partial<BellData>, dueCount = 0) => renderToStaticMarkup(
 )
 
 describe('the dot on the bell', () => {
-  const dot = 'bg-expense'
+  const dot = 'bg-warning'
   it('is in the first page when something is new or due', () => {
     expect(bell({ fresh: [notice] })).toContain(dot)
     expect(bell({}, 3)).toContain(dot)

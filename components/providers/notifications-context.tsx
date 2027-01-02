@@ -3,22 +3,27 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Toast } from '@base-ui/react/toast';
 import { BellToasts } from '@/components/bell/BellToast';
-import { add, mark, remove, removeAll, replace, saved, startList, sync, toMark, type BellList } from '@/lib/bell/list';
+import { add, addOlder, mark, putBack, remove, removeAll, removeRead, replace, saved, startList, sync, toMark, type BellList } from '@/lib/bell/list';
 import { noticeTitle, toastTime } from '@/lib/bell/text';
 import { FRESH_LIMIT, type BellData, type NewNotice } from '@/lib/bell/types';
 import { todayIso } from '@/lib/format';
 import { settle } from '@/lib/settle';
 import { registerBell } from '@/lib/ui-notify';
-import { answerQuestion, markNotices, saveNotice } from '@/server-actions/bell';
+import { answerQuestion, deleteNotice, deleteReadNotices, markNotices, olderNotices, saveNotice } from '@/server-actions/bell';
 
 interface NotificationsValue {
   list: BellList;
   /** Payments due in the next 7 days: a live line, never saved. */
   dueCount: number;
-  dueSeen: boolean;
   hasNew: boolean;
-  /** Everything on screen has been seen. */
+  /** The panel closed: what it showed is read, but for what was marked as new in it. */
   markShown: () => void;
+  setRead: (ids: string[], read: boolean) => void;
+  /** Gone at once, and back if the server could not be reached. */
+  deleteOne: (id: string) => void;
+  /** These two wait for the server. Null when it worked, or what went wrong. */
+  deleteRead: () => Promise<string | null>;
+  showOlder: () => Promise<string | null>;
   /** No toast shows while the panel is open. Returns what to call once it has closed. */
   panelOpened: () => () => void;
   /** Null when it worked, or what went wrong. */
@@ -68,6 +73,39 @@ export function NotificationsProvider({ bell, dueCount, children }: {
     }
   }, []);
 
+  // Marked as new by hand since the panel opened.
+  const keptNew = useRef(new Set<string>());
+  const setReadByHand = useCallback((ids: string[], read: boolean) => {
+    for (const id of ids) {
+      if (read) keptNew.current.delete(id);
+      else keptNew.current.add(id);
+    }
+    setRead(ids, read);
+  }, [setRead]);
+
+  const deleteOne = useCallback((id: string) => {
+    const gone = latest.current.items.find((item) => item.id === id);
+    if (!gone) return;
+    setList((current) => remove(current, id));
+    deleteNotice(id).catch(() => setList((current) => putBack(current, gone)));
+  }, []);
+
+  const deleteRead = useCallback(async () => {
+    const result = await settle(deleteReadNotices().then(() => ({})));
+    if ('error' in result) return result.error;
+    setList(removeRead);
+    return null;
+  }, []);
+
+  const showOlder = useCallback(async () => {
+    const before = latest.current.olderFrom;
+    if (!before) return null;
+    const result = await settle(olderNotices(before));
+    if ('error' in result) return result.error;
+    setList((current) => addOlder(current, result));
+    return null;
+  }, []);
+
   const [toasts] = useState(() => Toast.createToastManager<NewNotice>());
   const showing = useRef(new Map<string, NewNotice>());
   // Base UI says that a toast closed, but not why: its time may have run out.
@@ -102,6 +140,7 @@ export function NotificationsProvider({ bell, dueCount, children }: {
 
   const panelOpened = useCallback(() => {
     panelOpen.current = true;
+    keptNew.current.clear();
     toasts.close();
     return () => { panelOpen.current = false; };
   }, [toasts]);
@@ -135,7 +174,7 @@ export function NotificationsProvider({ bell, dueCount, children }: {
   }, [push]);
 
   const markShown = useCallback(() => {
-    setRead(latest.current.items.map((item) => item.id), true);
+    setRead(latest.current.items.map((item) => item.id).filter((id) => !keptNew.current.has(id)), true);
     setDueSeen(true);
     try {
       localStorage.setItem(DUE_SEEN_KEY, dueToken);
@@ -147,8 +186,8 @@ export function NotificationsProvider({ bell, dueCount, children }: {
   const hasNew = list.items.some((item) => !item.read) || (dueCount > 0 && !dueSeen);
 
   const value = useMemo<NotificationsValue>(
-    () => ({ list, dueCount, dueSeen, hasNew, markShown, panelOpened, answer }),
-    [list, dueCount, dueSeen, hasNew, markShown, panelOpened, answer],
+    () => ({ list, dueCount, hasNew, markShown, setRead: setReadByHand, deleteOne, deleteRead, showOlder, panelOpened, answer }),
+    [list, dueCount, hasNew, markShown, setReadByHand, deleteOne, deleteRead, showOlder, panelOpened, answer],
   );
 
   return (
