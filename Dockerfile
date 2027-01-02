@@ -1,5 +1,5 @@
 FROM node:24-alpine3.22 AS base
-RUN npm install -g pnpm@12.6.0
+RUN npm install -g pnpm@12.31.0
 
 # --- deps stage ---
 FROM base AS deps
@@ -39,7 +39,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN apk add --no-cache openssl postgresql16-client su-exec && \
     addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs && \
-    npm install -g prisma@7.8.0
+    npm install -g prisma@7.10.1
 
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/package.json ./package.json

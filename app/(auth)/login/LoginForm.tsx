@@ -42,6 +42,8 @@ export function LoginForm({ displayName, email, version, instanceName, host, pas
     if (message) return fail(message);
     // The ribbon drops while the Dashboard loads. Signing in never waits for it.
     setState('done');
+    // A full load on purpose: nothing the browser kept from before signing in is shown.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = '/dashboard';
   }
 

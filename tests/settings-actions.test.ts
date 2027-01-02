@@ -201,7 +201,8 @@ describe('changePassword', () => {
     expect(ownerUpdate).not.toHaveBeenCalled()
   })
 
-  it('writes the new hash and revokes sessions in one conditional update', async () => {
+  // Hashes a password for real, which takes seconds while other tests run.
+  it('writes the new hash and revokes sessions in one conditional update', { timeout: 20_000 }, async () => {
     const { changePassword } = await import('@/server-actions/settings')
     await expect(changePassword({ current, next })).resolves.toEqual({ success: true })
     expect(ownerUpdate).toHaveBeenCalledWith({
