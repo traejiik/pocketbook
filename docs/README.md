@@ -14,15 +14,15 @@ The logo and its rules are in [branding](assets/branding/BRAND.md).
 
 | Layer | Choice |
 | --- | --- |
-| **Framework** | Next.js 16.2.6 (App Router) · React 19.2.6 · TypeScript 6 |
+| **Framework** | Next.js 16.5.3 (App Router) · React 19.3.1 · TypeScript 6 |
 | **Styling** | Tailwind CSS 4.3 via CSS-first `@theme` tokens in `app/globals.css` |
-| **Components** | shadcn v4 registry style · local Base UI-backed primitives · custom finance charts/SVGs |
-| **Database** | PostgreSQL 16 + Prisma 7.8 |
+| **Components** | Local primitives on Base UI, in the shadcn style · custom finance charts/SVGs |
+| **Database** | PostgreSQL 16 + Prisma 7.10 |
 | **Auth** | Auth.js v5 (`next-auth@beta`, credentials provider, single user) |
 | **Forms** | react-hook-form + zod |
 | **AI** | Local Ollama — `PB_OLLAMA_BASE_URL` in deploy env, passed to the app as `OLLAMA_BASE_URL` |
 | **FX rates** | [frankfurter.dev](https://frankfurter.dev) (ECB feed), auto-synced daily |
-| **Runtime / deploy** | Node 24 Alpine · supervised Next.js + UTC scheduler · PostgreSQL 16 client tools · pnpm 12.6.0 · Docker Compose · GHCR image releases |
+| **Runtime / deploy** | Node 24 Alpine · supervised Next.js + UTC scheduler · PostgreSQL 16 client tools · pnpm 12.31.0 · Docker Compose · GHCR image releases |
 
 **Architecture in one line:** server components read from Prisma directly → pass props → Server Actions mutate → `revalidatePath` + `revalidateTag` refresh. The only REST routes are for Auth.js, SSE insights streaming, scheduler-only sync endpoints authenticated by an ephemeral per-boot token shared inside `pocketbook-web`, and the bearer-token `/api/v1` surface that iOS Shortcuts use to log transactions. No client-side data fetching for initial renders.
 
