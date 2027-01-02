@@ -118,3 +118,17 @@ describe('exportTransactionsCsv', () => {
     expect(await exportTransactionsCsv({ from: '2026-04-01', to: '2026-03-01' })).toEqual({ error: 'Start must be on or before end' })
   })
 })
+
+describe('the request size limit', () => {
+  it('lets the largest import the app accepts through', async () => {
+    const config = (await import('../next.config.mjs')).default
+    expect(config.experimental?.serverActions?.bodySizeLimit).toBe('4mb')
+
+    const id = 'c'.repeat(25)
+    const row = {
+      date: '2026-12-28', description: 'd'.repeat(200), note: null, amount: -1234567.89, currency: 'HUF', original: null,
+      type: 'WITHDRAWAL', categoryId: id, recurringRuleId: id, categoryRuleId: id,
+    }
+    expect(JSON.stringify(Array(5000).fill(row)).length).toBeLessThan(4 * 1024 * 1024)
+  })
+})
