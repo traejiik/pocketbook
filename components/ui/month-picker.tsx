@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, type RefObject } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger, POPOVER_PANEL } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from '@/components/ui/sheet'
@@ -31,10 +31,10 @@ export function MonthPicker({ title, phoneTitle, className, ...months }: MonthPi
 
   const trigger = {
     className: cn(
-      'group/month flex max-w-full min-w-0 items-center gap-1 rounded-full px-1.5 py-1 transition-colors wide:px-2.5 hover:bg-current/8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current',
+      'block max-w-full min-w-0 truncate rounded-full px-1.5 py-1 transition-colors wide:px-2.5 hover:bg-current/8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current',
       className,
     ),
-    children: <MonthTitle title={title} phoneTitle={phoneTitle} />,
+    children: phoneTitle ? <><span className="max-md:hidden">{title}</span><span className="md:hidden">{phoneTitle}</span></> : title,
   }
   const grid = (
     <MonthGrid
@@ -66,17 +66,6 @@ export function MonthPicker({ title, phoneTitle, className, ...months }: MonthPi
         {grid}
       </PopoverContent>
     </Popover>
-  )
-}
-
-/** The name and its arrow. The placeholders draw it too, so that nothing moves when the page lands. */
-export function MonthTitle({ title, phoneTitle }: { title: string; phoneTitle?: string }) {
-  return (
-    <>
-      <span className={cn('min-w-0 truncate', phoneTitle && 'max-md:hidden')}>{title}</span>
-      {phoneTitle && <span className="whitespace-nowrap md:hidden">{phoneTitle}</span>}
-      <ChevronDown aria-hidden="true" className="size-4 shrink-0 opacity-60 transition-transform group-aria-expanded/month:rotate-180 wide:size-5" />
-    </>
   )
 }
 
