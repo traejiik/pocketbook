@@ -10,6 +10,7 @@ import { getBell } from '@/lib/bell/read';
 import { getPotBalances, getRecentTransactions, getUpcomingRenewals } from '@/lib/aggregations';
 import { DRAW_ONCE_SCRIPT } from '@/lib/draw-once';
 import { civilTodayUtc } from '@/lib/format';
+import { SOON_DAYS } from '@/lib/recurring/countdown';
 import { originalOf } from '@/lib/foreign-currencies';
 import { prisma } from '@/lib/prisma';
 import { loadResolverContext } from '@/lib/categorise/context';
@@ -25,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!session?.user?.id) redirect('/login');
 
   const [renewalsSoon, categories, recurringRules, rates, pots, resolverContext, recent, anchorCurrency, settings, bell] = await Promise.all([
-    getUpcomingRenewals(7),
+    getUpcomingRenewals(SOON_DAYS),
     prisma.category.findMany({ orderBy: { name: 'asc' } }),
     prisma.recurringRule.findMany({ where: { archived: false }, orderBy: { name: 'asc' } }),
     getAnchorRates(),

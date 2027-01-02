@@ -53,7 +53,7 @@ describe('the panel', () => {
   })
   it('ends the new ones with what is due, which cannot be marked or deleted', () => {
     const html = panel({ fresh: [notice('a')] }, { dueCount: 8 })
-    expect(text(html)).toMatch(/Title a[\s\S]*8 recurring payments Due in the next 7 days Today/)
+    expect(text(html)).toMatch(/Title a[\s\S]*8 recurring payments Due in the next 3 days Today/)
     expect(html.match(/data-row/g)).toHaveLength(1)
     expect(text(panel({}, { dueCount: 1 }))).toContain('1 recurring payment ')
   })

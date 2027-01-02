@@ -4,8 +4,10 @@ import { useRef } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { TILE_SWITCH } from '@/components/recurring/ComingUpTile'
 import { SmallRing } from '@/components/recurring/RuleRing'
+import { SoonDot } from '@/components/recurring/SoonDot'
 import { Segmented } from '@/components/ui/segmented'
 import { fmtAnchor } from '@/lib/format'
+import { isSoon } from '@/lib/recurring/countdown'
 import { dueText, ringOf, type OverviewRule, type RuleCategory, type RuleGroup } from '@/lib/recurring/overview'
 import { amountText, amountTone, convertedText, rhythmText, ruleLabel } from '@/lib/recurring/rule-text'
 import { cn } from '@/lib/utils'
@@ -36,7 +38,7 @@ export function GroupTile({ groups, asking, shown, onShow, anchor, onPick, onOpe
     <li className="calm-card col-span-2 row-span-2 flex flex-col px-[18px] pt-3.5 pb-3 md:px-5">
       <div ref={title} tabIndex={-1} className="flex min-h-[34px] items-center text-[13px] leading-5 font-medium outline-none">
         {ids.length > 1
-          ? <Segmented label="Which group" fullWidth options={ids.map((value) => ({ value, label: TITLES[value] }))} value={id} onChange={onShow} className={TILE_SWITCH} />
+          ? <Segmented label="Which group" fullWidth options={ids.map((value) => ({ value, label: TITLES[value], mark: groups.some((g) => g.id === value && g.rules.some((r) => isSoon(r.daysAway))) && <SoonDot /> }))} value={id} onChange={onShow} className={TILE_SWITCH} />
           : <h2>{TITLES[id]}</h2>}
       </div>
       {group
@@ -124,7 +126,7 @@ export function RuleRow({ rule, anchor, ring, onOpen, className }: {
     >
       <SmallRing ring={ringOf(rule)} color={rule.category.color} size={ring} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] leading-5 font-medium">{rule.name}</span>
+        <span className="flex items-center gap-1.5 text-[13.5px] leading-5 font-medium"><span className="truncate">{rule.name}</span>{isSoon(rule.daysAway) && <SoonDot />}</span>
         <span className="tabular block truncate text-[12px] leading-[17px] text-muted-foreground">{rhythmText(rule)}, {dueText(rule.daysAway)}</span>
       </span>
       <span className="tabular shrink-0 text-right whitespace-nowrap">

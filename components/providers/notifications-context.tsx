@@ -13,7 +13,7 @@ import { answerQuestion, deleteNotice, deleteReadNotices, markNotices, olderNoti
 
 interface NotificationsValue {
   list: BellList;
-  /** Payments due in the next 7 days: a live line, never saved. */
+  /** Payments due in the next `SOON_DAYS` days: a live line, never saved. */
   dueCount: number;
   hasNew: boolean;
   /** The panel closed: what it showed is read, but for what was marked as new in it. */

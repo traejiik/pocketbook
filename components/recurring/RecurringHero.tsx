@@ -1,7 +1,9 @@
 import type { CSSProperties } from 'react'
 import { BigAmount } from '@/components/finance/BigAmount'
 import { RuleRing } from '@/components/recurring/RuleRing'
+import { SoonDot } from '@/components/recurring/SoonDot'
 import { fmtAnchor } from '@/lib/format'
+import { isSoon } from '@/lib/recurring/countdown'
 import { dueRing, type OverviewRule, type RecurringFilter, type RecurringOverview } from '@/lib/recurring/overview'
 import { amountText, amountTone, convertedText, paidText, ruleLabel } from '@/lib/recurring/rule-text'
 import { cn } from '@/lib/utils'
@@ -115,9 +117,14 @@ function Dial({ rule, anchor, onOpen }: { rule: OverviewRule; anchor: string; on
     >
       <RuleRing fill={ring.fill} color={rule.category.color} width={8} className="size-full">
         <span className={small}>Next up</span>
-        <b className="tabular leading-[0.9] font-semibold tracking-[-0.065em]" style={{ fontSize: `calc(var(--n) * ${scale})` }}>{ring.value}</b>
+        {/* Letter spacing takes its gap off after the last digit too, which sets the number to the right. */}
+        <b className="tabular pr-[0.065em] leading-[0.9] font-semibold tracking-[-0.065em]" style={{ fontSize: `calc(var(--n) * ${scale})` }}>{ring.value}</b>
         {unit && <span className={small}>{unit}</span>}
-        <span className="mt-1 max-w-[70%] truncate text-[12.5px] leading-[17px] font-medium md:mt-3 md:max-w-[68%] md:text-[19px] md:leading-[26px]">{rule.name}</span>
+        <span className="relative mt-1 max-w-[70%] text-[12.5px] leading-[17px] font-medium md:mt-3 md:max-w-[68%] md:text-[19px] md:leading-[26px]">
+          <span className="block truncate">{rule.name}</span>
+          {/* Beside the name, which stays in the middle. */}
+          {isSoon(rule.daysAway) && <SoonDot className="absolute top-1/2 left-full ml-1 -translate-y-1/2 md:ml-2 md:size-[9px]" />}
+        </span>
         <span className={cn('tabular text-[13px] leading-[17px] font-medium whitespace-nowrap md:text-[19px] md:leading-[26px]', amountTone(rule))}>{amountText(rule)}</span>
         {converted
           ? <span className={cn('tabular whitespace-nowrap', small, rule.value === null && 'text-warning-ink')}>{converted}</span>
